@@ -23,6 +23,7 @@ The agent reads the Wispr notes twice a day and writes ONE `proposals` record pe
 | meal | name, kcal, p, c?, f?, portion? | `{"src":"n1#1","kind":"meal","name":"Paneer wrap","kcal":420,"p":24,"c":40,"f":16}` |
 | sets | exercise, sets:[{w,r}] | `{"src":"n1#2","kind":"sets","exercise":"bench press","sets":[{"w":40,"r":8},{"w":40,"r":8},{"w":40,"r":7}]}` |
 | cardio | min | `{"src":"n1#3","kind":"cardio","min":20}` |
+| activity | name, min, km?, intensity?, note? | `{"src":"n1#3b","kind":"activity","name":"Run","min":35,"km":5,"intensity":"hard"}` (anything he did instead of, or besides, the planned workout: run, swim, football, pickleball. Not money, so it is applied by itself and shown as "Run 35 min". Kcal is estimated from his latest weight. On a training day it also marks the session done in Train; Undo reverses both. `intensity` is easy, moderate or hard. Use `cardio` only for plain cardio minutes with no activity name.) |
 | habit | key, done | `{"src":"n1#4","kind":"habit","key":"creatine","done":true}` (keys: mobility, creatine, gym, alcohol, clean; a name like "creatine" or "no alcohol" is matched to the habit's label, and an unknown habit becomes a question. `gym` done:true, and any `cardio` or `sets` item on a training day, also mark that day's session done in Train; Undo reverses both) |
 | weight | kg | `{"src":"n1#5","kind":"weight","kg":68.4}` |
 | steps | n | `{"src":"n1#6","kind":"steps","n":8200}` |
@@ -49,6 +50,6 @@ Rules per kind:
 - `account` is an account id or name from the app (fc, km, cash, cc, or "FC Bank", "KM Bank", "Cash", "Credit Card"). An unknown or missing account makes the item a question, not a save.
 - `sets.exercise` is matched by name to that day's plan, then the exercise library. Unknown names become a question with the day's exercises as buttons.
 - `expense.split` lists what others owe you. `paidBy` (someone else paid) records that you owe them `mine` (default: the whole amount) and needs no account.
-- `study`, `cfa`, `cardio` add minutes to the day; the others set the value for that day.
+- `study`, `cfa`, `cardio` add minutes to the day (`activity` adds its own entry, which also counts toward the day's cardio minutes); the others set the value for that day.
 - An `ask` is never applied until he taps a button; the tapped option's `item` is saved under the ask's src (`item:null` just dismisses it).
 - An item that fails the checks (bad date, missing amount, unknown account or course) is not saved. It shows as "Couldn't save ... which account?" with Edit.

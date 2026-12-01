@@ -235,6 +235,7 @@
     const T=C().targets,R=[],hs=ds.map(d=>habits(d)),logged=hs.filter(h=>h.done>0);
     const gw=Math.round(+(C().weekly||{}).gym),gt=gw>=1&&gw<=7?gw:5;
     if(logged.length)R.push(row('Gym sessions',ds.filter(d=>(day(d).habits||{}).gym).length+' of '+gt));
+    try{const sw=window.ACT&&ACT.swaps(ds);if(sw)R.push(row('Swaps',sw.replace(' this week','')))}catch(e){}
     const pd=ds.filter(d=>totals(d).nM>0);
     if(pd.length)R.push(row('Protein target met',ds.filter(d=>totals(d).p>=T.protein).length+' of '+pd.length+' days'));
     if(logged.length)R.push(row('Habits, average',Math.round(logged.reduce((a,h)=>a+h.score,0)/logged.length*100)+'%'));

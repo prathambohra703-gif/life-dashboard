@@ -162,6 +162,7 @@
       .replace('<h2>Weekly review','<h2>Sunday review')
       .replace('<span>Your reflection</span>','<span>What worked this week?</span>')
       .replace('placeholder="What worked this week? One thing to change next week."','placeholder="The habit, routine or choice that paid off"');
+    try{const sw=window.ACT&&ACT.swaps([0,1,2,3,4,5,6].map(i=>addDays(d,-i)));if(sw)w=w.replace('<div class="rgrid">','<p class="muted" data-td="swaps" style="font-size:13px;margin:0 0 var(--s3)">'+esc(sw)+'</p><div class="rgrid">')}catch(e){}
     return '<section class="card td-ritual" data-td="ritual">'+
       (prev?'<p class="td-last">Last week you chose: <b>'+esc(prev)+'</b></p>':'')+w+
       (prog(d)?'<div class="sep"></div><h2 style="font-size:18px;margin:0 0 var(--s3)">Check-in</h2>'+PROGRAM.checkinHtml(d)+'<div class="sep"></div>':'')+
@@ -303,7 +304,7 @@
       const gymWk=last7.filter(d=>(day(d).habits||{}).gym).length;
       const bars=last7.map(d=>{const s=score(d);return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;min-width:0"><div style="height:90px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:70%;max-width:34px;height:'+Math.max(4,s*100)+'%;border-radius:8px 8px 3px 3px;background:'+(s>=.7?'var(--accent)':'var(--line2)')+'"></div></div><span class="mono faint" style="font-size:11px">'+DOW[parse(d).getDay()]+'</span></div>'}).join('');
       body='<div class="grid"><section class="card"><h2>Consistency</h2>'+statRow([{label:'Streak',value:streak()+' d'},{label:'7-day score',value:Math.round(wkpct*100)+'%'},{label:'Gym this week',value:String(gymWk)}])+
-        '<div class="row" style="gap:6px;margin-top:16px;align-items:flex-end">'+bars+'</div><p class="faint" style="font-size:12px;margin:10px 0 0">A day counts toward the streak at 70% or higher.</p></section></div>'+'<div class="grid">'+weeklyCard()+'</div>'+heatCard()+'<div class="grid">'+moodCard()+'</div>';
+        '<div class="row" style="gap:6px;margin-top:16px;align-items:flex-end">'+bars+'</div><p class="faint" style="font-size:12px;margin:10px 0 0">A day counts toward the streak at 70% or higher.</p>'+(()=>{try{const sw=window.ACT&&ACT.swaps(last7);return sw?'<p class="muted" data-td="swaps" style="font-size:13px;margin:6px 0 0">'+esc(sw)+'</p>':''}catch(e){return ''}})()+'</section></div>'+'<div class="grid">'+weeklyCard()+'</div>'+heatCard()+'<div class="grid">'+moodCard()+'</div>';
     }else if(pv==='money'){
       const ms=monthSpend(t.slice(0,7));
       body='<div class="grid"><section class="card"><h2>Money this month</h2><div class="row sp"><span class="mono mid">'+inr(ms.total)+'</span><span class="muted" style="font-size:13px">of '+inr(cfg.limit)+'</span></div><div class="bar '+(ms.total>cfg.limit?'bad':'')+'" style="margin-top:10px"><i style="width:'+clamp(ms.total/cfg.limit*100,0,100)+'%"></i></div></section>'+monthCard()+'</div>';

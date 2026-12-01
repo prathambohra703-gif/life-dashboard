@@ -1223,6 +1223,19 @@ function wlPlan(it,src,date){
     });
   }
   if(k==='cardio'){const pl=dinc('cardioMin',wlNum(it.min),'how many minutes of cardio?');if(!pl.do)return pl;return D(cx=>{pl.do(cx);wlGymTick(cx,date)})}
+  if(k==='activity'){
+    const e=nd(),nm=String(it.name||'').trim().replace(/\s+/g,' ').slice(0,40),mn=wlNum(it.min);if(e)return E(e);
+    if(!nm)return E('what was the activity?');if(!(mn>=1&&mn<=1440))return E('how many minutes?');
+    const lv=String(it.intensity||'').toLowerCase(),lvn={easy:'Easy',moderate:'Moderate',hard:'Hard'}[lv]||'';
+    return D(cx=>{
+      const pl=PLAN[DOW[parse(date).getDay()]],rest=pl.name==='Rest',gym=!!(day(date).habits||{}).gym,mm=Math.round(mn);
+      const doc={type:'activity',date,name:nm.charAt(0).toUpperCase()+nm.slice(1),min:mm,kcal:window.ACT?ACT.estimate(nm,mm,lvn):0,kcalEst:true};
+      if(!doc.kcal)delete doc.kcal,delete doc.kcalEst;
+      if(wlNum(it.km)>0)doc.km=wlNum(it.km);if(lvn)doc.intensity=lvn;if(String(it.note||'').trim())doc.note=String(it.note).trim().slice(0,120);
+      if(!rest&&!gym){doc.tick=true;if(!window.ACT||!ACT.list(date).length)doc.replaces=pl.name}
+      wlEnt(cx,id,doc);wlGymTick(cx,date);
+    });
+  }
   if(k==='cfa')return dinc('cfaMin',wlNum(it.min),'how many minutes of CFA?');
   if(k==='study'){
     const e=nd(),m=wlNum(it.min);if(e)return E(e);if(!(m>=1&&m<=1440))return E('how many minutes of study?');
@@ -1375,6 +1388,7 @@ function wlLabel(it){
   if(k==='meal')return wlUp(it.name)+' · '+Math.round(n(it.kcal)||0)+' kcal';
   if(k==='sets')return wlUp(it.exercise)+' '+wlSetsText(it.sets);
   if(k==='cardio')return 'Cardio '+n(it.min)+' min';
+  if(k==='activity')return wlUp(it.name)+' '+n(it.min)+' min';
   if(k==='habit'){const key=String(it.key||'').toLowerCase(),off=it.done===false||it.done==='false',nm=HSHORT[key]||wlUp(it.key);
     if(key==='gym')return off?'Gym: workout cleared':'Gym: workout done';
     return nm+(off?' cleared':' ticked')}
@@ -1408,7 +1422,7 @@ function wlLabel(it){
   if(k==='intern')return 'Intern log: '+(it.matter||it.work);
   return String(it.kind||'Item');
 }
-const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
+const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',activity:'Activity',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
 const wlDShort=d=>{try{const x=parse(d);return x.getDate()+' '+MON[x.getMonth()]}catch(e){return ''}};
 /* compact strip: what was logged by itself, each with a tick (keep) and Undo */
 function wisprLine(){
@@ -1454,7 +1468,7 @@ function wlUndo(keys){
   keys.forEach(k=>{const rec=reg[k];if(!rec||rec.undone)return;try{wlUndoRec(k,rec)}catch(e){console.error(e)}patch[k]={...rec,undone:true,uat:Date.now()};n++});
   if(n)wlRegPut(patch);scheduleRender();return n;
 }
-const WL_F={water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
+const WL_F={water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],activity:[['name','Activity','t'],['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
 function wlEditSheet(k,msg){
   const q=wlQuestions().find(x=>x.k===k);if(!q||!(q.bad||q.money)||q.ask)return;
   const it=(XS.wEd&&XS.wEd[k])||q.it,cfg=C(),fl=WL_F[it.kind];if(!fl)return toast('That item cannot be edited here');

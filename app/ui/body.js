@@ -33,6 +33,136 @@
     const open=box.hidden;box.hidden=!open;t.setAttribute('aria-expanded',String(open));
   },true);
 
+  /* ---------- "Did something else": activities that stand in for (or add to) the planned workout ---------- */
+  const ACT_CHIPS=['Run','Walk','Swim','Cycle','Football','Pickleball','Badminton','Yoga','Home workout'];
+  const ACT_MET={run:9.8,walk:3.5,swim:6,cycle:7.5,football:7,pickleball:4.5,badminton:5.5,yoga:2.5,'home workout':5};
+  const ACT_INT={easy:.8,moderate:1,hard:1.2};
+  const ACT_LV=['Easy','Moderate','Hard'];
+  const actEq=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+  const actUp=s=>{s=String(s||'').trim().replace(/\s+/g,' ');return s.charAt(0).toUpperCase()+s.slice(1)};
+  function actNames(){const o=ACT_CHIPS.slice();(C().activities||[]).forEach(n=>{if(n&&!o.some(x=>actEq(x,n)))o.push(String(n))});return o}
+  function actWeight(){let w=0;try{const l=lastWeight();w=l?+l.w:0}catch(e){}return w>0?w:(+C().startWeight||70)}
+  function actEstimate(name,min,inten){
+    const m=ACT_MET[String(name||'').trim().toLowerCase()]||5,f=ACT_INT[String(inten||'moderate').toLowerCase()]||1;
+    return Math.round(m*f*actWeight()*(+min||0)/60);
+  }
+  function actPlan(d){let pl=null;const k=DOW[parse(d).getDay()];try{pl=(window.PROGRAM&&PROGRAM.withDate)?PROGRAM.withDate(d,()=>PLAN[k]):PLAN[k]}catch(e){pl=PLAN[k]}return pl||PLAN[k]}
+  const actList=d=>entriesOn(d,'activity').sort((a,b)=>(a.ts||0)-(b.ts||0));
+  function actTotals(d){const L=actList(d);return {n:L.length,min:sum(L,e=>+e.min||0),km:sum(L,e=>+e.km||0),kcal:sum(L,e=>+e.kcal||0)}}
+  function actText(e){return esc(e.name)+' · '+(+e.min||0)+' min'+(+e.km>0?' · '+(+e.km)+' km':'')}
+  function actAdd(d,o,extra){
+    const pl=actPlan(d),rest=pl.name==='Rest',gym=!!(day(d).habits||{}).gym,tick=!rest&&!gym;
+    const e={type:'activity',date:d,name:o.name,min:o.min};
+    if(o.km>0)e.km=o.km;if(o.intensity)e.intensity=o.intensity;if(o.note)e.note=o.note;
+    if(o.kcal>0)e.kcal=o.kcal;else{e.kcal=actEstimate(o.name,o.min,o.intensity);e.kcalEst=true}
+    if(!rest&&!extra&&!gym&&!actList(d).length)e.replaces=pl.name;
+    if(tick){e.tick=true;dbSetDay(d,{habits:{gym:true}})}
+    return addEntry(e);
+  }
+  function actUndo(id){
+    const e=state.entries.find(x=>x.id===id);if(!e)return;
+    delEntry(id);
+    if(e.tick&&!actList(e.date).some(x=>x.tick))dbSetDay(e.date,{habits:{gym:false}});
+  }
+  function actSwaps(ds){
+    const L=[];ds.forEach(d=>actList(d).forEach(e=>{if(e.replaces)L.push(e.name)}));
+    const u=[];L.forEach(n=>{if(!u.some(x=>actEq(x,n)))u.push(n)});
+    return L.length?L.length+(L.length===1?' swap':' swaps')+' this week: '+u.join(', '):'';
+  }
+  window.ACT={estimate:actEstimate,list:actList,totals:actTotals,swaps:actSwaps,names:actNames};
+
+  function swapCard(d,plan,rest){
+    const L=actList(d),tt=actTotals(d);
+    const btn=(a,l,cls,x)=>'<button class="btn '+(cls||'')+'" data-act="'+a+'"'+(x||'')+'>'+l+'</button>';
+    let o='<section class="card act-card" data-act-card="1">';
+    if(!L.length){
+      if(rest)return o+'<h2>Rest day</h2><p class="muted" style="margin:0 0 12px;font-size:14px">Did something anyway? A walk, a swim, a game. Log it here.</p><div class="row wrap">'+btn('actswap','Add an activity','',' data-extra="1"')+'</div></section>';
+      return o+'<h2>'+esc(plan.name)+'<small>planned for '+(d===todayStr()?'today':esc(dlabel(d)))+'</small></h2><div class="row wrap">'+btn('actlog','Log today’s workout','pri')+btn('actswap','Did something else')+'</div></section>';
+    }
+    o+='<h2>'+(rest?'Rest day':esc(plan.name))+'<small>'+(L.some(e=>e.replaces)?'swapped':'activity')+'</small></h2><div class="list">';
+    L.forEach(e=>{
+      const t=e.replaces?esc(e.replaces)+' → swapped for '+actText(e):'Extra · '+actText(e);
+      o+='<div class="li" style="display:block"><div style="font-weight:600;overflow-wrap:anywhere">'+t+'</div>'+
+        '<div class="muted" style="font-size:12px;margin:2px 0 8px">'+(e.kcal?(e.kcalEst?'about ':'')+Math.round(e.kcal)+' kcal':'')+(e.intensity?(e.kcal?' · ':'')+esc(e.intensity):'')+(e.note?' · '+esc(e.note):'')+'</div>'+
+        '<div class="row wrap">'+btn('actedit','Edit','sm',' data-id="'+esc(e.id)+'"')+btn('actundo','Undo','sm',' data-id="'+esc(e.id)+'"')+'</div></div>';
+    });
+    o+='</div><div class="row wrap" style="margin-top:12px">'+btn('actswap','Add another activity','',' data-extra="1"')+'</div>'+
+      '<p class="muted" style="font-size:12px;margin:10px 0 0">Activities today: '+tt.min+' min'+(tt.kcal?' · about '+Math.round(tt.kcal)+' kcal':'')+'</p></section>';
+    return o;
+  }
+  function actSheet(d,e,extra){
+    const names=actNames(),sel=e?e.name:'',inList=names.some(n=>actEq(n,sel)),pl=actPlan(d);
+    const chip=(n)=>'<button type="button" class="chip" data-act="actchip" data-n="'+esc(n)+'" aria-pressed="'+(actEq(n,sel))+'">'+esc(n)+'</button>';
+    const lv=e&&e.intensity||'';
+    sheet('<h2>'+(e?'Edit activity':'Did something else')+'</h2><p class="muted" style="font-size:13px;margin:0 0 var(--s3)">'+esc(dlabel(d))+(!e&&pl.name!=='Rest'&&!extra?' · replaces '+esc(pl.name):'')+'</p>'+
+      '<form class="stack" data-form="actsave" data-id="'+esc(e?e.id:'')+'" data-extra="'+(extra?1:'')+'" novalidate>'+
+      '<input type="hidden" name="chip" value="'+(inList?esc(sel):'')+'"><input type="hidden" name="lv" value="'+esc(lv)+'">'+
+      '<div class="lbl">Activity</div><div class="chips" role="group" aria-label="Activity">'+names.map(chip).join('')+'</div>'+
+      '<label class="fld"><span>Other</span><input type="text" name="other" maxlength="40" placeholder="Anything else, e.g. Rowing" autocomplete="off" value="'+esc(inList?'':sel)+'"></label>'+
+      '<div class="fgrid"><label class="fld"><span>Duration (min)</span><input type="number" name="min" inputmode="numeric" min="1" max="1440" required value="'+(e?+e.min:'')+'"></label>'+
+      '<label class="fld"><span>Distance (km)</span><input type="number" name="km" inputmode="decimal" step="0.1" min="0" value="'+(e&&e.km?+e.km:'')+'"></label></div>'+
+      '<div class="lbl">Intensity (optional)</div><div class="chips" role="group" aria-label="Intensity">'+ACT_LV.map(l=>'<button type="button" class="chip" data-act="actint" data-l="'+l+'" aria-pressed="'+actEq(l,lv)+'">'+l+'</button>').join('')+'</div>'+
+      '<label class="fld"><span>Calories (optional)</span><input type="number" name="kcal" inputmode="numeric" min="0" max="10000" value="'+(e&&e.kcal&&!e.kcalEst?Math.round(e.kcal):'')+'"></label>'+
+      '<p class="muted" id="actest" style="font-size:13px;margin:-4px 0 0" aria-live="polite"></p>'+
+      '<label class="fld"><span>Note (optional)</span><input type="text" name="note" maxlength="120" value="'+esc(e&&e.note||'')+'"></label>'+
+      '<div class="row"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+    actEstUpdate();
+  }
+  function actFormVals(f){
+    const g=n=>{const el=f.elements[n];return el?String(el.value||'').trim():''};
+    return {name:actUp(g('other')||g('chip')),min:Math.round(+g('min')||0),km:+g('km')||0,intensity:g('lv'),kcal:Math.round(+g('kcal')||0),note:g('note')};
+  }
+  function actEstUpdate(){
+    const f=document.querySelector('#layer form[data-form="actsave"]'),el=document.getElementById('actest');if(!f||!el)return;
+    const v=actFormVals(f);
+    el.textContent=(!v.kcal&&v.name&&v.min>0)?'about '+actEstimate(v.name,v.min,v.intensity)+' kcal (estimated from your weight)':'';
+  }
+  document.addEventListener('input',ev=>{
+    const f=ev.target&&ev.target.closest&&ev.target.closest('form[data-form="actsave"]');if(!f)return;
+    if(ev.target.name==='other'&&ev.target.value.trim()){f.elements.chip.value='';f.querySelectorAll('[data-act="actchip"]').forEach(b=>b.setAttribute('aria-pressed','false'))}
+    actEstUpdate();
+  });
+  document.addEventListener('click',ev=>{
+    const t=ev.target.closest&&ev.target.closest('[data-act="actswap"],[data-act="actlog"],[data-act="actchip"],[data-act="actint"],[data-act="actedit"],[data-act="actundo"]');if(!t)return;
+    ev.preventDefault();ev.stopPropagation();
+    const a=t.dataset.act,d=state.date;
+    if(a==='actswap'){actSheet(d,null,!!t.dataset.extra);return}
+    if(a==='actlog'){
+      const h=Array.from(document.querySelectorAll('#app section.card h2')).find(x=>/^(Exercises|Cardio log)/.test(x.textContent.trim()));
+      if(h)h.scrollIntoView({behavior:'smooth',block:'start'});else toast('Mark the session done above when you finish');return;
+    }
+    if(a==='actedit'){const e=state.entries.find(x=>x.id===t.dataset.id);if(e)actSheet(e.date,e,!e.replaces);return}
+    if(a==='actundo'){const e=state.entries.find(x=>x.id===t.dataset.id);actUndo(t.dataset.id);toast(e?e.name+' removed':'Removed');return}
+    const f=t.closest('form');if(!f)return;
+    if(a==='actchip'){
+      f.elements.chip.value=t.dataset.n;f.elements.other.value='';
+      f.querySelectorAll('[data-act="actchip"]').forEach(b=>b.setAttribute('aria-pressed',String(b===t)));
+    }else{
+      const on=t.getAttribute('aria-pressed')!=='true';f.elements.lv.value=on?t.dataset.l:'';
+      f.querySelectorAll('[data-act="actint"]').forEach(b=>b.setAttribute('aria-pressed',String(on&&b===t)));
+    }
+    actEstUpdate();
+  },true);
+  document.addEventListener('submit',ev=>{
+    const f=ev.target.closest&&ev.target.closest('form[data-form="actsave"]');if(!f)return;
+    ev.preventDefault();ev.stopPropagation();
+    const v=actFormVals(f),d=state.date,id=f.dataset.id;
+    if(!v.name){toast('Pick an activity or type one');return}
+    if(!(v.min>=1&&v.min<=1440)){toast('How many minutes?');return}
+    const list=C().activities||[];
+    if(!ACT_CHIPS.some(n=>actEq(n,v.name))&&!list.some(n=>actEq(n,v.name)))saveCfg({activities:list.concat([v.name]).slice(-30)});
+    if(id){
+      const e=state.entries.find(x=>x.id===id);
+      if(e)updateEntry(id,{name:v.name,min:v.min,km:v.km>0?v.km:null,intensity:v.intensity||null,note:v.note||null,
+        kcal:v.kcal>0?v.kcal:actEstimate(v.name,v.min,v.intensity),kcalEst:v.kcal>0?null:true});
+      toast('Activity updated');
+    }else{
+      actAdd(d,v,!!f.dataset.extra);
+      toast(v.name+' saved');
+    }
+    closeSheet();render();
+  },true);
+
   /* ---------- Train ---------- */
   function newTrain(){
     const d=state.date,cfg=C(),prog=!!(window.PROGRAM&&PROGRAM.on(d)),wk=prog?PROGRAM.week(d):clamp(weekIndex(d),1,cfg.planWeeks),dowN=parse(d).getDay(),plan=PLAN[DOW[dowN]],dd=day(d);
@@ -61,7 +191,9 @@
     const ex=html(part(root,'section.card','Exercises'));
     let cardio=html(part(root,'section.card','Cardio log'));
     if(cardio&&plan.cardio)cardio=cardio.replace('</h2>','</h2><p style="margin:0 0 12px;font-size:14px">'+esc(plan.cardio)+'</p>');
-    return hero+seg('train')+dateNav()+notes+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
+    const at=actTotals(d);
+    if(cardio&&at.n)cardio=cardio.replace('</h2>','</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Plus '+at.min+' min from activities'+(at.kcal?' (about '+Math.round(at.kcal)+' kcal)':'')+'. Cardio total '+((+dd.cardioMin||0)+at.min)+' min.</p>');
+    return hero+seg('train')+dateNav()+swapCard(d,plan,rest)+notes+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
       '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prCard())+quiet(libCard2())+'</div></div>';
   }
 

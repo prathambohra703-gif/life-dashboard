@@ -234,6 +234,22 @@ async def main():
     ok('register lost: re-applying adds nothing (ids from src, sets and day increments keyed by src)',await ev(SNAP)==snap1,await ev(SNAP))
     ok('no page errors (second device)',not p.errs,p.errs)
     await c.close()
+
+    # ---- activity: auto-applied like cardio, ticks the session, shows in the line, Undo reverses
+    c,p=await fresh_at(b,'2026-12-01T10:00:00+05:30');ev=p.evaluate
+    await ev("it=>LD.write('proposals','2026-12-01-1400',{at:Date.now(),date:'2026-12-01',auto:true,run:'14:00',items:it})",
+        [{'src':'a1#0','kind':'activity','name':'run','min':35,'km':5,'intensity':'hard','date':'2026-12-01'},{'src':'a1#1','kind':'activity','name':'Swim','date':'2026-12-01'}])
+    await p.wait_for_timeout(1200)
+    A="()=>({e:state.entries.filter(x=>x.type==='activity'),gym:!!(day('2026-12-01').habits||{}).gym})"
+    s=await ev(A)
+    ok('activity: auto-applied as an entry with kcal estimate and Pull-day swap',len(s['e'])==1 and s['e'][0]['name']=='Run' and s['e'][0]['min']==35 and s['e'][0]['km']==5 and s['e'][0]['intensity']=='Hard' and s['e'][0]['kcal']>0 and s['e'][0].get('replaces'),s)
+    ok('activity: ticks the Train session',s['gym'] is True)
+    ok('activity: shown in the From Wispr line',await ev("()=>/Run 35 min/.test(document.querySelector('#wispr').innerText)"))
+    ok('activity: an item without minutes is not saved',len(s['e'])==1)
+    await p.click('#wispr .wi-li:has-text("Run 35 min") [data-x=wundo]');await p.wait_for_timeout(500)
+    s=await ev(A)
+    ok('activity: Undo removes the entry and un-ticks the session',len(s['e'])==0 and s['gym'] is False,s)
+    ok('no page errors (activity)',not p.errs,p.errs);await c.close()
     await b.close();await _h.close()
     finish()
 asyncio.run(main())
