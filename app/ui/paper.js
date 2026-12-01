@@ -204,8 +204,9 @@
   vToday=function(){
     const h=_v.apply(this,arguments);
     let c='';try{c='<div class="grid" style="margin-top:14px">'+card()+'</div>'}catch(e){return h}
-    const g=h.indexOf('class="td-glance"'),k=g<0?-1:h.indexOf('<div class="grid',g);
-    return k<0?h+c:h.slice(0,k)+c+h.slice(k);
+    const k=h.indexOf('<!--td:paper-->');
+    if(k<0)return h+c;
+    return h.slice(0,k)+(dayPeriod()==='night'?'':c)+h.slice(k+15);
   };
 
   /* ---------- live data for the paper ---------- */

@@ -10,6 +10,7 @@ async def fresh_at(b,iso='2026-11-30T10:00:00+05:30',w=390,h=844):
     p.on('pageerror',lambda e:p.errs.append(str(e)))
     await p.clock.install(time=iso)
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(600)
+    await p.evaluate("()=>{state.det.needs=true;state.det.wispr=true;render()}")
     return c,p
 
 SEED="""(()=>{const c=Object.keys(COURSES)[0];
@@ -27,10 +28,10 @@ async def main():
     b=await _h.launch()
     c,p=await fresh_at(b);ev=p.evaluate
     cid=await ev(SEED);await p.wait_for_timeout(500)
-    ok('card shows 6 suggestions with labels',await ev("document.querySelector('#props small').textContent.startsWith('6 suggestions')") and 'Add a topic' in await ev("document.querySelector('#props').textContent") and 'Add a case' in await ev("document.querySelector('#props').textContent"))
+    ok('card shows 6 suggestions with labels',await ev("document.querySelectorAll('#needs [data-x=propok]').length===6&&+document.querySelector('[data-td=needs-n]').textContent===document.querySelectorAll('#needs .nd-list > .nd-row').length") and 'Add a topic' in await ev("document.querySelector('#needs').textContent") and 'Add a case' in await ev("document.querySelector('#needs').textContent"))
     ok('Approve all and Dismiss all are on the card',await ev("!!document.querySelector('[data-x=propall]')&&!!document.querySelector('[data-x=propnoall]')"))
     # edit a todo
-    await p.click('#props [data-x=propedit][data-i="0"]');await p.wait_for_timeout(200)
+    await p.click('#needs [data-x=propedit][data-i="0"]');await p.wait_for_timeout(200)
     ok('edit sheet prefilled',await ev("document.querySelector('#layer input[name=title]').value")=='Email Prof. Rao')
     await p.fill('#layer input[name=title]','Email Prof. Rao about the viva');await p.click('#layer button[type=submit]');await p.wait_for_timeout(400)
     ok('edited todo saved with edited title',await ev("state.todos.some(t=>t.title==='Email Prof. Rao about the viva')"))
@@ -43,7 +44,7 @@ async def main():
     ok('approve all: topic and linked case',r['topics']==['Winding up grounds'] and len(r['cases'])==1 and r['cases'][0]['name']=='Salomon v Salomon' and bool(r['cases'][0].get('topicId')),r)
     ok('approve all: log is a pending card, not saved',r['pend']==1 and not r['logsaved'],r)
     ok('all items approved',await ev(STAT)==['approved']*6,await ev(STAT))
-    ok('card gone after approval',await ev("!document.querySelector('#props')"))
+    ok('card gone after approval',await ev("!document.querySelector('#needs [data-x=propok]')"))
     # undo
     await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(500)
     r=await ev("({acad:Object.values(state.acad).filter(a=>a.t==='Moot memo draft').length,note:(day(state.date).note||'').includes('reserve copy'),rv:((C().revise||{})['"+cid+"']||{}),pend:state.chat.pending.length,viva:state.todos.some(t=>t.title==='Email Prof. Rao about the viva')})")
@@ -55,7 +56,7 @@ async def main():
     ok('dismiss all marks the rest dismissed',await ev(STAT)==['approved']+['dismissed']*5,await ev(STAT))
     # unmatched course opens edit
     await ev("LD.write('proposals','p2',{at:Date.now(),items:[{kind:'topic',course:'Astro-physics',t:'Black holes'}]})");await p.wait_for_timeout(400)
-    await p.click('#props [data-x=propok]');await p.wait_for_timeout(300)
+    await p.click('#needs [data-x=propok]');await p.wait_for_timeout(300)
     ok('unmatched course opens the Edit sheet',await ev("!!document.querySelector('#layer select[name=course]')&&/match that course/.test(document.querySelector('#layer').textContent)"))
     ok('nothing was added yet',await ev("!JSON.stringify(C().revise||{}).includes('Black holes')"))
     await ev("document.querySelector('#layer select[name=course]').value='"+cid+"'")
@@ -65,12 +66,12 @@ async def main():
     await ev("LD.write('proposals','p3',{at:Date.now(),items:[{kind:'deadline',title:'Bad',date:'2026-13-45'},{kind:'todo',title:'  '},{kind:'zap',text:'x'}]})");await p.wait_for_timeout(400)
     msgs=[]
     for k in range(3):
-        await p.click(f'#props [data-x=propok][data-id=p3][data-i="{k}"]');await p.wait_for_timeout(150);msgs.append(await ev("document.querySelector('#toast').textContent"))
+        await p.click(f'#needs [data-x=propok][data-id=p3][data-i="{k}"]');await p.wait_for_timeout(150);msgs.append(await ev("document.querySelector('#toast').textContent"))
     ok('bad date, empty title, unknown kind refused',msgs[0].startswith('That deadline needs')and msgs[1].startswith('That suggestion has no title') and msgs[2].startswith('Unknown'),msgs)
     ok('refused items stay open',await ev("LD.get('proposals','p3').items.every(i=>!i.status)"))
     # edited log goes to dock pending
     await ev("LD.write('proposals','p4',{at:Date.now(),items:[{kind:'log',cmd:'spent 50 on tea'}]})");await p.wait_for_timeout(400)
-    await p.click('#props [data-x=propedit][data-id=p4]');await p.fill('#layer textarea[name=cmd]','spent 80 on tea');await p.click('#layer button[type=submit]');await p.wait_for_timeout(400)
+    await p.click('#needs [data-x=propedit][data-id=p4]');await p.fill('#layer textarea[name=cmd]','spent 80 on tea');await p.click('#layer button[type=submit]');await p.wait_for_timeout(400)
     ok('edited log lands in the dock as pending, unsaved',await ev("state.chat.pending.length===1&&!state.entries.some(e=>/tea/i.test(JSON.stringify(e)))"))
     ok('no page errors, no overflow at 390',not p.errs and await ev("document.documentElement.scrollWidth")==390,p.errs)
     await c.close()

@@ -12,15 +12,42 @@
         '.td-hero .sec-hero__eyebrow{color:var(--fg);opacity:.92}'+
         '.td-hero .sec-hero__chips button.pill{padding:0 14px;max-width:100%}'+
         '.td-hero .sec-hero__chips button.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+        '.td-hero{min-height:0;padding:var(--s4)}'+
+        '.td-hero .sec-hero__title{font-size:clamp(26px,21px + 1.6vw,40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+        '#app:has(>.td-hero) .habit-wrap{flex-wrap:wrap;row-gap:var(--s2)}#app:has(>.td-hero) .habit-wrap .t{flex:1 1 150px}#app:has(>.td-hero) .habit-wrap .t span{white-space:normal}'+
+        '#app:has(>.td-hero) .hmore{background:none;color:var(--faint)}'+
+        '.td-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:44px}.td-top .sec-hero__eyebrow{min-width:0}'+
+        '.td-nav{display:flex;gap:var(--s1);margin:-6px -8px -6px 0}'+
+        '.td-line{margin:0;font:500 clamp(22px,18px + 1.2vw,30px)/1.15 var(--font-display);text-shadow:0 2px 16px rgba(0,0,0,.55)}'+
+        '.td-quick{margin-top:var(--s2)}'+
+        '.td-h{display:flex;align-items:center;gap:var(--s2);font:600 11px/1.2 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0 0 var(--s3)}'+
+        '.td-h b{font-weight:600;letter-spacing:0;color:var(--accent);background:rgba(var(--accent-rgb),.14);border-radius:99px;padding:2px 8px}'+
+        '.td-prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}'+
+        '.td-pi{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}'+
+        '.td-pl{font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}.td-pv{font-size:13px;white-space:nowrap}'+
         '.td-exam{margin-top:var(--s4);padding:var(--s3) var(--s4)!important}'+
         '.td-exam__row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin-top:var(--s2)}'+
         '.td-ex{display:flex;align-items:baseline;gap:var(--s2);min-width:0;font-size:13px}'+
         '.td-ex b{font:500 22px/1 var(--font-display);color:var(--accent2)}'+
         '.td-ex span{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch}'+
         '.td-exam p{margin:var(--s2) 0 0;font-size:12px}'+
-        '.td-streak{margin-top:var(--s3);gap:var(--s1) var(--s2);align-items:center}'+
-        '.td-streak a{color:var(--accent);text-decoration:none;font-weight:600;font-size:14px;margin-left:auto}'+
-        '.td-glance{margin-top:var(--s4)}'+
+        '.td-glance{margin-top:var(--s4)}#app>.card,#app>.grid,#app>details{margin-top:var(--s4)}'+
+        '#app:has(>.td-hero) .card>h2{font:600 11px/1.2 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}'+
+        '#app:has(>.td-hero) .card>h2 small{letter-spacing:0;text-transform:none}'+
+        '.nd-row{padding:var(--s3) 0;border-top:1px solid var(--hair)}.nd-list>.nd-row:first-child{border-top:0;padding-top:0}'+
+        '.nd-row .m b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}'+
+        '.nd-row .m span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;font-size:12px}'+
+        '.nd-inline{flex-wrap:nowrap;align-items:center;gap:var(--s3)}.nd-inline .m{flex:1 1 auto}.nd-inline .pr-acts{margin:0;flex:none}'+
+        '@media (min-width:860px){.nd-row{flex-wrap:nowrap;align-items:center;gap:var(--s4)}.nd-row .m{flex:1 1 auto!important}.nd-row .pr-acts{margin:0;flex:none}}'+
+        '.nd-row[hidden]{display:none}.nd-more{margin-top:var(--s2)}'+
+        '.nd-wispr{margin-top:var(--s3);border-top:1px solid var(--hair)}.nd-wispr summary{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);list-style:none}.nd-wispr summary::-webkit-details-marker{display:none}.nd-wispr summary b{color:var(--accent);font-weight:600}'+
+        '.td-more{border:0!important;background:none!important}.td-more>summary{font:600 11px/1.2 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center}'+
+        '.td-morebody{display:grid;gap:var(--s1)}'+
+        '.td-link,.td-sub>summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 var(--s1);color:var(--fg);text-decoration:none;font-size:15px;margin:0!important}.td-sub>summary span{color:var(--mute);font-size:12px}'+
+        '.td-meta{padding:var(--s2) var(--s1);font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}'+
+        '.td-sub{border-top:1px solid var(--hair)}.td-sub>.grid,.td-sub>.list,.td-sub>.btn{margin-top:var(--s2)}'+
+        '.td-next{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--hair)}.td-next .td-h{margin:0}.td-next b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}'+
+        '#root:has(#app>.td-hero) .top .eyebrow{display:none}'+
         '.td-ritual{grid-column:1/-1}'+
         '.td-ritual .td-last{margin:0 0 var(--s3);font-size:14px;color:var(--accent2)}'+
         '.td-ritual .td-q{display:grid;gap:var(--s3);margin-top:var(--s3)}'+
@@ -122,19 +149,6 @@
       (L.length?L.map(x=>'<p>'+esc(x)+'</p>').join(''):'<div class="empty">No clear pattern yet. Sleep patterns need three good and three poor nights.</div>')+'</section>';
   }
 
-  /* ---------- settle-up lines in the Nudges card ---------- */
-  function settleLines(){
-    if(state.date!==todayStr())return '';
-    return staleFriends().slice(0,2).map(o=>'<div class="li td-settle" data-td="settle"><div class="m"><b>Settle up</b><span style="white-space:normal">'+esc(o.p)+' has owed you '+inr(o.v)+' for '+o.age+' days. Nudge them, or mark it paid.</span></div>'+
-      '<button class="btn sm" data-act="tab" data-v="money" data-td="settle-go">Open People</button></div>').join('');
-  }
-  function nudgesPlus(){
-    const html=nudges(),extra=settleLines();
-    if(!extra)return html;
-    if(!html)return '<section class="card" style="margin-top:14px;border-color:color-mix(in srgb,var(--warn) 45%,var(--line))"><h2>Nudges<small>right now</small></h2><div class="list">'+extra+'</div></section>';
-    return html.replace(/<\/div><\/section>$/,extra+'</div></section>');
-  }
-
   function examBanner(d){
     const ups=examsFrom(d).slice(0,3);
     return '<section class="card quiet td-exam" data-td="exam"><div class="lbl">Exam week</div>'+
@@ -155,6 +169,61 @@
       '<label class="fld"><span>Next week’s single focus</span><input type="text" id="revfocus" data-change="revfocus" maxlength="160" value="'+esc(dd.focus||'')+'" placeholder="One thing, said plainly"></label></div></section>';
   }
 
+  /* ---------- Today (calm layout): hero, one progress strip, Needs you, habits, Top 3 + next, paper, More ---------- */
+  const h12=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||''));if(!m)return String(t||'');const h=+m[1];return ((h+11)%12+1)+':'+m[2]+(h>=12?' PM':' AM')};
+  const ringSvg=(f,tone)=>{const r=15,c=2*Math.PI*r,v=Math.max(0,Math.min(1,f||0));return '<svg class="td-ring" viewBox="0 0 38 38" width="38" height="38" aria-hidden="true"><circle cx="19" cy="19" r="'+r+'" fill="none" stroke="var(--hair2)" stroke-width="4"/><circle cx="19" cy="19" r="'+r+'" fill="none" stroke="'+(tone||'var(--accent)')+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 19 19)"/></svg>'};
+  function progressStrip(d,H,tot,dd,T){
+    const kf=Math.max(0,tot.kcal||0),st=+dd.steps||0;
+    const it=[
+      {k:'habits',l:'Habits',f:H.total?H.done/H.total:0,v:H.done+'/'+H.total},
+      {k:'water',l:'Water',f:tot.water/T.waterMl,v:L1(tot.water)+'/'+L1(T.waterMl)+' L'},
+      {k:'protein',l:'Protein',f:tot.p/T.protein,v:Math.round(tot.p)+'/'+T.protein+' g'},
+      st>0||!(kf>0)?{k:'steps',l:'Steps',f:st/(T.steps||9000),v:st>=1000?(st/1000).toFixed(1).replace(/\.0$/,'')+'k':String(st)}
+        :{k:'kcal',l:'Calories',f:kf/T.kcal,v:Math.round(kf)+' kcal'}
+    ];
+    return '<section class="card td-glance" data-td="progress"><div class="td-h">Today</div><div class="td-prog">'+it.map(x=>
+      '<div class="td-pi" data-td="ring" data-k="'+x.k+'">'+ringSvg(x.f,x.f>=1?'var(--good)':'')+'<span class="td-pl">'+x.l+'</span><b class="td-pv mono">'+x.v+'</b></div>').join('')+'</div></section>';
+  }
+  /* Needs you: one list. Money, questions, setup choices, deadlines, nudges, suggestions. Three rows show; the rest open with "Show all". */
+  function needsCard(d,t){
+    const R=[];
+    wlConfirmRows().forEach(h=>R.push(h));
+    const cr=cutRow();if(cr)R.push(cr);
+    if(d===t){
+      acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)<=0&&diff(a.d,t)>=-7).sort((a,b)=>a.d<b.d?-1:1).slice(0,3).forEach(a=>{const n=diff(a.d,t);
+        R.push('<div class="li pr-li nd-row nd-inline" data-td="due"><div class="m"><b>'+esc(a.t)+'</b><span>'+esc(COURSES[a.c]||a.k||'Deadline')+' · '+(n===0?'due today':'overdue '+(-n)+' d')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="acaddone" data-id="'+esc(a.id)+'">Done</button></div></div>')});
+      state.todos.filter(x=>!x.done&&x.due&&diff(x.due,t)<=0).forEach(x=>{const n=diff(x.due,t);
+        R.push('<div class="li pr-li nd-row nd-inline" data-td="due"><div class="m"><b>'+esc(x.title)+'</b><span>To-do · '+(n===0?'due today':'overdue '+(-n)+' d')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="tododone" data-id="'+esc(x.id)+'">Done</button></div></div>')});
+      staleFriends().slice(0,2).forEach(o=>R.push('<div class="li pr-li nd-row nd-inline" data-td="settle"><div class="m"><b>Settle up</b><span>'+esc(o.p)+' has owed you '+inr(o.v)+' for '+o.age+' days. Nudge them, or mark it paid.</span></div><div class="pr-acts"><button class="btn sm" data-act="tab" data-v="money" data-td="settle-go">Open People</button></div></div>'));
+      try{
+        const tp=document.createElement('template');tp.innerHTML=nudges();
+        tp.content.querySelectorAll('.li .m').forEach(m=>{
+          const ti=(m.querySelector('b')||{}).textContent||'',tx=(m.querySelector('span')||{}).textContent||'';
+          const act=/^Water/.test(ti)?'<button class="btn sm" data-act="nudge" data-key="water" data-n="250">+250 ml</button>':/^Protein/.test(ti)?'<button class="btn sm" data-act="prot" data-g="20">+20 g</button>':/^Wind/.test(ti)?'<button class="btn sm" data-act="stamp" data-key="bed">In bed now</button>':null;
+          if(!act)return;   /* Creatine and Gym time have their own cards */
+          R.push('<div class="li pr-li nd-row nd-inline" data-td="nudge"><div class="m"><b>'+esc(ti)+'</b><span>'+esc(tx)+'</span></div><div class="pr-acts">'+act+'</div></div>');
+        });
+      }catch(e){}
+    }
+    propRows().forEach(h=>R.push(h));
+    const wl=wisprLine();
+    if(!R.length&&!wl)return '';
+    const all=!!state.det.needs,show=all?R.length:3;
+    const body=R.length?'<div class="list nd-list">'+R.map((h,i)=>i<show?h:h.replace('<div class="li ','<div hidden class="li ')).join('')+'</div>'+
+      (R.length>3?'<button class="btn sm ghost nd-more" data-x="needsall" aria-expanded="'+all+'">'+(all?'Show fewer':'Show all '+R.length)+'</button>':''):'';
+    return '<section class="card" id="needs" data-td="needs"><div class="td-h">Needs you'+(R.length?'<b class="nd-count" data-td="needs-n">'+R.length+'</b>':'')+'</div>'+body+propBulk()+wl+'</section>';
+  }
+  function moreRow(d,t,planTxt,si,run,H){
+    const steps=setupSteps();
+    const line=[run+' day streak'+(si.best>run?' · best '+si.best:''),si.tok?si.tok+' freeze'+(si.tok>1?'s':''):'',planTxt,
+      [3,7,14,30].includes(run)?'★ '+run+'-day milestone':'',H.score>=barOf(d)&&H.score<1?'Streak safe':''].filter(Boolean).join(' · ');
+    return '<details class="fold td-more" data-det="more"'+(state.det.more?' open':'')+'><summary>More</summary><div class="td-morebody">'+
+      '<a class="td-link" href="#" data-act="tab" data-v="progress">Progress and weekly review<span>›</span></a>'+
+      '<div class="td-meta" data-td="streak">'+esc(line)+(d===t?weeklyChip():'')+'</div>'+
+      (steps.length?'<details class="td-sub" data-det="setup"'+(state.det.setup?' open':'')+'><summary>Finish setting up<span>'+steps.length+' left</span></summary><div class="list">'+steps.map(x=>'<div class="li"><div class="m"><b>'+x[0]+'</b><span>'+x[1]+'</span></div></div>').join('')+'</div><button class="btn sm ghost" data-x="setuphide">Hide</button></details>':'')+
+      '@@REST@@</div></details>';
+  }
+
   vToday=function(){
     const d=state.date,cfg=C(),T=cfg.targets,H=habits(d),dd=day(d),tot=totals(d),t=todayStr();
     const wk=weekIndex(d),plan=PLAN[DOW[parse(d).getDay()]];
@@ -163,59 +232,52 @@
     const per=dayPeriod(),ex=examOn(d),sun=parse(d).getDay()===0,ritual=sun&&d===t;
     const ne=ex?examsFrom(d)[0]:null,si=streakInfo(),run=si.run,left=H.total-H.done;
 
-    /* ---- hero ---- */
+    /* ---- hero: greeting, date once, ONE line, three quick-log buttons ---- */
     const mode=ex&&ritual?'Exam week · Sunday review':ex?'Exam week':sun?'Sunday review':PERL[per];
-    let number,unit;
-    if(ne){const n=diff(ne.d,d);number=n===0?'Today':String(n);unit=(n===0?'':n===1?'day to ':'days to ')+cshort(ne.c)}
-    else if(per==='night'){number=String(run);unit=run===1?'day streak':'day streak'}
-    else{number=String(left);unit=left===1?'habit left':'habits left'}
-    let sub;
-    if(ne)sub='Next exam: '+cshort(ne.c)+' '+ne.k.toLowerCase()+' '+inDays(diff(ne.d,d))+'.';
-    else if(nx)sub='Next deadline: '+short(nx.t,48)+', '+(diff(nx.d,t)===0?'due today':'due '+inDays(diff(nx.d,t)))+'.';
-    else{const b=planFor(d);sub=b.length?'Plan today: '+b.map(x=>cshort(x.c)+' '+x.min+' min').join(', ')+'.':planTxt+'.'}
-    const chips=[
-      '<button class="pill'+(tot.water>=T.waterMl?' good':'')+'" data-act="nudge" data-key="water" data-n="250" aria-label="Add 250 ml of water"><span>Water '+L1(tot.water)+'/'+L1(T.waterMl)+' L · +250</span></button>',
-      '<button class="pill'+(tot.p>=T.protein?' good':'')+'" data-act="prot" data-g="20" aria-label="Add 20 g protein"><span>Protein '+Math.round(tot.p)+'/'+T.protein+' g · +20</span></button>'
-    ];
-    if(nx){const n=diff(nx.d,t);chips.push('<button class="pill warn" data-act="tab" data-v="study" aria-label="Next deadline: '+esc(nx.t)+'"><span>'+esc(short(nx.t,16))+' · '+(n===0?'today':n+' d')+'</span></button>')}
-    const hero=secHero({scene:'coast',eyebrow:dlabel(d)+' · '+mode,title:greet()+', Pratham',number,unit,sub,chips}).replace('<section class="sec-hero"','<section class="sec-hero td-hero"');
-
-    /* ---- at-a-glance strip ---- */
-    const nn=nx?diff(nx.d,t):null;
-    const glance=statRow([
-      {label:'Habits left',value:String(left),sub:H.done+' of '+H.total+' done',tone:left?'':'good'},
-      {label:'Water',value:L1(tot.water)+' L',sub:'of '+L1(T.waterMl)+' L',tone:tot.water>=T.waterMl?'good':''},
-      {label:'Protein',value:Math.round(tot.p)+' g',sub:'of '+T.protein+' g',tone:tot.p>=T.protein?'good':''},
-      {label:'Next deadline',value:nx?(nn===0?'Today':nn+' d'):'–',sub:nx?short(nx.t,28):'Nothing due',tone:nx&&nn<=1?'warn':''}
-    ]);
-    const streakLine='<div class="row wrap td-streak"><span class="pill acc">'+esc(planTxt)+'</span><span class="pill">'+run+' day streak'+(si.best>run?' · best '+si.best:'')+'</span>'+
-      (d===t?weeklyChip():'')+(si.tok?'<span class="pill acc" title="A missed day is covered automatically. You earn one for every 7 good days, up to 2.">'+si.tok+' freeze'+(si.tok>1?'s':'')+'</span>':'')+
-      ([3,7,14,30].includes(run)?'<span class="pill good">★ '+run+'-day streak milestone</span>':'')+
-      (H.score>=barOf(d)&&H.score<1?'<span class="pill good">Streak safe</span>':'')+
-      '<a href="#" data-act="tab" data-v="progress">Review ›</a></div>';
+    let line;
+    if(ne){const n=diff(ne.d,d);line=cshort(ne.c)+' '+ne.k.toLowerCase()+(n===0?' today':n===1?' tomorrow':' in '+n+' days')}
+    else if(per==='night')line=dd.bed?'In bed. Sleep well.':'Wind down · bed by '+cfg.bed;
+    else if(ritual)line='Sunday review today';
+    else if(per==='morning')line=plan.name==='Rest'?'Rest day':(prog(d)?PROGRAM.label(d,plan):plan.name)+' · '+h12(cfg.gymTime);
+    else line=left?left+(left===1?' habit left':' habits left'):'All habits done';
+    const nav='<div class="td-nav"><button class="btn sm icon-btn" data-act="day" data-n="-1" aria-label="Previous day">‹</button>'+(d!==t?'<button class="btn sm" data-act="day" data-n="0">Today</button>':'')+'<button class="btn sm icon-btn" data-act="day" data-n="1" aria-label="Next day">›</button></div>';
+    const quick='<div class="sec-hero__chips td-quick">'+
+      '<button class="pill'+(tot.water>=T.waterMl?' good':'')+'" data-act="nudge" data-key="water" data-n="250" aria-label="Add 250 ml of water"><span>Water +250</span></button>'+
+      '<button class="pill'+(tot.p>=T.protein?' good':'')+'" data-act="prot" data-g="20" aria-label="Add 20 g protein"><span>Protein +20 g</span></button>'+
+      '<button class="pill" data-act="qadd" aria-label="Log something"><span>Log …</span></button></div>';
+    const hero='<section class="sec-hero td-hero" data-scene="coast"><div class="sec-hero__shade" aria-hidden="true"></div><div class="sec-hero__in">'+
+      '<div class="td-top"><div class="sec-hero__eyebrow">'+esc(dlabel(d)+' · '+mode)+'</div>'+nav+'</div>'+
+      '<h2 class="sec-hero__title">'+esc(greet()+', Pratham')+'</h2><p class="td-line" data-td="heroline">'+esc(line)+'</p>'+quick+'</div></section>';
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={
       wake:()=>wakeCard(d),plan:()=>per==='night'?onDate(addDays(d,1),planToday):planToday(),mob:()=>mobBlock(d),rate:()=>rateCard(),weigh:()=>weighCard(d),gym:()=>gymCard(d),
-      next:()=>nextCard(),creatine:()=>creatineCard(d),close:()=>closeCard(d),week:()=>ritual?ritualCard(d):weekCard(),
+      next:()=>'',creatine:()=>creatineCard(d),close:()=>closeCard(d),week:()=>ritual?ritualCard(d):weekCard(),
       top3:()=>top3Card(),trackers:()=>trackersCard(d),habits:()=>habitsCard(d,H),body:()=>bodyCard(d),coming:()=>comingCard(),note:()=>noteCard(dd),life:()=>lifeTile()
     };
-    let top=per==='morning'?(ex?['plan','wake','mob','rate','weigh','gym']:['wake','plan','mob','rate','weigh','gym'])
-      :per==='night'?['close','rate','plan']:['plan','next','gym','creatine'];
+    /* How are you? only at night, after 8 PM, or when looking at another day */
+    const nowH=new Date().getHours(),rateOk=per==='night'||d!==t||(nowH>=20&&nowH<24);
+    let top=per==='morning'?(ex?['plan','wake','habits','mob','weigh','gym']:['wake','habits','plan','mob','weigh','gym'])
+      :per==='night'?['close','plan']:['habits','plan','gym','creatine'];
+    if(rateOk)top.push('rate');
     if(sun)top.unshift('week');
-    const strip3=per!=='night';           // Top 3 leads the strip by day; at night it waits in the fold
-    const ALL=['top3','trackers','habits','rate','body','mob','plan','coming','life','note','week','wake','weigh','gym','next','creatine','close'];
-    const rest=ALL.filter(k=>!top.includes(k)&&!(strip3&&k==='top3'));
+    const ALL=['trackers','habits','rate','body','mob','plan','coming','life','note','week','wake','weigh','gym','creatine','close'];
+    const rest=ALL.filter(k=>!top.includes(k));
     const html=a=>lookSort(a).map(k=>reg[k]()).filter(Boolean).join('');
-    const top3Html=strip3&&!LOOK.hidden.includes('top3')?top3Card():'';
 
-    return hero+dateNav()+(ex?examBanner(d):'')+
-      '<div class="td-glance">'+glance+streakLine+'</div>'+
-      (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid" style="margin-top:14px">'+PROGRAM.photoCard(d)+'</div>':'')+
-      (top3Html?'<div class="grid">'+top3Html+'</div>':'')+
-      '<div class="grid w2" style="margin-top:14px">'+html(top)+'</div>'+
-      '<div style="margin-top:14px">'+nudgesPlus()+'</div>'+
-      '<details class="fold" data-det="alltoday" style="margin-top:14px"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="foldbody"><div class="grid w2" style="margin-top:0;padding:0 14px 14px">'+html(rest)+'</div></div></details>';
+    /* Top 3 and the next deadline share one small card */
+    let nextLine='';
+    if(nx&&!LOOK.hidden.includes('next')){const n=diff(nx.d,t);nextLine='<div class="td-next" data-td="next"><span class="td-h">Next deadline</span><b>'+esc(short(nx.t,40))+'</b><span class="days '+(n<=1?'now':n<=4?'soon':'')+'">'+(n===0?'Today':n+' d')+'</span></div>'}
+    let t3=!LOOK.hidden.includes('top3')?top3Card():'';
+    if(t3)t3=t3.replace(/<\/section>$/,nextLine+'</section>');
+    else if(nextLine)t3='<section class="card">'+nextLine+'</section>';
+
+    const more=moreRow(d,t,planTxt,si,run,H).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
+    const nd=needsCard(d,t);
+    return hero+(ex?examBanner(d):'')+progressStrip(d,H,tot,dd,T)+nd+
+      (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
+      '<div class="grid w2">'+html(top)+'</div>'+
+      (t3?'<div class="grid">'+t3+'</div>':'')+'<!--td:paper-->'+more;
   };
 
   /* ---------- Progress ---------- */

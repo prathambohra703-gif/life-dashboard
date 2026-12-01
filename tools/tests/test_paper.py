@@ -21,6 +21,7 @@ OLD={**PAPER,'date':'2026-11-17','news':[{'sec':'AI','head':'Older headline','gi
 async def main():
     b=await _h.launch()
     c,p=await fresh(b);ev=p.evaluate
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
     await ev("state.view='today';render()");await p.wait_for_timeout(300)
     t=await ev("todayStr()")
     txt=await ev("document.querySelector('[data-pp=card]').textContent")
@@ -88,7 +89,7 @@ async def main():
     await c.close()
     # laptop width: 3 columns
     c=await b.new_context(viewport={'width':1366,'height':900},timezone_id='Asia/Kolkata');p=await c.new_page();ev=p.evaluate
-    await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
+    await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500);await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30')
     await ev("LD.write('meta','paper-'+todayStr(),%s)"%json.dumps(PAPER));await p.wait_for_timeout(300);await ev("state.view='today';render();openPaperTest=0")
     await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(300)
     ok('laptop: news in 3 columns',await ev("getComputedStyle(document.querySelector('#paper .pp-secs')).columnCount")=='3')
@@ -108,6 +109,7 @@ async def main():
         await pg.evaluate("(s)=>{const r=JSON.parse(s),t=todayStr();const f=(n)=>addDays(t,n);const m={'@D1':f(1),'@D3':f(3),'@PAST':f(-2)};r.weekly.ahead&&r.weekly.ahead.forEach(a=>{if(m[a.date])a.date=m[a.date]});r.date=t;LD.write('meta','paper-'+t,r)}",txt)
         await pg.wait_for_timeout(300)
     c,p=await fresh(b);ev=p.evaluate
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
     await ev("""(()=>{const t=todayStr();for(let i=1;i<=14;i++){const d=addDays(t,-i);
       dbSetDay(d,{weight:i<=7?70.0:70.6,cfaMin:i<=7?60:0,studyMin:i<=7?30:0,habits:i<=7?{gym:i%2===1,mobility:true}:{}});
       if(i<=7)addEntry({type:'meal',name:'Dal'+i,kcal:600,p:i<=4?200:10,c:60,f:10,date:d})}
@@ -149,11 +151,13 @@ async def main():
     await c.close()
     # empty app data: Your week omitted entirely
     c,p=await fresh(b);ev=p.evaluate
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
     await put_sun(p,SUN);await ev("state.view='today';render()");await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(200)
     ok('your week omitted when there is no data',await ev("!document.querySelector('[data-pp=yweek]')"))
     await c.close()
     # weekday paper unchanged
     c,p=await fresh(b);ev=p.evaluate
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
     await ev("LD.write('meta','paper-'+todayStr(),%s)"%json.dumps(PAPER));await p.wait_for_timeout(300);await ev("state.view='today';render()")
     ok('weekday: card and masthead stay The Daily Brief',('The Daily Brief' in await ev("document.querySelector('[data-pp=card]').textContent")) and 'Sunday' not in await ev("document.querySelector('[data-pp=card] .pp-cm').textContent"))
     await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(200)
@@ -164,6 +168,7 @@ async def main():
     # Sunday print
     c=await b.new_context(viewport={'width':1366,'height':900},timezone_id='Asia/Kolkata');p=await c.new_page();ev=p.evaluate
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30')
     await put_sun(p,SUN);await ev("state.view='today';render()");await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(300)
     await p.emulate_media(media='print');pdf=await p.pdf(prefer_css_page_size=True)
     n=len(re.findall(rb'/Type\s*/Page[^s]',pdf))
