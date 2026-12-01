@@ -192,8 +192,9 @@
     if(d===t){
       acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)<=0&&diff(a.d,t)>=-7).sort((a,b)=>a.d<b.d?-1:1).slice(0,3).forEach(a=>{const n=diff(a.d,t);
         R.push('<div class="li pr-li nd-row nd-inline" data-td="due"><div class="m"><b>'+esc(a.t)+'</b><span>'+esc(COURSES[a.c]||a.k||'Deadline')+' · '+(n===0?'due today':'overdue '+(-n)+' d')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="acaddone" data-id="'+esc(a.id)+'">Done</button></div></div>')});
-      state.todos.filter(x=>!x.done&&x.due&&diff(x.due,t)<=0).forEach(x=>{const n=diff(x.due,t);
-        R.push('<div class="li pr-li nd-row nd-inline" data-td="due"><div class="m"><b>'+esc(x.title)+'</b><span>To-do · '+(n===0?'due today':'overdue '+(-n)+' d')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="tododone" data-id="'+esc(x.id)+'">Done</button></div></div>')});
+      const seenT=new Set();
+      state.todos.filter(x=>!x.done&&x.due&&diff(x.due,t)<=0).sort(tkSort).filter(x=>!seenT.has(x.id)&&seenT.add(x.id)).slice(0,3).forEach(x=>{const n=diff(x.due,t),w=tkWhen(x);
+        R.push('<div class="li pr-li nd-row nd-inline" data-td="due" data-task="'+esc(x.id)+'"><div class="m"><b>'+esc(x.title)+'</b><span>To-do · '+(n===0?'due today'+(tkTm(x.time)?' '+tkH12(x.time):''):'overdue '+(-n)+' d')+(x.remind&&x.remind!=='none'?' '+tkBellSvg:'')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="tododone" data-id="'+esc(x.id)+'">Done</button></div></div>')});
       staleFriends().slice(0,2).forEach(o=>R.push('<div class="li pr-li nd-row nd-inline" data-td="settle"><div class="m"><b>Settle up</b><span>'+esc(o.p)+' has owed you '+inr(o.v)+' for '+o.age+' days. Nudge them, or mark it paid.</span></div><div class="pr-acts"><button class="btn sm" data-act="tab" data-v="money" data-td="settle-go">Open People</button></div></div>'));
       try{
         const tp=document.createElement('template');tp.innerHTML=nudges();

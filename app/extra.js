@@ -215,7 +215,7 @@ function propDo(it){
   const k=it.kind;
   if(k==='todo'){
     const ti=String(it.title||'').trim();if(!ti)return {msg:'That suggestion has no title'};
-    const id=uid();setTodo({id,title:ti,pri:['high','med','low'].includes(it.pri)?it.pri:'med',q:['q1','q2','q3','q4'].includes(it.q)?it.q:'q2',done:false});
+    const id=uid();setTodo({id,title:ti,pri:['high','med','low'].includes(it.pri)?it.pri:'med',q:['q1','q2','q3','q4'].includes(it.q)?it.q:'q2',done:false,...(validYmd(it.due)?tkFields(it):{})});
     return {ok:true,undo:()=>delTodo(id)};
   }
   if(k==='deadline'){
@@ -1293,7 +1293,7 @@ function wlPlan(it,src,date){
   if(k==='todo'){
     const ti=String(it.title||'').trim().slice(0,200);if(!ti)return E('what is the task?');
     const q=['q1','q2','q3','q4'].includes(it.q)?it.q:'q2',pri=['high','med','low'].includes(it.pri)?it.pri:'med',due=validYmd(it.due)?it.due:'';
-    return D(cx=>{cx.refs.push({col:'todos',id});if(state.todos.some(t=>t.id===id))return;setTodo({id,title:ti,pri,q,done:false,...(due?{due}:{})})});
+    return D(cx=>{cx.refs.push({col:'todos',id});if(state.todos.some(t=>t.id===id))return;setTodo({id,title:ti,pri,q,done:false,...(due?tkFields({due,time:it.time,remind:it.remind,repeat:it.repeat}):{})})});
   }
   if(k==='deadline'){
     const ti=String(it.title||'').trim();if(!ti)return E('what is the deadline called?');if(!validYmd(it.date))return E('what is the date?');
@@ -1401,7 +1401,7 @@ function wlLabel(it){
   if(k==='paid')return 'You paid '+wlUp(it.person)+' '+inr(n(it.amount)||0);
   if(k==='poker')return 'Poker · in '+inr(n(it.buyin)||0)+', out '+inr(n(it.cashout)||0);
   if(k==='bet')return wlUp(it.game||'Bet')+' · stake '+inr(n(it.stake)||0)+', back '+inr(n(it.ret)||0);
-  if(k==='todo')return 'Todo: '+wlUp(it.title)+(validYmd(it.due)?', due '+wlDue(it.due):'');
+  if(k==='todo')return 'Todo: '+wlUp(it.title)+(validYmd(it.due)?', due '+wlDue(it.due)+(tkTm(it.time)?' '+tkH12(it.time):'')+(['at','15m','1h','1d'].includes(it.remind)?', reminder':'')+(['daily','weekdays','weekly','monthly'].includes(it.repeat)?', '+it.repeat:''):'');
   if(k==='deadline')return 'Deadline: '+wlUp(it.title)+(validYmd(it.date)?', '+dlabel(it.date):'');
   if(k==='note')return 'Note: '+String(it.text||'').slice(0,60);
   if(k==='contact')return it.add?'Added contact '+it.name:(it.note?wlUp(it.note):'Spoke to')+' '+it.name;
@@ -1503,4 +1503,180 @@ document.addEventListener('click',ev=>{
   if(a==='wedit'){wlEditSheet(k);return}
   if(a==='wskip'){wlRegPut({[wlKey((wlQuestions().find(x=>x.k===k)||{}).src||k)]:{at:Date.now(),skipped:true}});scheduleRender();return}
   if(a==='wopt'){wlOption(k,+t.dataset.o);return}
+});
+
+/* ---------- tasks with dates and push reminders ----------
+   A to-do may carry: due 'YYYY-MM-DD', time 'HH:MM' or '', remind 'none'|'at'|'15m'|'1h'|'1d'|'custom', remindAt 'YYYY-MM-DDTHH:MM' (custom only),
+   repeat 'none'|'daily'|'weekdays'|'weekly'|'monthly', dom (day of month, monthly), spawned (id of the next occurrence made when it was completed). */
+const TK_REMIND=[['none','None'],['at','At the time'],['15m','15 min before'],['1h','1 hour before'],['1d','1 day before'],['custom','Custom']];
+const TK_REPEAT=[['none','Never'],['daily','Daily'],['weekdays','Weekdays'],['weekly','Weekly'],['monthly','Monthly']];
+const tkTm=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s||'');
+const tkAt=s=>/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(s||'')&&validYmd(String(s).slice(0,10));
+const tkMin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const tkHM=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const tkAbs=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/60000+ +s.slice(11,13)*60+ +s.slice(14,16);
+const tkH12=t=>{const m=tkMin(t),h=Math.floor(m/60),n=m%60;return ((h+11)%12+1)+(n?':'+String(n).padStart(2,'0'):'')+(h>=12?' PM':' AM')};
+const tkDay=ymd=>{const n=diff(ymd,todayStr());return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':dlabel(ymd)};
+/* when the reminder for the occurrence due on `due` fires, local 'YYYY-MM-DDTHH:MM', or '' */
+function tkFire(t,due){
+  due=due||t.due;if(!validYmd(due)||!t.remind||t.remind==='none')return '';
+  if(t.remind==='custom'){
+    if(!tkAt(t.remindAt))return '';
+    const sh=validYmd(t.due)?diff(due,t.due):0;return sh?addDays(t.remindAt.slice(0,10),sh)+t.remindAt.slice(10):t.remindAt;
+  }
+  let day=due,m=tkTm(t.time)?tkMin(t.time):540;
+  if(t.remind==='15m')m-=15;else if(t.remind==='1h')m-=60;else if(t.remind==='1d')day=addDays(due,-1);
+  if(m<0){m+=1440;day=addDays(day,-1)}
+  return day+'T'+tkHM(m);
+}
+function tkNext(due,rep,dom){
+  if(rep==='daily')return addDays(due,1);
+  if(rep==='weekly')return addDays(due,7);
+  if(rep==='weekdays'){let n=addDays(due,1);for(let i=0;i<7;i++){const w=parse(n).getDay();if(w>0&&w<6)return n;n=addDays(n,1)}return n}
+  if(rep==='monthly'){
+    const y=+due.slice(0,4),m=+due.slice(5,7),ny=m===12?y+1:y,nm=m===12?1:m+1,last=new Date(ny,nm,0).getDate();
+    return ny+'-'+String(nm).padStart(2,'0')+'-'+String(Math.min(+dom||+due.slice(8,10),last)).padStart(2,'0');
+  }
+  return '';
+}
+const tkRep=t=>t&&t.repeat&&t.repeat!=='none'&&validYmd(t.due);
+/* due then time, undated last, then priority; used to sort open tasks */
+function tkSort(a,b){
+  const k=t=>validYmd(t.due)?t.due+'T'+(tkTm(t.time)?t.time:'23:59'):'9';
+  const x=k(a),y=k(b);if(x!==y)return x<y?-1:1;
+  const P={high:0,med:1,low:2};return P[a.pri||'med']-P[b.pri||'med'];
+}
+/* what the list shows: {text:'Today 5 PM', over:bool} or null */
+function tkWhen(t){
+  if(!validYmd(t.due))return null;
+  const n=diff(t.due,todayStr()),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  const over=!t.done&&(n<0||(n===0&&tkTm(t.time)&&tkMin(t.time)<nm&&todayStr()===fmt(now)));
+  return {text:tkDay(t.due)+(tkTm(t.time)?' '+tkH12(t.time):''),over};
+}
+const tkBellSvg='<svg class="tk-bell" viewBox="0 0 24 24" width="13" height="13" role="img" aria-label="Reminder set" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+/* the "Tomorrow 5 PM [bell] [repeat]" chip used in lists */
+function tkChip(t){
+  const w=tkWhen(t);if(!w)return '';
+  return '<i class="tk-due'+(w.over?' over':'')+'" data-tk="due">'+esc(w.text)+'</i>'+(t.remind&&t.remind!=='none'&&tkFire(t)?'<span class="tk-ic" data-tk="bell">'+tkBellSvg+'</span>':'')+(t.repeat&&t.repeat!=='none'?'<span class="tk-ic tk-rep" data-tk="rep" title="Repeats '+esc(t.repeat)+'" aria-label="Repeats '+esc(t.repeat)+'">↻</span>':'');
+}
+todoRow=function(t){
+  const qd=todoQ(t),col=qd==='q1'?'var(--bad)':qd==='q4'?'var(--faint)':qd==='q3'?'var(--warn)':'var(--accent)',ch=tkChip(t);
+  return '<div class="li tk-row" data-tk-id="'+esc(t.id)+'"><button class="x" style="font-size:18px;color:'+(t.done?'var(--good)':'var(--mute)')+'" data-act="tododone" data-id="'+esc(t.id)+'" aria-label="Toggle done">'+(t.done?'●':'○')+'</button>'+
+    '<button type="button" class="m tk-m" data-x="tkedit" data-id="'+esc(t.id)+'" aria-label="Edit task"><b style="'+(t.done?'text-decoration:line-through;color:var(--faint)':'')+'">'+esc(t.title)+'</b><span>'+(ch?ch+' · ':'')+'<i style="color:'+col+';font-style:normal">'+QSHORT[qd]+'</i></span></button>'+
+    '<button class="x" data-act="tododel" data-id="'+esc(t.id)+'" aria-label="Delete">×</button></div>';
+};
+/* completing a repeating task leaves the done one in history and creates the next occurrence; un-completing removes that occurrence again */
+const _setTodo0=setTodo;
+setTodo=function(t){
+  const prev=state.todos.find(x=>x.id===t.id);
+  if(prev&&t.done===true&&!prev.done&&tkRep(prev)&&!prev.spawned){
+    const today=todayStr();let nd=tkNext(prev.due,prev.repeat,prev.dom);
+    for(let i=0;i<400&&nd&&nd<today;i++)nd=tkNext(nd,prev.repeat,prev.dom);
+    if(nd){
+      const id=uid(),n={id,title:prev.title,pri:prev.pri,q:prev.q,done:false,due:nd,time:prev.time||'',remind:prev.remind||'none',remindAt:'',repeat:prev.repeat,dom:prev.dom||''};
+      if(prev.remind==='custom'&&tkAt(prev.remindAt))n.remindAt=addDays(prev.remindAt.slice(0,10),diff(nd,prev.due))+prev.remindAt.slice(10);
+      if(!n.q)delete n.q;if(!n.pri)delete n.pri;
+      _setTodo0(n);_setTodo0({...t,spawned:id});
+      try{toast('Done. Next: '+tkDay(nd)+(n.time?' '+tkH12(n.time):''),{noUndo:true})}catch(e){}
+      return;
+    }
+  }
+  if(prev&&t.done===false&&prev.done&&prev.spawned){
+    const nx=state.todos.find(x=>x.id===prev.spawned);if(nx&&!nx.done)delTodo(nx.id);
+    t={...t,spawned:''};
+  }
+  return _setTodo0(t);
+};
+/* the tasks half of the published reminders document */
+function tkPublishList(){
+  const nw=RemCore.nowIn('Asia/Kolkata'),nowA=Date.UTC(+nw.ymd.slice(0,4),+nw.ymd.slice(5,7)-1,+nw.ymd.slice(8,10))/60000+nw.min,out=[];
+  state.todos.forEach(x=>{
+    if(x.done||!validYmd(x.due)||!x.remind||x.remind==='none')return;
+    let due=x.due,fire=tkFire(x,due);if(!fire)return;
+    if(x.repeat&&x.repeat!=='none'){
+      /* a repeating task that is still open past its time: publish the next occurrence's reminder */
+      for(let i=0;i<400&&tkAbs(fire)<nowA-10;i++){due=tkNext(due,x.repeat,x.dom);fire=tkFire(x,due);if(!due||!fire)return}
+    }else if(tkAbs(fire)<nowA-1440)return;
+    out.push({id:x.id,t:String(x.title).slice(0,140),fire,repeat:x.repeat||'none',due,time:tkTm(x.time)?x.time:''});
+  });
+  return out.sort((a,b)=>a.fire<b.fire?-1:a.fire>b.fire?1:0).slice(0,100);
+}
+const _remBuild1=remBuild1;
+remBuild1=function(prog){const s=_remBuild1(prog);s.tasks=tkPublishList();return s};
+/* normalise the optional date and reminder fields from the Wispr logger, suggestions and the form */
+function tkFields(o){
+  const due=validYmd(o.due)?o.due:'',time=due&&tkTm(o.time)?o.time:'';
+  const remind=due&&['at','15m','1h','1d','custom'].includes(o.remind)?o.remind:'none';
+  const repeat=due&&['daily','weekdays','weekly','monthly'].includes(o.repeat)?o.repeat:'none';
+  const remindAt=remind==='custom'&&tkAt(o.remindAt)?o.remindAt:'';
+  return {due,time,remind:remind==='custom'&&!remindAt?'none':remind,remindAt,repeat,dom:repeat==='monthly'?+due.slice(8,10):''};
+}
+/* ---- the task sheet (add and edit) ---- */
+function taskSheet(id,pre){
+  const ex=id?state.todos.find(x=>x.id===id):null,o=ex||pre||{},isNew=!ex;
+  const f=tkFields(o),q=todoQ(o.q||o.pri?o:{pri:'med'});
+  const sel=(n,l,opts,v)=>'<label class="fld"><span>'+l+'</span><select name="'+n+'">'+opts.map(z=>'<option value="'+z[0]+'"'+(z[0]===v?' selected':'')+'>'+esc(z[1])+'</option>').join('')+'</select></label>';
+  const ra=f.remindAt||'';
+  sheet('<h2>'+(isNew?'Add a task':'Edit task')+'</h2><form class="stack tk-form" data-xform="task" data-new="'+(isNew?1:0)+'"'+(f.remind!=='none'?' data-touched="1"':'')+'><input type="hidden" name="id" value="'+esc(ex?ex.id:'')+'">'+
+    '<label class="fld"><span>Task</span><input type="text" name="title" required maxlength="140" value="'+esc(o.title||'')+'" autocomplete="off"></label>'+
+    '<div class="row wrap tk-quick" role="group" aria-label="Due date shortcuts"><button type="button" class="btn sm" data-x="tkday" data-v="0">Today</button><button type="button" class="btn sm" data-x="tkday" data-v="1">Tomorrow</button><button type="button" class="btn sm" data-x="tkday" data-v="7">Next week</button><button type="button" class="btn sm ghost" data-x="tkday" data-v="">No date</button></div>'+
+    '<div class="fgrid"><label class="fld"><span>Due date</span><input type="date" name="due" value="'+esc(f.due)+'"></label><label class="fld"><span>Time (optional)</span><input type="time" name="time" value="'+esc(f.time)+'"></label></div>'+
+    '<div class="stack tk-when"'+(f.due?'':' hidden')+'>'+
+      '<div class="fgrid">'+sel('remind','Remind me',TK_REMIND,f.remind)+sel('repeat','Repeat',TK_REPEAT,f.repeat)+'</div>'+
+      '<div class="fgrid tk-cust"'+(f.remind==='custom'?'':' hidden')+'><label class="fld"><span>Remind on</span><input type="date" name="rdate" value="'+esc(ra.slice(0,10))+'"></label><label class="fld"><span>At</span><input type="time" name="rtime" value="'+esc(ra.slice(11))+'"></label></div>'+
+      '<p class="faint tk-hint" role="status" style="font-size:12px;margin:0"></p></div>'+
+    sel('q','Box',QUAD.map(z=>[z[0],QSHORT[z[0]]||z[0]]),q)+
+    '<div class="row"><button class="btn pri" type="submit">'+(isNew?'Add task':'Save')+'</button><button class="btn" type="button" data-act="sheetclose">Cancel</button>'+(isNew?'':'<button class="btn ghost" type="button" data-x="tkdel" data-id="'+esc(ex.id)+'" style="margin-left:auto">Delete</button>')+'</div></form>');
+  const fm=xq('form.tk-form');if(fm)tkSync(fm);
+}
+qTaskSheet=function(){taskSheet()};
+/* keep the form in step: show Remind/Repeat once a date is set, the custom fields, and a plain sentence saying when it will ring */
+function tkFormVals(fm){
+  const g=n=>(fm.elements[n]||{}).value||'';
+  return {due:g('due'),time:g('time'),remind:g('remind')||'none',remindAt:g('rdate')&&g('rtime')?g('rdate')+'T'+g('rtime'):'',repeat:g('repeat')};
+}
+function tkSync(fm){
+  const v=tkFormVals(fm),has=validYmd(v.due),w=xq('.tk-when',fm);
+  if(has&&fm.dataset.new==='1'&&!fm.dataset.touched&&fm.elements.remind.value==='none')fm.elements.remind.value='at';
+  v.remind=fm.elements.remind.value;
+  if(w)w.hidden=!has;
+  const c=xq('.tk-cust',fm);if(c){c.hidden=v.remind!=='custom';
+    if(v.remind==='custom'&&has){if(!fm.elements.rdate.value)fm.elements.rdate.value=v.due;if(!fm.elements.rtime.value)fm.elements.rtime.value=tkTm(v.time)?v.time:'09:00';v.remindAt=fm.elements.rdate.value+'T'+fm.elements.rtime.value}}
+  const h=xq('.tk-hint',fm);if(!h)return;
+  const fire=has?tkFire({...v,due:v.due},v.due):'';
+  if(!has||v.remind==='none'||!fire){h.textContent=has&&v.remind==='custom'?'Pick the day and time to be reminded.':'';h.style.color='';return}
+  const past=tkAbs(fire)<RemCoreNowAbs();
+  h.textContent=(past?'That time has passed. ':'Reminds you ')+tkDay(fire.slice(0,10))+' at '+tkH12(fire.slice(11))+(v.repeat&&v.repeat!=='none'?', then '+v.repeat.replace('weekdays','every weekday').replace('daily','every day').replace('weekly','every week').replace('monthly','every month'):'')+'.';
+  h.style.color=past?'var(--warn)':'';
+}
+function RemCoreNowAbs(){const n=RemCore.nowIn('Asia/Kolkata');return Date.UTC(+n.ymd.slice(0,4),+n.ymd.slice(5,7)-1,+n.ymd.slice(8,10))/60000+n.min}
+['input','change'].forEach(e=>document.addEventListener(e,ev=>{
+  const fm=ev.target.closest&&ev.target.closest('form.tk-form');if(!fm)return;
+  if(ev.target.name==='remind')fm.dataset.touched='1';
+  tkSync(fm);
+}));
+function taskSave(fm){
+  const fd=new FormData(fm),v=n=>String(fd.get(n)||'').trim(),title=v('title');if(!title)return;
+  const id=v('id'),q=['q1','q2','q3','q4'].includes(v('q'))?v('q'):'q2';
+  const raw={due:v('due'),time:v('time'),remind:v('remind'),repeat:v('repeat'),remindAt:v('rdate')&&v('rtime')?v('rdate')+'T'+v('rtime'):''};
+  if(raw.due&&raw.remind==='custom'&&!tkAt(raw.remindAt)){toast('Pick the day and time for the reminder',{noUndo:true});return}
+  const f=tkFields(raw);
+  if(id){const ex=state.todos.find(x=>x.id===id);if(ex)setTodo({id,title,q,pri:QPRI[q]||'med',...f})}
+  else setTodo({id:uid(),title,q,pri:QPRI[q]||'med',done:false,...f});
+  closeSheet();toast(id?'Task saved':'Task added',{noUndo:true});
+}
+document.addEventListener('submit',ev=>{
+  const fm=ev.target.closest&&ev.target.closest('form.tk-form');if(!fm)return;
+  ev.preventDefault();ev.stopImmediatePropagation();taskSave(fm);
+},true);
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-x]');if(!t)return;const a=t.dataset.x;
+  if(a==='tkedit'){taskSheet(t.dataset.id);return}
+  if(a==='tknew'){const i=xq('form[data-form=todo] input[name=title]'),ti=i?i.value.trim():'';taskSheet('',ti?{title:ti}:null);return}
+  if(a==='tkdel'){delTodo(t.dataset.id);closeSheet();toast('Task deleted',{noUndo:true});return}
+  if(a==='tkday'){
+    const fm=t.closest('form.tk-form');if(!fm)return;const d=t.dataset.v;
+    fm.elements.due.value=d===''?'':addDays(todayStr(),+d);if(d==='')fm.elements.time.value='';
+    tkSync(fm);return;
+  }
 });

@@ -37,7 +37,7 @@ The agent reads the Wispr notes twice a day and writes ONE `proposals` record pe
 | paid | person, amount, account? | I paid them: `{"src":"n1#15","kind":"paid","person":"Wrik","amount":50,"account":"Cash"}` |
 | poker | buyin, cashout, hours?, note? (kept; saved as a bet on the game Poker) | `{"src":"n1#16","kind":"poker","buyin":1000,"cashout":1800,"hours":3}` |
 | bet | game (name), stake, ret (amount returned, 0 for a loss), note? | `{"src":"n1#16b","kind":"bet","game":"FIFA","stake":200,"ret":0,"note":"lost to Dia"}` |
-| todo | title, due?, pri? (high/med/low), q? (q1 to q4) | `{"src":"n1#17","kind":"todo","title":"Email the JSA HR","due":"2026-12-03"}` |
+| todo | title, due?, time? (`HH:MM`), remind? (`at`, `15m`, `1h`, `1d`), repeat? (`daily`, `weekdays`, `weekly`, `monthly`), pri? (high/med/low), q? (q1 to q4) | `{"src":"n1#17","kind":"todo","title":"Email the JSA HR","due":"2026-12-03","time":"17:00","remind":"1h","repeat":"weekly"}`. `time`, `remind` and `repeat` only count when `due` is set. With `remind`, the app sends a push at that time (`1d` with no `time` means 9 AM the day before). Anything else is ignored. |
 | deadline | title, date (the due date), course?, k? | `{"src":"n1#18","kind":"deadline","title":"Moot memo draft","date":"2026-12-10","course":"Securities Regulation","k":"Submission"}` |
 | note | text | `{"src":"n1#19","kind":"note","text":"Felt strong today"}` |
 | contact | name, note? | sets the contact's last touch to `date`: `{"src":"n1#20","kind":"contact","name":"Manraj sir","note":"Texted"}`. The note is the verb shown on the card ("Texted Manraj sir"). No match: the app asks "Add Manraj sir as a contact?". |

@@ -179,8 +179,8 @@
 
   function viewTasks(){
     var P={high:0,med:1,low:2},byPri=function(a,b){return P[a.pri||'med']-P[b.pri||'med']};
-    var open=state.todos.filter(function(x){return !x.done}).sort(byPri),done=state.todos.filter(function(x){return x.done}).sort(byPri);
-    var todo='<section class="card st-todo"><h2>To-do<small>'+open.length+' open</small></h2><form class="row" data-form="todo" style="margin-bottom:8px"><input type="text" name="title" placeholder="Add a task" required aria-label="Task"><select name="q" style="width:136px;flex:none" aria-label="Matrix box"><option value="q1">Do now</option><option value="q2" selected>Schedule</option><option value="q3">Delegate</option><option value="q4">Later</option></select><button class="btn pri" type="submit">Add</button></form>'+
+    var open=state.todos.filter(function(x){return !x.done}).sort(tkSort),done=state.todos.filter(function(x){return x.done}).sort(byPri);
+    var todo='<section class="card st-todo"><h2>To-do<small>'+open.length+' open</small></h2><form class="row" data-form="todo" style="margin-bottom:8px"><input type="text" name="title" placeholder="Add a task" required aria-label="Task"><select name="q" style="width:136px;flex:none" aria-label="Matrix box"><option value="q1">Do now</option><option value="q2" selected>Schedule</option><option value="q3">Delegate</option><option value="q4">Later</option></select><button class="btn pri" type="submit">Add</button></form><div class="row" style="margin:0 0 var(--s2)"><button class="btn ghost sm" type="button" data-x="tknew" data-td="task-more">Add with a date and reminder</button></div>'+
       (open.length?'<div class="list">'+open.map(todoRow).join('')+'</div>':emptyState(done.length?'Everything is done. Add the next task above.':'No tasks yet. Add one above.'))+
       (done.length?'<details class="st-more" id="st-done" style="margin-top:var(--s3)"'+(state.studyDoneOpen?' open':'')+'><summary class="btn ghost sm">Done ('+done.length+')</summary><div class="list" style="margin-top:var(--s2)">'+done.map(todoRow).join('')+'</div></details>':'')+'</section>';
     return '<div class="st-tasks">'+matrixCard()+todo+'</div>';
@@ -191,7 +191,7 @@
     var ac=acadList().filter(function(a){return a.d&&!a.done&&diff(a.d,t)>=0&&diff(a.d,t)<=14}).sort(function(a,b){return a.d<b.d?-1:1});
     var cell=function(c){
       var q=c[0],n=c[1],sub=c[2];
-      var mine=open.filter(function(x){return todoQ(x)===q}).map(function(x){return '<div class="mx"><button class="x" data-act="tododone" data-id="'+x.id+'" aria-label="Mark done">○</button><span>'+esc(x.title)+'</span><button class="x" data-act="todoq" data-id="'+x.id+'" aria-label="Move to the next box" title="Move">↻</button><button class="x" data-act="tododel" data-id="'+x.id+'" aria-label="Delete">×</button></div>'});
+      var mine=open.filter(function(x){return todoQ(x)===q}).map(function(x){return '<div class="mx"><button class="x" data-act="tododone" data-id="'+x.id+'" aria-label="Mark done">○</button><span>'+esc(x.title)+'</span>'+(tkWhen(x)?'<em class="tk-mx'+(tkWhen(x).over?' over':'')+'">'+esc(tkWhen(x).text)+'</em>':'')+'<button class="x" data-act="todoq" data-id="'+x.id+'" aria-label="Move to the next box" title="Move">↻</button><button class="x" data-act="tododel" data-id="'+x.id+'" aria-label="Delete">×</button></div>'});
       var auto=(q==='q1'?ac.filter(function(a){return diff(a.d,t)<=3}):q==='q2'?ac.filter(function(a){return diff(a.d,t)>3}):[]).map(function(a){var k=diff(a.d,t);
         return '<div class="mx auto"><button class="x" data-act="acaddone" data-id="'+esc(a.id)+'" aria-label="Mark done">○</button><span>'+esc(a.t)+'</span><em>'+esc((COURSES[a.c]||'').split(' ')[0])+' · '+(k===0?'today':k+' d')+'</em></div>'});
       return '<div class="quad '+q+'"><div class="qh"><b>'+n+'</b><span>'+sub+'</span></div>'+(mine.concat(auto).join('')||'<div class="faint" style="font-size:12px">Nothing here</div>')+'</div>';

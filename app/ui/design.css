@@ -150,3 +150,14 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .wi-li .m{flex:1;min-width:0}.wi-li .m b,.wi-li .m span{white-space:normal;overflow-wrap:anywhere}
 .wi-li .btn{flex:none}
 .wi-q .m b{font-weight:600}
+
+/* tasks: due chip, bell, repeat mark, the task sheet */
+.tk-m{background:none;border:0;padding:0;text-align:left;color:inherit;flex:1;min-width:0;display:block;min-height:44px;cursor:pointer}
+.tk-m b{display:block}
+.tk-due{font-style:normal;color:var(--mute)}.tk-due.over{color:var(--bad);font-weight:600}
+.tk-ic{display:inline-flex;align-items:center;margin-left:5px;color:var(--mute);vertical-align:-2px}.tk-ic svg,.tk-bell{width:13px;height:13px;vertical-align:-2px}
+.tk-rep{font-size:13px;line-height:1}
+.nd-row .tk-bell{margin-left:4px;color:var(--mute)}
+.tk-mx{font-style:normal;font-size:11px;color:var(--mute);margin-left:6px;white-space:nowrap}.tk-mx.over{color:var(--bad)}
+.tk-quick{gap:var(--s2)}
+.tk-form [hidden]{display:none!important}

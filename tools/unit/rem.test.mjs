@@ -96,3 +96,48 @@ test('next: 00:30 on 30 Nov is still the logical 29 Nov, so the old bedtime appl
 test('no next: behaviour unchanged',()=>{
   EQ(keys(base(),'2026-12-05',17*60+1),['creatine:2026-12-05']);
 });
+/* ---- task reminders: sched.tasks=[{id,t,fire,repeat,due?,time?}] ---- */
+const tk=(tasks,over={})=>({on:true,dayEnd:4,items:[],...over,tasks});
+const tkeys=(s,ymd,min,win=2)=>R.due(s,{ymd,min,win},()=>({})).map(x=>x.key);
+test('task fires once inside the window, key is task:<id>:<fire>',()=>{
+  const s=tk([{id:'a1',t:'Email JSA',fire:'2026-12-05T17:00',repeat:'none',due:'2026-12-05',time:'17:00'}]);
+  EQ(tkeys(s,'2026-12-05',17*60),['task:a1:2026-12-05T17:00']);
+  EQ(tkeys(s,'2026-12-05',17*60+1),['task:a1:2026-12-05T17:00']);
+  EQ(tkeys(s,'2026-12-05',17*60+2),[]);
+});
+test('task does not fire before its time, nor the day before',()=>{
+  const s=tk([{id:'a1',t:'x',fire:'2026-12-05T17:00',repeat:'none'}]);
+  EQ(tkeys(s,'2026-12-05',16*60+59),[]);
+  EQ(tkeys(s,'2026-12-04',17*60),[]);
+  EQ(tkeys(s,'2026-12-06',17*60),[]);
+});
+test('task title and body: Reminder: <task>, due date and time',()=>{
+  const s=tk([{id:'a1',t:'Email JSA',fire:'2026-12-05T16:00',repeat:'none',due:'2026-12-05',time:'17:00'},
+              {id:'a2',t:'Pay rent',fire:'2026-12-04T09:00',repeat:'monthly',due:'2026-12-05'},
+              {id:'a3',t:'Call',fire:'2026-12-04T17:00',repeat:'none',due:'2026-12-05',time:'09:05'}]);
+  const a=R.due(s,{ymd:'2026-12-05',min:16*60,win:2},()=>({}));
+  assert.equal(a[0].title,'Reminder: Email JSA');assert.equal(a[0].body,'Due today at 5:00 PM');assert.equal(a[0].tag,'ld-task-a1');
+  const b=R.due(s,{ymd:'2026-12-04',min:9*60,win:2},()=>({}));
+  assert.equal(b[0].body,'Due tomorrow');
+  const c=R.due(s,{ymd:'2026-12-04',min:17*60,win:2},()=>({}));
+  assert.equal(c[0].body,'Due tomorrow at 9:05 AM');
+  const d=R.due(tk([{id:'a4',t:'D',fire:'2026-12-03T08:00',repeat:'none',due:'2026-12-05',time:'09:05'}]),{ymd:'2026-12-03',min:8*60,win:2},()=>({}));
+  assert.equal(d[0].body,'Due Sat 5 Dec at 9:05 AM');
+});
+test('several tasks, only those in the window; works across midnight and month end',()=>{
+  const s=tk([{id:'a',t:'A',fire:'2026-12-05T10:00',repeat:'none'},{id:'b',t:'B',fire:'2026-12-05T10:01',repeat:'daily'},{id:'c',t:'C',fire:'2026-12-05T11:00',repeat:'none'},
+              {id:'m',t:'M',fire:'2027-01-01T00:10',repeat:'none'}]);
+  EQ(tkeys(s,'2026-12-05',10*60+1),['task:a:2026-12-05T10:00','task:b:2026-12-05T10:01']);
+  EQ(tkeys(s,'2027-01-01',11),['task:m:2027-01-01T00:10']);
+});
+test('repeat-friendly: a new fire time gives a new key; the old one stays quiet',()=>{
+  const day1=tk([{id:'r',t:'R',fire:'2026-12-05T09:00',repeat:'daily'}]),day2=tk([{id:'r',t:'R',fire:'2026-12-06T09:00',repeat:'daily'}]);
+  EQ(tkeys(day1,'2026-12-05',9*60),['task:r:2026-12-05T09:00']);
+  EQ(tkeys(day2,'2026-12-05',9*60),[]);
+  EQ(tkeys(day2,'2026-12-06',9*60),['task:r:2026-12-06T09:00']);
+});
+test('task reminders ignore master off, bad fire strings and a missing list',()=>{
+  EQ(tkeys(tk([{id:'a',t:'A',fire:'2026-12-05T10:00'}],{on:false}),'2026-12-05',10*60),['task:a:2026-12-05T10:00']);
+  EQ(tkeys(tk([{id:'a',t:'A',fire:'tomorrow'},{id:'b',t:'B'}]),'2026-12-05',10*60),[]);
+  EQ(tkeys(base(),'2026-12-05',10*60),[]);
+});
