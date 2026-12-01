@@ -3,16 +3,19 @@ import sys,os,json,asyncio,re
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
 import _h
+import datetime as _dt
+# news must be at most 2 days old to be shown, so fixtures use yesterday's date
+YDAY=(_dt.date.today()-_dt.timedelta(days=1)).strftime('%d %b').lstrip('0')
 
 PAPER={'date':'2026-11-20','at':1795100000000,'lead':1,
  'quote':{'text':'Discipline is choosing what you want most over what you want now.','by':'Test Author'},
  'markets':[{'name':'Nifty 50','value':'24,350.10','chg':'+0.42%','asof':'19 Nov close'},{'name':'USD/INR','value':'83.20','chg':'-0.05%','asof':'19 Nov close'}],
  'calendar':[{'time':'10:00','title':'Moot court practice'},{'time':'All day','title':'Library day'}],
- 'news':[{'sec':'Law & regulation','head':'SEBI tightens F&O rules <b>','gist':'Gist one.','src':'Livemint','url':'https://example.com/a','when':'19 Nov'},
-  {'sec':'Law & regulation','head':'RBI issues lending norms','gist':'Lead gist here.','src':'Hindu','url':'https://example.com/b','when':'19 Nov'},
-  {'sec':'Finance','head':'Banks post strong results','gist':'Gist three.','src':'ET','url':'https://example.com/c','when':'19 Nov'},
-  {'sec':'AI','head':'New model released','gist':'Gist four.','src':'Verge','url':'https://example.com/d','when':'19 Nov'},
-  {'sec':'Trading','head':'Options volumes hit record','gist':'Gist five.','src':'Mint','url':'https://example.com/e','when':'19 Nov'}]}
+ 'news':[{'sec':'Law & regulation','head':'SEBI tightens F&O rules <b>','gist':'Gist one.','src':'Livemint','url':'https://example.com/a','when':YDAY},
+  {'sec':'Law & regulation','head':'RBI issues lending norms','gist':'Lead gist here.','src':'Hindu','url':'https://example.com/b','when':YDAY},
+  {'sec':'Finance','head':'Banks post strong results','gist':'Gist three.','src':'ET','url':'https://example.com/c','when':YDAY},
+  {'sec':'AI','head':'New model released','gist':'Gist four.','src':'Verge','url':'https://example.com/d','when':YDAY},
+  {'sec':'Trading','head':'Options volumes hit record','gist':'Gist five.','src':'Mint','url':'https://example.com/e','when':YDAY}]}
 OLD={**PAPER,'date':'2026-11-17','news':[{'sec':'AI','head':'Older headline','gist':'g','src':'X','url':'https://example.com/o','when':'17 Nov'}],'lead':0}
 
 async def main():

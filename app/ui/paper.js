@@ -6,7 +6,14 @@
   const SECS=['Law & regulation','Finance','AI','Trading'];
   const stat={approved:'Added',dismissed:'Dismissed'};
   const papers=()=>LD.list('meta').filter(m=>/^paper-\d{4}-\d{2}-\d{2}$/.test(m.id)).sort((a,b)=>a.id<b.id?1:-1);
-  const rec=id=>LD.get('meta',id);
+  /* daily news older than 2 days before the paper's date is never shown (his rule, 1 Dec 2026); the Sunday week-in-review is a recap and is not filtered */
+  const PP_MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  const ageDays=(when,d)=>{const m=/^(\d{1,2})\s+([A-Za-z]{3})/.exec(String(when||'').trim());if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return null;
+    const mo=PP_MON[m[2].toLowerCase()];if(mo==null)return null;const pd=new Date(d+'T00:00:00Z');let y=pd.getUTCFullYear();
+    let w=Date.UTC(y,mo,+m[1]);if(w>pd.getTime()+864e5)w=Date.UTC(y-1,mo,+m[1]);return Math.round((pd.getTime()-w)/864e5)};
+  const rec=id=>{const r=LD.get('meta',id);if(!r||!/^paper-/.test(id)||!Array.isArray(r.news))return r;
+    const d=r.date||id.slice(6),lead=r.news[r.lead||0],keep=r.news.filter(x=>{const a=ageDays(x&&x.when,d);return a==null||a<=2});
+    const li=Math.max(0,keep.indexOf(lead));return {...r,news:keep,lead:li}};
   const dl=d=>dlabel(d);
   const fullDate=d=>dlabel(d)+' '+parse(d).getFullYear();
 
