@@ -584,6 +584,7 @@ const DEFAULT_CFG={cfaDate:'2027-08-15',cfaHours:300,
   dayEnd:4, wake:'08:00', bed:'00:15', sleepTarget:8, gymTime:'17:30', allowance:25000, limit:20000, balanceFrom:'2026-10-04',
   accounts:[{id:'fc',name:'FC Bank',kind:'bank',opening:null},{id:'km',name:'KM Bank',kind:'bank',opening:null},{id:'cash',name:'Cash',kind:'cash',opening:null},{id:'cc',name:'Credit Card',kind:'credit',opening:null}],
   poker:{bankroll:0,days:0,sessions:0,buyIn:0},
+  games:[{id:'poker',name:'Poker',opening:0,since:''},{id:'fifa',name:'FIFA',opening:0,since:''}],
   categories:['Food','Groceries','Transport','Subscriptions','Academics','Health and gym','Shopping','Entertainment','Bills','Poker and gambling','Other']
 };
 const COURSES={sec:'Securities Regulation 1',ma:'Mergers & Acquisitions',adm:'Administrative Law',lab:'Labour Law I',lbm:'Luxury Brand Management'};
@@ -1092,6 +1093,7 @@ function accountBal(a){
     }else if(e.type==='repay'&&e.account===a.id){b+=+e.amount;any=true}
     else if(e.type==='paid'&&e.account===a.id){b-=+e.amount;any=true}
     else if(e.type==='adjust'&&e.account===a.id){b+=+e.amount;any=true}
+    else if(e.type==='bet'&&e.account===a.id){b+=(+e.ret||0)-(+e.stake||0);any=true}
   }
   return {b,any};
 }
@@ -1134,7 +1136,7 @@ function render(){
   pendingRender=false;EXC={};
   renderTabs();
   const v=state.view;
-  const names={life:'Career',widget:'Widgets',today:'Today',train:'Train',fuel:'Fuel',money:'Money',poker:'Poker',study:'Study',progress:'Progress'};
+  const names={life:'Career',widget:'Widgets',today:'Today',train:'Train',fuel:'Fuel',money:'Money',poker:'Gambling',study:'Study',progress:'Progress'};
   $('#ttl').textContent=names[v];
   document.body.dataset.view=(v==='money'&&state.mm==='poker')?'poker':v;applyHues();try{wallApply()}catch(e){}try{document.body.dataset.period=dayPeriod()}catch(e){}
   $('#eyebrow').textContent=dlabel(state.date)+(state.date===todayStr()?' · today':'');
@@ -1836,7 +1838,7 @@ function qaSheet(){
 }
 
 /* ===== tab colours, haptics and celebrations ===== */
-const HUE_TABS=[['today','Today'],['train','Train'],['fuel','Fuel'],['money','Money'],['poker','Poker'],['study','Study'],['progress','Progress'],['life','Career and life']];
+const HUE_TABS=[['today','Today'],['train','Train'],['fuel','Fuel'],['money','Money'],['poker','Gambling'],['study','Study'],['progress','Progress'],['life','Career and life']];
 const HUE_PAL=[['#c9a86a','Champagne'],['#b08d57','Brass'],['#6fae8a','Emerald'],['#9bbd95','Sage'],['#a8473f','Oxblood'],['#c98a8f','Rose'],['#e0b25a','Amber'],['#a39b8b','Stone']];
 function applyHues(){
   const H=C().hues||{};let css='';
@@ -2200,17 +2202,21 @@ const recDate=(ym,dy)=>ym+'-'+String(dy).padStart(2,'0');
 function recFrom(dy){const t=todayStr();return (+t.slice(8)<=dy)?t.slice(0,7):nextYm(t.slice(0,7))}
 function runRecurring(){
   const list=C().recurring||[];if(!list.length)return;
-  const t=todayStr(),cur=t.slice(0,7);
+  const t=todayStr(),cur=t.slice(0,7);let n=0;
   list.forEach(r=>{
     if(r.paused)return;let ym=r.from||cur,g=0;
     while(ym<=cur&&g++<36){
-      const dt=recDate(ym,r.day);if(dt>t)break;
-      if(!(r.skip||[]).includes(ym)&&!state.entries.some(e=>e.rec===r.id&&e.date.slice(0,7)===ym))
-        addEntry({type:'txn',kind:r.kind==='income'?'income':'expense',amount:+r.amount,category:r.kind==='income'?'Income':r.category,account:r.account,note:r.name+' (recurring)',date:dt,rec:r.id});
+      const dt=recDate(ym,r.day),id='rec-'+r.id+'-'+dt;if(dt>t)break;
+      let have=state.entries.some(e=>e.rec===r.id&&(e.date===dt||e.date.slice(0,7)===ym));
+      try{if(!have&&window.LD&&LD.raw&&LD.raw('entries',id))have=true}catch(e){}
+      if(!have&&!(r.skip||[]).includes(ym)&&!(r.skipUntil&&dt<=r.skipUntil)){
+        state.entries.push({id,type:'txn',kind:r.kind==='income'?'income':'expense',amount:+r.amount,category:r.kind==='income'?'Income':r.category,account:r.account,note:r.name+' (recurring)',date:dt,rec:r.id,ts:Date.now()});
+        wSet('entries',id);n++;
+      }
       ym=nextYm(ym);
     }
   });
-  _added=[];
+  _added=[];if(n)scheduleRender();
 }
 function recSkip(id,ym){const l=(C().recurring||[]).map(r=>r.id===id?{...r,skip:[...(r.skip||[]),ym]}:r);saveCfg({recurring:l})}
 function armRec(){
@@ -2723,7 +2729,7 @@ function monthData(ym){
   const wts=ds.filter(d=>day(d).weight!=null).map(d=>+day(d).weight);
   const avgOf=(a,f)=>a.length?sum(a,f)/a.length:null;
   const inc=sum(state.entries.filter(e=>e.type==='txn'&&e.kind==='income'&&e.date.slice(0,7)===ym),e=>+e.amount||0);
-  const pk=state.entries.filter(e=>e.type==='poker'&&e.date.slice(0,7)===ym);
+  const pk=gbBets().filter(e=>e.date.slice(0,7)===ym).map(e=>({...e,buyin:e.stake,cashout:e.ret}));
   const top=ms.list.slice().sort((a,b)=>mineOf(b)-mineOf(a)).slice(0,5);
   const B=cfg.budgets||{};
   return {ym,days:ds.length,spend:ms.total,by:Object.entries(ms.by).sort((a,b)=>b[1]-a[1]),top,inc,limit:cfg.limit,
@@ -2746,7 +2752,7 @@ function monthMd(ym){
   L.push('','## Body and habits','','- Average habit score: '+(D.avgScore==null?'–':Math.round(D.avgScore*100)+'%')+' · days at 70% or more: '+D.hit+' of '+D.days,'- Gym sessions: '+D.gym,'- Average protein: '+(D.prot==null?'–':Math.round(D.prot)+' g')+' · water: '+(D.water==null?'–':f(D.water)+' L')+' · steps: '+(D.steps==null?'–':Math.round(D.steps).toLocaleString('en-IN')));
   if(D.w0!=null){const h=cfg.heightCm;L.push('- Weight: '+D.w0+' kg to '+D.w1+' kg ('+(D.w1-D.w0>=0?'+':'−')+Math.abs(D.w1-D.w0).toFixed(1)+' kg) · BMI now '+bmiOf(D.w1,h).toFixed(1))}
   L.push('- Mood average: '+(D.mood==null?'–':f(D.mood)+' / 5')+' · sleep quality: '+(D.sleepQ==null?'–':f(D.sleepQ)+' / 5')+' · sleep: '+(D.sleepH==null?'–':f(D.sleepH)+' h'));
-  L.push('','## Poker','',D.pkN?'- '+D.pkN+' session'+(D.pkN===1?'':'s')+', net '+(D.pkNet>=0?'+':'−')+inr(Math.abs(D.pkNet))+(D.pkH>0?' over '+D.pkH.toFixed(1)+' h ('+(D.pkNet>=0?'+':'−')+inr(Math.abs(D.pkNet/D.pkH))+'/h)':''):'- No sessions logged');
+  L.push('','## Gambling','',D.pkN?'- '+D.pkN+' bet'+(D.pkN===1?'':'s')+', net '+(D.pkNet>=0?'+':'−')+inr(Math.abs(D.pkNet))+(D.pkH>0?' over '+D.pkH.toFixed(1)+' h':''):'- Nothing logged');
   L.push('','## Account balances now','');cfg.accounts.forEach(a=>{const r=accountBal(a);if(r.any)L.push('- '+a.name+': '+inr2(a.kind==='credit'?-r.b:r.b)+(a.kind==='credit'?' owed':''))});
   return L.join('\n')+'\n';
 }
@@ -2779,7 +2785,7 @@ function weekCard(){
   const sd=ds.filter(d=>day(d).steps),stp=sd.length?Math.round(sum(sd,d=>+day(d).steps)/sd.length):null;
   const wts=ds.filter(d=>day(d).weight!=null).map(d=>+day(d).weight),dw=wts.length>=2?wts[wts.length-1]-wts[0]:null;
   const ex=state.entries.filter(e=>e.type==='txn'&&e.kind==='expense'&&e.date>=ds[0]&&e.date<=t),spend=sum(ex,mineOf);
-  const pk=state.entries.filter(e=>e.type==='poker'&&e.date>=ds[0]&&e.date<=t),pnet=sum(pk,e=>(+e.cashout||0)-(+e.buyin||0));
+  const pk=gbBets().filter(e=>e.date>=ds[0]&&e.date<=t).map(e=>({...e,buyin:e.stake,cashout:e.ret})),pnet=sum(pk,e=>(+e.cashout||0)-(+e.buyin||0));
   const tally=hs[6].items.map((it,ix)=>{let n=0,m=0;hs.forEach(h=>{const x=h.items[ix];if(x.skipped)return;m++;if(x.done)n++});return {label:masked(it.k)?'A private habit':it.label,n,m}}).filter(x=>x.m>0).sort((a,b)=>b.n/b.m-a.n/a.m);
   const has=hs.some(h=>h.done>0);
   const best=tally[0],worst=tally[tally.length-1];

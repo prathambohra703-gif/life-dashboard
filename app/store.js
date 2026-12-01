@@ -255,7 +255,7 @@ function makeSample(){
 const LD={ready:false,db,assets,downloads,status,sync,signIn,signOut,exportAll,importPayload,counts,
   onStatus:f=>{stListeners.push(f)},kvGet:k=>kv[k],kvSet,_merge:merge,_flat:flat,_unflat:unflat,
   api:async(path,body)=>api(path,body,await token()),cloud,
-  write:(c,i,d)=>write(c,i,clone(d)),remove,get:(c,i)=>{const r=getRec(c,i);return alive(r)?dataOf(r):null},
+  write:(c,i,d)=>write(c,i,clone(d)),remove,raw:(c,i)=>!!getRec(c,i),get:(c,i)=>{const r=getRec(c,i);return alive(r)?dataOf(r):null},
   list:c=>Object.values(mem[c]||{}).filter(alive).map(r=>({id:r.id,...dataOf(r)})),
   onCol:(c,f)=>db.collection(c).onSnapshot(f)};
 window.LD=LD;
