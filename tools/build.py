@@ -111,6 +111,36 @@ rep("function runRecurring(){\n  if(!state.db)return;\n","function runRecurring(
 # poker "I paid" settlements are an outflow with a category, not a transfer to nowhere
 rep("{type:'txn',kind:'transfer',amount:a,category:'Transfer',account:acc,note:'Poker: paid at '+nm,date:d}","{type:'txn',kind:'expense',amount:a,category:'Poker and gambling',account:acc,note:'Poker settlement to '+nm,date:d}")
 rep("{type:'txn',kind:'transfer',amount:amt,category:'Transfer',account:acc,note:'Poker: paid '+p,date:d}","{type:'txn',kind:'expense',amount:amt,category:'Poker and gambling',account:acc,note:'Poker settlement to '+p,date:d}")
+# ---- Gambling (was Poker): labels, default games, bets in balances and reports
+rep("poker:'Poker',study:'Study',progress:'Progress'};\n  $('#ttl')","poker:'Gambling',study:'Study',progress:'Progress'};\n  $('#ttl')")
+rep("['poker','Poker'],['study','Study']","['poker','Gambling'],['study','Study']")
+rep("  poker:{bankroll:0,days:0,sessions:0,buyIn:0},\n","  poker:{bankroll:0,days:0,sessions:0,buyIn:0},\n  games:[{id:'poker',name:'Poker',opening:0,since:''},{id:'fifa',name:'FIFA',opening:0,since:''}],\n")
+# a bet that names an account moves that account by its net result
+rep("    else if(e.type==='adjust'&&e.account===a.id){b+=+e.amount;any=true}\n  }","    else if(e.type==='adjust'&&e.account===a.id){b+=+e.amount;any=true}\n    else if(e.type==='bet'&&e.account===a.id){b+=(+e.ret||0)-(+e.stake||0);any=true}\n  }")
+# month report, weekly card: bets and legacy poker sessions together
+rep("const pk=state.entries.filter(e=>e.type==='poker'&&e.date.slice(0,7)===ym);","const pk=gbBets().filter(e=>e.date.slice(0,7)===ym).map(e=>({...e,buyin:e.stake,cashout:e.ret}));")
+rep("const pk=state.entries.filter(e=>e.type==='poker'&&e.date>=ds[0]&&e.date<=t),pnet=","const pk=gbBets().filter(e=>e.date>=ds[0]&&e.date<=t).map(e=>({...e,buyin:e.stake,cashout:e.ret})),pnet=")
+rex(r"L\.push\('','## Poker','',D\.pkN\?.*?\n","L.push('','## Gambling','',D.pkN?'- '+D.pkN+' bet'+(D.pkN===1?'':'s')+', net '+(D.pkNet>=0?'+':'−')+inr(Math.abs(D.pkNet))+(D.pkH>0?' over '+D.pkH.toFixed(1)+' h':''):'- Nothing logged');\n",flags=re.S)
+# recurring: deterministic id per rule and due date, raw-record check (soft-deleted counts), skipUntil
+rex(r"function runRecurring\(\)\{.*?\n\}\n(?=function recSkip)","""function runRecurring(){
+  const list=C().recurring||[];if(!list.length)return;
+  const t=todayStr(),cur=t.slice(0,7);let n=0;
+  list.forEach(r=>{
+    if(r.paused)return;let ym=r.from||cur,g=0;
+    while(ym<=cur&&g++<36){
+      const dt=recDate(ym,r.day),id='rec-'+r.id+'-'+dt;if(dt>t)break;
+      let have=state.entries.some(e=>e.rec===r.id&&(e.date===dt||e.date.slice(0,7)===ym));
+      try{if(!have&&window.LD&&LD.raw&&LD.raw('entries',id))have=true}catch(e){}
+      if(!have&&!(r.skip||[]).includes(ym)&&!(r.skipUntil&&dt<=r.skipUntil)){
+        state.entries.push({id,type:'txn',kind:r.kind==='income'?'income':'expense',amount:+r.amount,category:r.kind==='income'?'Income':r.category,account:r.account,note:r.name+' (recurring)',date:dt,rec:r.id,ts:Date.now()});
+        wSet('entries',id);n++;
+      }
+      ym=nextYm(ym);
+    }
+  });
+  _added=[];if(n)scheduleRender();
+}
+""",flags=re.S)
 # stamps ("I'm up", "In bed now") go to the date on screen, like every other form
 rep("const td=todayStr(),prev=day(td)[t.dataset.key]||null;","const td=d,prev=day(td)[t.dataset.key]||null;")
 # focus timer remembers the date on screen and the chosen course (extra.js logs it)

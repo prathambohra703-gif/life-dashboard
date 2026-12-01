@@ -1017,10 +1017,50 @@ function allowSeed(){
   const ac=cfg.accounts.find(x=>x.id==='km')||cfg.accounts[0];if(!ac)return;
   /* starts at the next 1st (as the "Add monthly allowance" button does): nothing is posted into a month already under way,
      where he may have logged this month's allowance by hand */
-  const it={id:uid(),name:'Allowance',amount:25000,category:'Income',account:ac.id,day:1,from:recFrom(1),paused:false,kind:'income'};
+  const it={id:'allowance',name:'Allowance',amount:25000,category:'Income',account:ac.id,day:1,from:recFrom(1),paused:false,kind:'income'};
   setTimeout(()=>{saveCfg({recurring:[...(C().recurring||[]),it]});runRecurring()},0);
 }
 LD.onStatus(()=>{try{allowSeed()}catch(e){}});
+
+
+/* ---------- Gambling: games and bets. A game is {id,name,opening,since,hidden?}; removing a game only hides it.
+   Entries: type 'bet' {game,stake,ret,note,account?}; legacy type 'poker' {buyin,cashout} counts as game 'poker'. ---------- */
+const GB_DEFAULT=[{id:'poker',name:'Poker',opening:0,since:''},{id:'fifa',name:'FIFA',opening:0,since:''}];
+const gbAllGames=()=>{const g=C().games;return (Array.isArray(g)&&g.length?g:GB_DEFAULT).map(x=>({...x}))};
+const gbGames=()=>gbAllGames().filter(g=>!g.hidden);
+const gbSlug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)||'game';
+const gbFind=nm=>{const q=String(nm||'').trim().toLowerCase();return q?gbGames().find(g=>g.id===q||String(g.name).trim().toLowerCase()===q):null};
+const gbSaveGames=l=>saveCfg({games:l});
+/* adds a game (or brings back a hidden one of the same name); returns {id,created} */
+function gbAddGame(name,opening,since){
+  name=String(name||'').trim().slice(0,40);const all=gbAllGames(),low=name.toLowerCase();
+  const old=all.find(g=>String(g.name).trim().toLowerCase()===low);
+  if(old){if(old.hidden)gbSaveGames(all.map(g=>g.id===old.id?{...g,hidden:false}:g));return {id:old.id,created:false}}
+  let id=gbSlug(name),n=2;while(all.some(g=>g.id===id))id=gbSlug(name)+'-'+n++;
+  const o=wlNum(opening);gbSaveGames(all.concat([{id,name,opening:isFinite(o)?o:0,since:validYmd(since)?since:''}]));
+  return {id,created:true};
+}
+function gbBets(){
+  return state.entries.filter(e=>e.type==='bet'||e.type==='poker').map(e=>e.type==='poker'
+    ?{id:e.id,date:e.date,game:'poker',stake:+e.buyin||0,ret:+e.cashout||0,note:e.note||'',hours:e.hours,account:'',ts:e.ts||0,legacy:true}
+    :{id:e.id,date:e.date,game:String(e.game||''),stake:+e.stake||0,ret:+e.ret||0,note:e.note||'',hours:e.hours,account:e.account||'',ts:e.ts||0})
+    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts);
+}
+function gbStats(g,bets){
+  const ym=todayStr().slice(0,7),mine=(bets||gbBets()).filter(b=>b.game===g.id),net=b=>b.ret-b.stake;
+  const since=mine.filter(b=>!g.since||b.date>=g.since),wins=mine.filter(b=>net(b)>0).length;
+  let c=0;const cum=mine.map(b=>c+=net(b));
+  return {g,n:mine.length,all:sum(mine,net),month:sum(mine.filter(b=>b.date.slice(0,7)===ym),net),
+    balance:(+g.opening||0)+sum(since,net),wins,rate:mine.length?wins/mine.length:null,last:mine.slice(-5).reverse(),cum,bets:mine};
+}
+function gbOverall(){
+  const bets=gbBets(),rows=gbGames().map(g=>gbStats(g,bets)),ids=new Set(rows.map(r=>r.g.id));
+  return {rows,bets:bets.filter(b=>ids.has(b.game)),month:sum(rows,r=>r.month),all:sum(rows,r=>r.all),balance:sum(rows,r=>r.balance),n:sum(rows,r=>r.n)};
+}
+/* the poker view and reports read poker sessions through this: legacy entries and bets on the Poker game */
+pkSessions=function(){
+  return gbBets().filter(b=>b.game==='poker').map(b=>({id:b.id,type:'poker',date:b.date,buyin:b.stake,cashout:b.ret,note:b.note,hours:b.hours,ts:b.ts}));
+};
 
 /* ---------- Wispr logger: a cloud agent writes one proposals record per run with auto:true. Clear items are saved here
    without a tap, each with Undo; unclear items wait as questions. Every item carries a src fingerprint, and the app applies
@@ -1182,10 +1222,26 @@ function wlPlan(it,src,date){
     const acct=wlAcct(it.account);if(String(it.account||'').trim()&&!acct)return E('which account? "'+it.account+'" is not one of yours');
     return D(cx=>wlEnt(cx,id,{type:k,person:pn,amount:amt,account:acct,date}));
   }
-  if(k==='poker'){
-    const e=nd(),bi=wlNum(it.buyin),co=wlNum(it.cashout);if(e)return E(e);
-    if(!(bi>=0)||!(co>=0))return E('what were the buy-in and cash-out?');
-    return D(cx=>wlEnt(cx,id,{type:'poker',date,buyin:bi,cashout:co,note:String(it.note||'').slice(0,160),hours:wlNum(it.hours)>0?wlNum(it.hours):null}));
+  if(k==='poker'||k==='bet'){
+    const e=nd();if(e)return E(e);
+    const st=wlNum(k==='poker'?it.buyin:it.stake),rt=wlNum(k==='poker'?it.cashout:it.ret);
+    if(!(st>=0&&st<1e8)||!(rt>=0&&rt<1e8))return E(k==='poker'?'what were the buy-in and cash-out?':'what were the stake and the amount returned?');
+    const note=String(it.note||'').slice(0,160),hrs=wlNum(it.hours)>0?wlNum(it.hours):null;
+    let gid='poker',gname='';
+    if(k==='bet'){
+      gname=String(it.game||'').trim();if(!gname)return E('which game?');
+      const m=gbFind(gname);gid=m?m.id:'';
+      if(!m&&!it.newGame){
+        const base={kind:'bet',stake:st,ret:rt,note,date};
+        const opts=gbGames().map(g=>({label:g.name,item:{...base,game:g.name}}));
+        opts.push({label:'Add as new game',item:{...base,game:gname,newGame:true}},{label:'Skip',item:null});
+        return {ask:{question:'Which game is "'+gname+'"?',options:opts}};
+      }
+    }
+    return D(cx=>{
+      if(!gid){const r=gbAddGame(gname);gid=r.id;if(r.created)cx.gnew=r.id}
+      wlEnt(cx,id,{type:'bet',date,game:gid,stake:st,ret:rt,note,...(hrs?{hours:hrs}:{})});
+    });
   }
   if(k==='todo'){
     const ti=String(it.title||'').trim().slice(0,200);if(!ti)return E('what is the task?');
@@ -1220,14 +1276,14 @@ function wlApplyOne(it,src,date){
   if(!it||typeof it!=='object')return {err:'empty item'};
   const pl=wlPlan(it,src,date);if(!pl.do)return pl;
   const cx=wlCx();pl.do(cx);
-  return {ok:true,rec:{at:Date.now(),d:date,it:pl.it||it,refs:cx.refs,dprev:cx.dprev,sets:cx.sets,cprev:cx.cprev}};
+  return {ok:true,rec:{at:Date.now(),d:date,it:pl.it||it,refs:cx.refs,dprev:cx.dprev,sets:cx.sets,cprev:cx.cprev,...(cx.gnew?{gnew:cx.gnew}:{})}};
 }
 function wlReady(){
   if(!window.LD||!LD.ready||!state.db)return false;
   if(!['entries','days','config','todos','academics'].every(n=>state.seen[n]))return false;
   const st=LD.status();return st.mode==='local'||st.last>0;
 }
-const WL_MONEY=['expense','income','repay','paid','poker'];
+const WL_MONEY=['expense','income','repay','paid','poker','bet'];
 const wlIsMoney=it=>!!it&&(WL_MONEY.includes(it.kind)||(it.kind==='ask'&&Array.isArray(it.options)&&it.options.some(o=>o&&o.item&&WL_MONEY.includes(o.item.kind))));
 const wlAuto=()=>XS.props.filter(p=>wlIsAuto(p));
 function wlRun(){
@@ -1297,6 +1353,7 @@ function wlLabel(it){
   if(k==='repay')return wlUp(it.person)+' paid you '+inr(n(it.amount)||0);
   if(k==='paid')return 'You paid '+wlUp(it.person)+' '+inr(n(it.amount)||0);
   if(k==='poker')return 'Poker · in '+inr(n(it.buyin)||0)+', out '+inr(n(it.cashout)||0);
+  if(k==='bet')return wlUp(it.game||'Bet')+' · stake '+inr(n(it.stake)||0)+', back '+inr(n(it.ret)||0);
   if(k==='todo')return 'Todo: '+wlUp(it.title)+(validYmd(it.due)?', due '+wlDue(it.due):'');
   if(k==='deadline')return 'Deadline: '+wlUp(it.title)+(validYmd(it.date)?', '+dlabel(it.date):'');
   if(k==='note')return 'Note: '+String(it.text||'').slice(0,60);
@@ -1304,7 +1361,7 @@ function wlLabel(it){
   if(k==='intern')return 'Intern log: '+(it.matter||it.work);
   return String(it.kind||'Item');
 }
-const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Poker',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
+const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
 const wlDShort=d=>{try{const x=parse(d);return x.getDate()+' '+MON[x.getMonth()]}catch(e){return ''}};
 /* compact strip: what was logged by itself, each with a tick (keep) and Undo */
 function wisprCard(){
@@ -1332,6 +1389,7 @@ function wlUndoRec(k,rec){
   });
   (rec.sets||[]).forEach(s=>{const arr=((day(s.d).lifts||{})[s.slug]||[]).filter(x=>!(x&&x.src===s.s));dbSetDay(s.d,{lifts:{[s.slug]:arr}})});
   (rec.dprev||[]).slice().reverse().forEach(x=>dbSetDay(x.d,x.p));
+  if(rec.gnew&&!state.entries.some(e=>e.type==='bet'&&e.game===rec.gnew))gbSaveGames(gbAllGames().filter(g=>g.id!==rec.gnew));
   if(rec.cprev)LSAVE('contacts',LL('contacts').map(x=>x.id===rec.cprev.id?{...x,last:rec.cprev.last}:x));
 }
 function wlConfirm(keys){
@@ -1350,7 +1408,7 @@ function wlUndo(keys){
   keys.forEach(k=>{const rec=reg[k];if(!rec||rec.undone)return;try{wlUndoRec(k,rec)}catch(e){console.error(e)}patch[k]={...rec,undone:true,uat:Date.now()};n++});
   if(n)wlRegPut(patch);scheduleRender();return n;
 }
-const WL_F={water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
+const WL_F={water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
 function wlEditSheet(k,msg){
   const q=wlQuestions().find(x=>x.k===k);if(!q||!(q.bad||q.money)||q.ask)return;
   const it=(XS.wEd&&XS.wEd[k])||q.it,cfg=C(),fl=WL_F[it.kind];if(!fl)return toast('That item cannot be edited here');

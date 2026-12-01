@@ -70,7 +70,8 @@ async def main():
     try:
         await p.reload();await p.wait_for_function("window.LD&&LD.ready&&state.entries.length>0",timeout=8000);loaded=True
     except Exception as e: loaded=False
-    ok('offline: app opens with no network and shows saved data',loaded and (await p.evaluate("state.entries.length"))==n0)
+    nrec=await p.evaluate("state.entries.filter(e=>!e.rec).length")  # the seeded allowance posts on the 1st, so count only hand-made entries
+    ok('offline: app opens with no network and shows saved data',loaded and nrec==n0,(loaded,n0,nrec))
     if loaded:
         await p.evaluate("addEntry({type:'water',ml:250,date:todayStr()})");await p.wait_for_timeout(300);await p.reload();await p.wait_for_function("window.LD&&LD.ready&&state.entries.length>0");await p.wait_for_timeout(300)
         ok('offline: a change made offline survives a restart',(await p.evaluate("totals(todayStr()).water"))==750)

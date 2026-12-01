@@ -26,7 +26,7 @@ async def main():
     ok('hero title and unit',await p.evaluate("document.querySelector('.sec-hero__title').textContent")=='Safe to spend' and 'today' in hero)
     sub=await p.inner_text('.sec-hero__sub')
     ok('hero sub: spent of limit, days left, pace',re.search(r'of ₹20,000 spent · \d+ days? left',sub) is not None,sub)
-    ok('sub-nav has 5 tabs incl. Poker',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Poker|Manage')
+    ok('sub-nav has 5 tabs incl. Gambling',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Gambling|Manage')
     ok('overview: stat row with 4 tiles and add-expense card',await p.evaluate("document.querySelectorAll('.statrow .stat-t').length")==4 and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
     # ---- add current-month data: expenses on three days
     await p.evaluate("""()=>{const t=todayStr(),y=t.slice(0,7);
@@ -63,7 +63,7 @@ async def main():
     ok('people: stale nudge for everyone over 14 days',len(stale)>0 and all(f"No payment from {o['p']} in {o['age']} days" in txt for o in stale),stale)
     ok('people: owed to you / you owe, IOU form, settle buttons',await p.evaluate("!!document.querySelector('form[data-form=iou]')&&!!document.querySelector('[data-act=settle]')")and 'owed to you' in txt.lower() and 'you owe' in txt.lower())
     # ---- poker
-    await go('poker')
+    await p.evaluate("state.det.gpoker=true");await go('poker')
     ok('poker: empty drawdown card before sessions','Log a session to see how far' in await p.inner_text('#app'))
     for cash in (1000,100):   # +500 then -800 (buy in 500 -> 1000, buy in 900 -> 100)
         bi=500 if cash==1000 else 900
@@ -73,7 +73,7 @@ async def main():
     lab=await p.evaluate("document.querySelector('.dd-max').textContent");v=await p.evaluate("+document.querySelector('.dd-max').dataset.v")
     ok('poker: biggest drawdown labelled 800',v==800 and '800' in lab,(v,lab))
     ok('poker: matches existing analytics',await p.evaluate("[...document.querySelectorAll('.card')].some(c=>/Biggest drawdown/.test(c.textContent)&&c.textContent.includes(inr(800))&&c.querySelector('.lbl'))"))
-    ok('poker: plan, tables, log form, sessions present',await p.evaluate("['Plan and calculator','Tables','Log a session','Sessions'].every(h=>[...document.querySelectorAll('.card h2')].some(x=>x.textContent.startsWith(h)))"))
+    ok('gambling: poker tools, log form, recent present',await p.evaluate("['Plan and calculator','Tables','Log a result','Recent'].every(h=>[...document.querySelectorAll('.card h2')].some(x=>x.textContent.startsWith(h)))"))
     # ---- manage
     await go('manage')
     ok('manage: 4 accounts',await p.evaluate("document.querySelectorAll('.mtile').length")==4)
@@ -103,7 +103,7 @@ async def main():
     ok('over the limit: title and overspend number',await p.evaluate("document.querySelector('.sec-hero__title').textContent")=='Over the limit' and await p.evaluate("document.querySelector('.sec-hero__chips .pill.bad')!==null"))
     # ---- old values still work
     await p.evaluate("state.mm='poker';render()");await p.wait_for_timeout(150)
-    ok('state.mm=poker still opens Poker',await p.evaluate("document.querySelector('.subnav [aria-selected=true]').textContent")=='Poker')
+    ok('state.mm=poker still opens Gambling',await p.evaluate("document.querySelector('.subnav [aria-selected=true]').textContent")=='Gambling')
     # ---- widths
     for v in ('spend','list','people','poker','manage'):
         await p.evaluate("v=>{state.mm=v;render()}",v);await p.wait_for_timeout(150)
@@ -111,7 +111,7 @@ async def main():
         ok(f'390px: no horizontal scroll on {v}',sw<=390,sw)
     # ---- exam mode
     await p.evaluate("state.mm='spend';saveCfg({examMode:'on'});render()");await p.wait_for_timeout(300)
-    ok('exam mode: Poker tab hidden, notice shown',await p.evaluate("![...document.querySelectorAll('.subnav button')].some(b=>b.textContent==='Poker')") and 'Exam mode is on' in await p.inner_text('#app'))
+    ok('exam mode: Gambling tab hidden, notice shown',await p.evaluate("![...document.querySelectorAll('.subnav button')].some(b=>b.textContent==='Gambling')") and 'Exam mode is on' in await p.inner_text('#app'))
     ok('no page errors',not p.errs,p.errs[:3])
     if SHOTS:
         await p.evaluate("saveCfg({examMode:'off'})")

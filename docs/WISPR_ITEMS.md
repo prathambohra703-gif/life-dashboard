@@ -6,7 +6,7 @@ The agent reads the Wispr notes twice a day and writes ONE `proposals` record pe
 
 - Record id: `<date>-<HHMM>`, for example `2026-11-30-1400`. `run` is `"14:00"` or `"00:30"`. `at` is the finish time in ms. `auto:true` is required, on the record AND on every item: the Drive inbox script passes only `date` and `items`, so the app also treats a record as automatic when its items carry `"auto":true`. Without it the record is the old manual Nightly review.
 - The app saves every valid non-money item at once and lists it in a compact strip, "From Wispr · N logged", with a tick (confirm, hides it) and Undo; "Keep all" confirms everything, and items auto-confirm after 3 days. Confirmed state is kept in the `meta/wispr-applied` register (`ok:true`), so it stays hidden on every device. The strip disappears when nothing is unconfirmed.
-- Money kinds (`expense`, `income`, `repay`, `paid`, `poker`, and any `ask` whose options contain one) are NEVER applied automatically, even with `auto:true`. They wait in a "To confirm" card with Approve, Edit (amount, account, category, note, split) and Dismiss. Approve applies exactly once (recorded in the register) and the item disappears; Dismiss records it as skipped. Tapping a money option of an `ask` is the approval.
+- Money kinds (`expense`, `income`, `repay`, `paid`, `bet`, `poker`, and any `ask` whose options contain one) are NEVER applied automatically, even with `auto:true`. They wait in a "To confirm" card with Approve, Edit (amount, account, category, note, split) and Dismiss. Approve applies exactly once (recorded in the register) and the item disappears; Dismiss records it as skipped. Tapping a money option of an `ask` is the approval.
 - The app turns anything unclear into a question. Do not send items you are unsure about as guesses: send an `ask`.
 
 ## src and date (every item)
@@ -35,7 +35,8 @@ The agent reads the Wispr notes twice a day and writes ONE `proposals` record pe
 | income | amount, account, note | `{"src":"n1#13","kind":"income","amount":1000,"account":"FC","note":"tutoring"}` |
 | repay | person, amount, account? | they paid me: `{"src":"n1#14","kind":"repay","person":"Dia","amount":100,"account":"KM"}` |
 | paid | person, amount, account? | I paid them: `{"src":"n1#15","kind":"paid","person":"Wrik","amount":50,"account":"Cash"}` |
-| poker | buyin, cashout, hours?, note? | `{"src":"n1#16","kind":"poker","buyin":1000,"cashout":1800,"hours":3}` |
+| poker | buyin, cashout, hours?, note? (kept; saved as a bet on the game Poker) | `{"src":"n1#16","kind":"poker","buyin":1000,"cashout":1800,"hours":3}` |
+| bet | game (name), stake, ret (amount returned, 0 for a loss), note? | `{"src":"n1#16b","kind":"bet","game":"FIFA","stake":200,"ret":0,"note":"lost to Dia"}` |
 | todo | title, due?, pri? (high/med/low), q? (q1 to q4) | `{"src":"n1#17","kind":"todo","title":"Email the JSA HR","due":"2026-12-03"}` |
 | deadline | title, date (the due date), course?, k? | `{"src":"n1#18","kind":"deadline","title":"Moot memo draft","date":"2026-12-10","course":"Securities Regulation","k":"Submission"}` |
 | note | text | `{"src":"n1#19","kind":"note","text":"Felt strong today"}` |
@@ -44,6 +45,7 @@ The agent reads the Wispr notes twice a day and writes ONE `proposals` record pe
 | ask | question, options:[{label,item}] | `{"src":"n1#22","kind":"ask","question":"Was the 6 PM session at the gym?","options":[{"label":"Gym","item":{"kind":"habit","key":"gym","done":true}},{"label":"Skip","item":null}]}` |
 
 Rules per kind:
+- `bet.game` is matched by name to his games (Poker and FIFA by default, plus any he adds). An unknown name becomes a question listing his games, "Add as new game" and Skip. `bet` and `poker` are money kinds: they wait in To confirm and apply once on Approve.
 - `account` is an account id or name from the app (fc, km, cash, cc, or "FC Bank", "KM Bank", "Cash", "Credit Card"). An unknown or missing account makes the item a question, not a save.
 - `sets.exercise` is matched by name to that day's plan, then the exercise library. Unknown names become a question with the day's exercises as buttons.
 - `expense.split` lists what others owe you. `paidBy` (someone else paid) records that you owe them `mine` (default: the whole amount) and needs no account.

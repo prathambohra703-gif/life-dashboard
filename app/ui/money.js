@@ -1,10 +1,10 @@
-/* ---------- Money section: hero, sub-nav (Overview, Spending, People, Poker, Manage) ----------
+/* ---------- Money section: hero, sub-nav (Overview, Spending, People, Gambling, Manage) ----------
    Composes the existing card builders (vSpendRaw, vPoker, lifeNw, lifeRenew, safeSpend, owedList, staleFriends,
    forecastLine, pokerStats, bankrollSvg ...). No balance, split, settle-up, recurring or poker maths is redone here. */
 (function(){
   if(typeof vMoney!=='function'||typeof vPoker!=='function'||typeof vSpendRaw!=='function'||typeof secHero!=='function'||typeof subNav!=='function')return;
   const OLD_POKER=vPoker,OLD_SPEND=vSpendRaw;
-  const TABS=[['spend','Overview'],['list','Spending'],['people','People'],['poker','Poker'],['manage','Manage']];
+  const TABS=[['spend','Overview'],['list','Spending'],['people','People'],['poker','Gambling'],['manage','Manage']];
   const KEYS=TABS.map(t=>t[0]);
   const PAGE=40;
 
@@ -19,6 +19,10 @@
       '.mm-day span{font-size:13px;color:var(--mute)}'+
       '.mm-quiet{display:flex;justify-content:flex-end;margin-top:var(--s3)}'+
       '.mm-notice{font-size:12px;margin:var(--s3) 0 0;color:var(--faint)}'+
+      '.gb-t{padding:10px 0;border-top:1px solid var(--hair)}'+
+      '.gb-v{font-size:20px;font-weight:600;margin-top:4px}'+
+      '.gb-last{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}'+
+      '.gb-res{font-size:14px}'+
       '#app .card svg{max-width:100%}';
     document.head.appendChild(st);
   }catch(e){}
@@ -63,7 +67,7 @@
     const exam=examOn(todayStr())&&cur!=='poker';
     const items=exam?TABS.filter(t=>t[0]!=='poker'):TABS;
     return subNav(items,cur,'mm')+
-      (exam?'<p class="mm-notice">Exam mode is on, so Poker is hidden. Turn it off from the menu to bring it back.</p>':'')+
+      (exam?'<p class="mm-notice">Exam mode is on, so Gambling is hidden. Turn it off from the menu to bring it back.</p>':'')+
       '<div class="mm-quiet"><button class="btn sm ghost" data-act="mhidet">'+(state.moneyHide?'Show amounts':'Hide amounts')+'</button></div>';
   }
 
@@ -84,6 +88,7 @@
       '<div class="row sp" style="margin-top:8px;font-size:12px"><span class="muted">'+inr(ms.total)+' of '+inr(cfg.limit)+'</span><span class="muted mono">'+Math.round(pct*100)+'%</span></div>'+
       forecastLine(cfg,ms)+
       (s.up>0?'<p class="muted" style="font-size:12px;margin:10px 0 0">'+inr(s.up)+' is set aside for recurring bills still to post.</p>':'')+
+      gbLine()+
       '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="budgets">Edit limit and budgets</button></div></section>';
     return rows+grid([month,P.by['Add expense'],P.by['Where it goes'],P.by['Last 14 days']]);
   }
@@ -145,25 +150,161 @@
       '<p class="dd-cap muted" style="font-size:12px;margin:6px 0 0">'+(max>0?'Biggest drawdown '+inr(max)+'. ':'You have never been below your peak. ')+(now>0?'Right now you are '+inr(now)+' below your best.':'You are at your best now.')+'</p></section>';
   }
 
-  function poker(){
-    const ss=pkSessions(),P=secParts(OLD_POKER()),b=P.by;
-    const alerts=P.order.filter(k=>k.charAt(0)==='#').map(k=>stripHero(b[k])).join('');
-    const cash=P.hero?stripHero(P.hero):'';
-    const top=alerts+cash;
-    return (top?'<div class="grid w2">'+top+'</div>':'')+
-      grid([b['Bankroll curve'],drawdownCard(ss),b['Poker analytics'],b['Each session'],b['Where the money stands'],
-        b['Plan and calculator'],b['Progress'],b['Tables'],b['Other people, no table'],b['Log a session'],b['Sessions']].map(h=>h&&stripHero(h)));
+  /* ---- Gambling: games, bets, per-game cards ---- */
+  const sgn=v=>(v>=0?'+':'−')+inr(Math.abs(v));
+  const tone=v=>v>0?'var(--good)':v<0?'var(--warn)':'var(--mute)';
+  function gbLine(){
+    if(examOn(todayStr()))return '';
+    const o=gbOverall();if(!o.n)return '';
+    return '<div class="row sp" style="margin-top:6px;font-size:12px"><span class="muted">Gambling this month</span><span class="mono" style="color:'+tone(o.month)+'">'+sgn(o.month)+'</span></div>';
+  }
+  function cumSvg(cum,name){
+    if(!cum.length)return '';
+    const all=[0].concat(cum),n=all.length,mn=Math.min.apply(null,all),mx=Math.max.apply(null,all),rg=(mx-mn)||1,L=6,R=294,top=8,bot=64;
+    const X=i=>n>1?L+i*(R-L)/(n-1):(L+R)/2,Y=v=>bot-(v-mn)/rg*(bot-top);
+    const pts=all.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1));
+    const end=all[n-1],col=end>=0?'var(--good)':'var(--warn)';
+    return '<svg class="gb-cum" viewBox="0 0 300 72" style="width:100%;height:auto;margin-top:10px" role="img" aria-label="Running result for '+esc(name)+'">'+
+      '<line x1="'+L+'" x2="'+R+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="var(--line2)" stroke-dasharray="3 4"/>'+
+      '<path d="M'+X(0).toFixed(1)+','+Y(0).toFixed(1)+' L'+pts.join(' L')+' L'+X(n-1).toFixed(1)+','+Y(0).toFixed(1)+' Z" style="fill:'+col+';opacity:.16"/>'+
+      '<polyline fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" points="'+pts.join(' ')+'"/></svg>';
+  }
+  const tile=(l,v,sub,col)=>'<div class="gb-t"><div class="lbl">'+l+'</div><div class="mono gb-v"'+(col?' style="color:'+col+'"':'')+'>'+v+'</div>'+(sub?'<div class="muted" style="font-size:12px;margin-top:2px">'+sub+'</div>':'')+'</div>';
+  function gameCard(r){
+    const g=r.g,last=r.last.length?'<div class="gb-last" aria-label="Last results">'+r.last.map(b=>{const v=b.ret-b.stake;return '<span class="mono gb-res" data-v="'+r2(v)+'" style="color:'+tone(v)+'">'+sgn(v)+'</span>'}).join('')+'</div>':'';
+    return '<section class="card gb-game" data-game="'+esc(g.id)+'"><h2>'+esc(g.name)+'<small>'+r.n+' session'+(r.n===1?'':'s')+'</small></h2>'+
+      '<div class="fgrid">'+tile('Balance',inr(r.balance),g.since||+g.opening?'from '+inr(+g.opening||0)+(g.since?' on '+esc(dlabel(g.since)):''):'')+
+      tile('Net this month',sgn(r.month),'',tone(r.month))+tile('Sessions',String(r.n),r.n?'net '+sgn(r.all)+' all time':'none yet')+
+      tile('Win rate',r.rate==null?'–':Math.round(r.rate*100)+'%',r.n?r.wins+' of '+r.n+' won':'')+'</div>'+
+      (last?'<div class="lbl" style="margin-top:12px">Last results</div>'+last:'')+
+      (r.n?cumSvg(r.cum,g.name):emptyState('Log a result to see the running line.'))+
+      '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="gbedit" data-id="'+esc(g.id)+'">Rename or edit</button><button class="btn sm ghost" data-act="gbremove" data-id="'+esc(g.id)+'">Remove</button></div></section>';
+  }
+  function logCard(games){
+    const cfg=C(),dflt=games.some(g=>g.id===state.gbGame)?state.gbGame:(games[0]||{}).id;
+    if(!games.length)return '<section class="card"><h2>Log a result</h2>'+emptyState('Add a game first.')+'</section>';
+    return '<section class="card"><h2>Log a result<small>net is returned minus stake</small></h2><form class="stack" data-form="bet">'+
+      '<div class="fgrid"><label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===dflt?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
+      '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(todayStr())+'" required></label>'+
+      '<label class="fld"><span>Stake (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="stake" required></label>'+
+      '<label class="fld"><span>Returned (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="ret" value="0" required></label></div>'+
+      '<label class="fld"><span>Note</span><input type="text" name="note" placeholder="Where, who, how it went"></label>'+
+      '<label class="fld"><span>Account (optional)</span><select name="account"><option value="">None</option>'+cfg.accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select></label>'+
+      '<div class="row"><button class="btn pri" type="submit">Save result</button></div>'+
+      '<p class="muted" style="font-size:12px;margin:0">Returned is what came back, 0 if you lost it all. Choose an account only if the money moved through it.</p></form></section>';
+  }
+  function recentCard(o){
+    const cfg=C(),nm=id=>{const g=gbAllGames().find(x=>x.id===id);return g?g.name:id||'Game'},an=id=>(cfg.accounts.find(a=>a.id===id)||{}).name||'';
+    const list=o.bets.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts).slice(0,30);
+    return '<section class="card"><h2>Recent<small>'+o.bets.length+' logged</small></h2>'+(list.length?'<div class="list mm-list">'+list.map(b=>{
+      const v=b.ret-b.stake;
+      return '<div class="li" data-bet="'+esc(b.id)+'"><div class="m"><b>'+esc(nm(b.game))+' · '+esc(dlabel(b.date))+'</b><span>In '+inr(b.stake)+' · out '+inr(b.ret)+(b.note?' · '+esc(b.note):'')+(b.account?' · '+esc(an(b.account)):'')+'</span></div>'+
+        '<span class="mono" style="color:'+tone(v)+'">'+sgn(v)+'</span><button class="btn sm ghost" data-act="entedit" data-id="'+esc(b.id)+'">Edit</button><button class="x" data-act="entdel" data-id="'+esc(b.id)+'" aria-label="Delete">×</button></div>';
+    }).join('')+'</div>':emptyState('Nothing logged yet.'))+'</section>';
+  }
+  function overallCard(o){
+    const hidden=gbAllGames().filter(g=>g.hidden);
+    return '<section class="card gb-all"><h2>Gambling<small>'+o.n+' logged across '+o.rows.length+' game'+(o.rows.length===1?'':'s')+'</small></h2>'+
+      statRow([{label:'This month',value:sgn(o.month),sub:'net',tone:o.month<0?'bad':o.month>0?'good':''},{label:'All time',value:sgn(o.all),sub:'net',tone:o.all<0?'bad':o.all>0?'good':''},{label:'Balance',value:inr(o.balance),sub:'across games'}])+
+      '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="gbnew">+ Add game</button></div>'+
+      (hidden.length?'<p class="muted" style="font-size:12px;margin:12px 0 4px">Removed games keep their entries.</p><div class="row wrap">'+hidden.map(g=>'<button class="btn sm ghost" data-act="gbrestore" data-id="'+esc(g.id)+'">Bring back '+esc(g.name)+'</button>').join('')+'</div>':'')+'</section>';
+  }
+  function gambling(){
+    const o=gbOverall(),games=o.rows.map(r=>r.g),hasPoker=games.some(g=>g.id==='poker');
+    let alerts='',tools='';
+    if(hasPoker){
+      const ss=pkSessions(),P=secParts(OLD_POKER()),b=P.by;
+      alerts=P.order.filter(k=>k.charAt(0)==='#').map(k=>stripHero(b[k])).join('');
+      const cards=[b['Plan and calculator'],b['Tables'],b['Other people, no table'],b['Poker analytics'],b['Bankroll curve'],drawdownCard(ss),b['Where the money stands'],b['Progress']].filter(Boolean).map(stripHero).join('');
+      tools=fold('gpoker','Poker tools: plan, tables, analytics','<div class="grid w2">'+listClass(cards)+'</div>');
+    }
+    return (alerts?'<div class="grid w2">'+alerts+'</div>':'')+
+      grid([overallCard(o),logCard(games)].concat(o.rows.map(gameCard),[recentCard(o)]))+tools;
   }
 
   /* ---- Manage ---- */
   function manage(P){
-    return grid([P.by['Accounts'],P.by['Category budgets'],P.by['Recurring']].concat(cardsOf(lifeRenew()),cardsOf(lifeNw())));
+    return grid([freshCard(),P.by['Accounts'],P.by['Category budgets'],P.by['Recurring']].concat(cardsOf(lifeRenew()),cardsOf(lifeNw())));
   }
+
+  /* ---- Set today's balances (start fresh) ---- */
+  const monthEnd=d=>{const x=parse(d),n=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return d.slice(0,7)+'-'+String(n).padStart(2,'0')};
+  function freshCard(){
+    return '<section class="card"><h2>Start fresh<small>balances and recurring</small></h2><p class="muted" style="font-size:13px;margin:0 0 12px">Type what each account holds today. Entries before that date stop counting, and recurring items you have already counted will not post again this month.</p><div class="row"><button class="btn pri" data-act="sbopen">Set today’s balances</button></div></section>';
+  }
+  function sbForm(dr){
+    const cfg=C(),games=gbGames(),rules=(cfg.recurring||[]).filter(r=>!r.paused);dr=dr||{};
+    const v=k=>dr[k]==null?'':esc(dr[k]);
+    const num=(n,l)=>'<label class="fld"><span>'+esc(l)+'</span><input type="number" step="0.01" inputmode="decimal" name="'+n+'" value="'+v(n)+'" placeholder="Leave blank to keep"></label>';
+    return '<h2>Set today’s balances</h2><p class="muted" style="font-size:13px">Opening balance as of the date below. Leave a box blank to leave it alone. For a credit card, enter the amount you owe.</p>'+
+      '<form class="stack" data-form="sbal"><label class="fld"><span>Balances as of</span><input type="date" name="date" value="'+esc(dr.date||todayStr())+'" required></label>'+
+      '<div class="lbl">Accounts</div><div class="fgrid">'+cfg.accounts.map(a=>num('a_'+a.id,a.kind==='credit'?a.name+' (owed)':a.name)).join('')+'</div>'+
+      (games.length?'<div class="lbl">Games</div><div class="fgrid">'+games.map(g=>num('g_'+g.id,g.name)).join('')+'</div>':'')+
+      (rules.length?'<div class="lbl">Recurring</div><div class="chips">'+rules.map(r=>'<label class="chip"><input type="checkbox" name="r_'+esc(r.id)+'"'+(dr['r_'+r.id]?' checked':'')+'>'+esc(r.name)+': already included this month</label>').join('')+'</div>':'')+
+      '<div class="row"><button class="btn pri" type="submit">Review changes</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>';
+  }
+  function sbPlan(fd){
+    const cfg=C(),date=String(fd.get('date')||'');if(!validYmd(date))return null;
+    const val=k=>{const x=String(fd.get(k)==null?'':fd.get(k)).trim();if(x==='')return null;const n=parseFloat(x);return isFinite(n)?n:null};
+    const acc=[],gm=[],rec=[],raw={date};
+    cfg.accounts.forEach(a=>{const n=val('a_'+a.id);if(n==null)return;raw['a_'+a.id]=n;acc.push({id:a.id,name:a.name,open:a.kind==='credit'?-Math.abs(n):n,was:accountBal(a)})});
+    gbGames().forEach(g=>{const n=val('g_'+g.id);if(n==null)return;raw['g_'+g.id]=n;gm.push({id:g.id,name:g.name,open:n})});
+    (cfg.recurring||[]).forEach(r=>{if(fd.get('r_'+r.id)){raw['r_'+r.id]=1;rec.push({id:r.id,name:r.name,until:monthEnd(date)})}});
+    return {date,acc,gm,rec,raw};
+  }
+  function sbReview(pl){
+    const li=t=>'<div class="li"><div class="m"><b>'+t[0]+'</b>'+(t[1]?'<span>'+t[1]+'</span>':'')+'</div></div>';
+    const rows=[];
+    if(pl.acc.length||pl.gm.length)rows.push(['Balances count from '+esc(dlabel(pl.date)),'Entries dated before it stop counting in balances.']);
+    pl.acc.forEach(a=>rows.push([esc(a.name)+': '+inr2(Math.abs(a.open))+(a.open<0?' owed':''),a.was.any?'was '+inr2(a.was.b):'no balance set before']));
+    pl.gm.forEach(g=>rows.push([esc(g.name)+' game: opening '+inr2(g.open),'counts results from '+esc(dlabel(pl.date))]));
+    pl.rec.forEach(r=>rows.push([esc(r.name)+': will not post again until next month','skips postings up to '+esc(dlabel(r.until))]));
+    return '<h2>Confirm these changes</h2>'+(rows.length?'<div class="list">'+rows.map(li).join('')+'</div>':'<p class="muted">Nothing to change.</p>')+
+      '<div class="row" style="margin-top:12px"><button class="btn pri" data-act="sbconfirm"'+(rows.length?'':' disabled')+'>Confirm</button><button class="btn" data-act="sbback">Back</button></div>';
+  }
+  function sbApply(pl){
+    const cfg=C(),patch={};
+    if(pl.acc.length){patch.accounts=cfg.accounts.map(a=>{const x=pl.acc.find(y=>y.id===a.id);return x?{...a,opening:x.open}:a});patch.balanceFrom=pl.date}
+    if(pl.gm.length){patch.games=gbAllGames().map(g=>{const x=pl.gm.find(y=>y.id===g.id);return x?{...g,opening:x.open,since:pl.date}:g})}
+    if(pl.rec.length){patch.recurring=(cfg.recurring||[]).map(r=>{const x=pl.rec.find(y=>y.id===r.id);return x?{...r,skipUntil:x.until}:r})}
+    if(Object.keys(patch).length)saveCfg(patch);
+  }
+  function gameSheet(g){
+    sheet('<h2>'+(g?'Edit game':'Add a game')+'</h2><form class="stack" data-form="gbgame" data-id="'+esc(g?g.id:'')+'">'+
+      '<label class="fld"><span>Name</span><input type="text" name="name" value="'+esc(g?g.name:'')+'" required maxlength="40" placeholder="Cricket bets"></label>'+
+      '<div class="fgrid"><label class="fld"><span>Opening balance (₹)</span><input type="number" step="0.01" inputmode="decimal" name="opening" value="'+(g?(+g.opening||0):'')+'" placeholder="0"></label>'+
+      '<label class="fld"><span>As of</span><input type="date" name="since" value="'+esc(g&&g.since?g.since:todayStr())+'"></label></div>'+
+      '<p class="muted" style="font-size:12px;margin:0">The balance is the opening figure plus results from that date. Removing a game only hides it; its entries stay.</p>'+
+      '<div class="row"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+  function betSheet(e){
+    const cfg=C(),games=gbAllGames().filter(g=>!g.hidden||g.id===e.game);
+    sheet('<h2>Edit result</h2><form class="stack" data-form="edit" data-id="'+esc(e.id)+'"><div class="fgrid">'+
+      '<label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===e.game?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
+      '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(e.date)+'" required></label>'+
+      '<label class="fld"><span>Stake (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="stake" value="'+(+e.stake||0)+'" required></label>'+
+      '<label class="fld"><span>Returned (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="ret" value="'+(+e.ret||0)+'" required></label></div>'+
+      '<label class="fld"><span>Note</span><input type="text" name="note" value="'+esc(e.note||'')+'"></label>'+
+      '<label class="fld"><span>Account (optional)</span><select name="account"><option value="">None</option>'+cfg.accounts.map(a=>'<option value="'+esc(a.id)+'"'+(e.account===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></label>'+
+      '<div class="row"><button class="btn pri" type="submit">Save changes</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+  /* bets edit through the shared entry editor; other types keep their own sheets */
+  const OLD_EO=editOther,OLD_EOS=editOtherSave;
+  editOther=function(e){if(e&&e.type==='bet')return betSheet(e);return OLD_EO(e)};
+  editOtherSave=function(e,fd){
+    if(e&&e.type==='bet'){
+      const st=parseFloat(fd.get('stake')),rt=parseFloat(fd.get('ret')),date=String(fd.get('date')||'');
+      if(!(st>=0)||!(rt>=0)||!validYmd(date))return;
+      updateEntry(e.id,{game:String(fd.get('game')||e.game),stake:st,ret:rt,note:String(fd.get('note')||'').slice(0,160),account:String(fd.get('account')||''),date});
+      toast('Updated');return;
+    }
+    return OLD_EOS(e,fd);
+  };
 
   function build(){
     const cfg=C(),ms=monthSpend(todayStr().slice(0,7)),cur=mmNow();
     let body;
-    if(cur==='poker')body=poker();
+    if(cur==='poker')body=gambling();
     else if(cur==='list')body=grid([spending(cfg)]);
     else{
       const P=secParts(OLD_SPEND());
@@ -184,4 +325,39 @@
     const t=ev.target.closest&&ev.target.closest('[data-act="mm"]');
     if(t)state.mmShown=PAGE;
   },true);
+  /* Gambling and Start fresh actions */
+  document.addEventListener('click',function(ev){
+    const t=ev.target.closest&&ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,id=t.dataset.id;
+    if(a==='gbnew')gameSheet(null);
+    else if(a==='gbedit'){const g=gbAllGames().find(x=>x.id===id);if(g)gameSheet(g)}
+    else if(a==='gbremove'){
+      const g=gbAllGames().find(x=>x.id===id);if(!g)return;
+      gbSaveGames(gbAllGames().map(x=>x.id===id?{...x,hidden:true}:x));
+      toast(g.name+' removed. Its entries are kept.',{undo:function(){gbSaveGames(gbAllGames().map(x=>x.id===id?{...x,hidden:false}:x))}});
+    }
+    else if(a==='gbrestore')gbSaveGames(gbAllGames().map(x=>x.id===id?{...x,hidden:false}:x));
+    else if(a==='sbopen'){state.sbDraft=null;sheet(sbForm())}
+    else if(a==='sbback'){sheet(sbForm((state.sbDraft||{}).raw))}
+    else if(a==='sbconfirm'){const pl=state.sbDraft;if(!pl)return;sbApply(pl);state.sbDraft=null;closeSheet();toast('Balances set',{noUndo:true});render()}
+  });
+  document.addEventListener('submit',function(ev){
+    const f=ev.target.closest&&ev.target.closest('[data-form]');if(!f)return;const k=f.dataset.form;
+    if(k!=='bet'&&k!=='gbgame'&&k!=='sbal')return;
+    ev.preventDefault();const fd=new FormData(f);
+    if(k==='bet'){
+      const st=parseFloat(fd.get('stake')),rt=parseFloat(fd.get('ret')),date=String(fd.get('date')||''),game=String(fd.get('game')||'');
+      if(!(st>=0)||!(rt>=0)||!validYmd(date)||!gbGames().some(g=>g.id===game))return;
+      const acc=String(fd.get('account')||'');
+      addEntry({type:'bet',date,game,stake:st,ret:rt,note:String(fd.get('note')||'').trim().slice(0,160),...(acc?{account:acc}:{})});
+      state.gbGame=game;f.reset();toast('Saved'+(game==='poker'&&typeof pkMsg==='function'?pkMsg():''));render();
+    }else if(k==='gbgame'){
+      const name=String(fd.get('name')||'').trim().slice(0,40),id=f.dataset.id;if(!name)return;
+      const op=parseFloat(fd.get('opening')),since=String(fd.get('since')||'');
+      if(id){gbSaveGames(gbAllGames().map(g=>g.id===id?{...g,name,opening:isFinite(op)?op:0,since:validYmd(since)?since:''}:g))}
+      else gbAddGame(name,op,since);
+      closeSheet();toast(id?'Saved':name+' added',{noUndo:true});render();
+    }else{
+      const pl=sbPlan(fd);if(!pl)return;state.sbDraft=pl;sheet(sbReview(pl));
+    }
+  });
 })();
