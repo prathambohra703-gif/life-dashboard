@@ -23,6 +23,26 @@
       '.gb-v{font-size:20px;font-weight:600;margin-top:4px}'+
       '.gb-last{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}'+
       '.gb-res{font-size:14px}'+
+      '.gb-head{display:grid;gap:var(--s3);margin-bottom:var(--s3)}'+
+      '.gb-log{width:100%}'+
+      '.gb-head .lbl{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}'+
+      '.gb-h{margin:var(--s5) 0 var(--s2)}'+
+      '.gb-th{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:var(--s2)}'+
+      '.gb-th h2{margin:0;flex:1;min-width:0}'+
+      '.gb-chip{font-size:11px;vertical-align:middle;margin-left:6px;font-family:var(--font-body)}'+
+      '.gb-tot{font-size:16px;font-weight:600;text-align:right;white-space:nowrap}'+
+      '.gb-btns{margin-top:var(--s3);gap:var(--s2);flex-wrap:wrap}'+
+      '.gb-foot{margin-top:var(--s5);display:flex;justify-content:center}'+
+      '.gb-gl{cursor:pointer}'+
+      '.gb-nets{display:flex;flex-direction:column;align-items:flex-end;min-width:76px}'+
+      '.gb-nets small{font-size:11px;color:var(--mute)}'+
+      '.gb-ln{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--hair)}'+
+      '.gb-ln input[name=ln_p]{grid-column:1/-1}'+
+      '.gb-plan .card{box-shadow:none;background:transparent;border:0;padding:0;margin-top:var(--s4)}'+
+      '.gb-plan .card.hero{background:transparent}'+
+      '.gb-recent .li[data-bet],.gb-loose .li,.gb-tab .li{cursor:default}'+
+      '.gb-recent .li[data-bet]{cursor:pointer}'+
+      '@media(min-width:560px){.gb-head{grid-template-columns:1fr auto;align-items:center}.gb-log{width:auto}}'+
       '#app .card svg{max-width:100%}';
     document.head.appendChild(st);
   }catch(e){}
@@ -170,56 +190,154 @@
       '<polyline fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" points="'+pts.join(' ')+'"/></svg>';
   }
   const tile=(l,v,sub,col)=>'<div class="gb-t"><div class="lbl">'+l+'</div><div class="mono gb-v"'+(col?' style="color:'+col+'"':'')+'>'+v+'</div>'+(sub?'<div class="muted" style="font-size:12px;margin-top:2px">'+sub+'</div>':'')+'</div>';
-  function gameCard(r){
-    const g=r.g,last=r.last.length?'<div class="gb-last" aria-label="Last results">'+r.last.map(b=>{const v=b.ret-b.stake;return '<span class="mono gb-res" data-v="'+r2(v)+'" style="color:'+tone(v)+'">'+sgn(v)+'</span>'}).join('')+'</div>':'';
-    return '<section class="card gb-game" data-game="'+esc(g.id)+'"><h2>'+esc(g.name)+'<small>'+r.n+' session'+(r.n===1?'':'s')+'</small></h2>'+
-      '<div class="fgrid">'+tile('Balance',inr(r.balance),g.since||+g.opening?'from '+inr(+g.opening||0)+(g.since?' on '+esc(dlabel(g.since)):''):'')+
-      tile('Net this month',sgn(r.month),'',tone(r.month))+tile('Sessions',String(r.n),r.n?'net '+sgn(r.all)+' all time':'none yet')+
-      tile('Win rate',r.rate==null?'–':Math.round(r.rate*100)+'%',r.n?r.wins+' of '+r.n+' won':'')+'</div>'+
-      (last?'<div class="lbl" style="margin-top:12px">Last results</div>'+last:'')+
-      (r.n?cumSvg(r.cum,g.name):emptyState('Log a result to see the running line.'))+
-      '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="gbedit" data-id="'+esc(g.id)+'">Rename or edit</button><button class="btn sm ghost" data-act="gbremove" data-id="'+esc(g.id)+'">Remove</button></div></section>';
+  const mny=v=>Math.abs(v-Math.round(v))<.005?inr(v):inr2(v);
+
+  /* ---- one model: People balances (owe, debt, repay, paid), optionally tagged with a table and a game. Tables only group people. ---- */
+  const GBP={owe:1,debt:-1,repay:-1,paid:1};
+  const gbTables=()=>PKT();
+  const gameName=id=>{const g=gbAllGames().find(x=>x.id===id);return g?g.name:(id||'')};
+  function gbRows(){
+    const tid=new Set(gbTables().map(t=>t.id)),m={};
+    state.entries.forEach(e=>{
+      const sg=GBP[e.type];if(!sg||!(e.table||e.game))return;
+      const ns=splitNames(e.person);if(!ns.length)return;
+      const tot=+e.amount||0,each=r2(tot/ns.length),g=e.table&&tid.has(e.table)?e.table:'';
+      ns.forEach((n,i)=>{
+        const k=g+'|'+n.toLowerCase(),o=m[k]||(m[k]={p:n,t:g,v:0,game:''});
+        o.v=r2(o.v+sg*(i===0?r2(tot-each*(ns.length-1)):each));
+        if(!o.game&&e.game)o.game=e.game;
+      });
+    });
+    return m;
   }
-  function logCard(games){
-    const cfg=C(),dflt=games.some(g=>g.id===state.gbGame)?state.gbGame:(games[0]||{}).id;
-    if(!games.length)return '<section class="card"><h2>Log a result</h2>'+emptyState('Add a game first.')+'</section>';
-    return '<section class="card"><h2>Log a result<small>net is returned minus stake</small></h2><form class="stack" data-form="bet">'+
-      '<div class="fgrid"><label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===dflt?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
-      '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(todayStr())+'" required></label>'+
-      '<label class="fld"><span>Stake (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="stake" required></label>'+
-      '<label class="fld"><span>Returned (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="ret" value="0" required></label></div>'+
-      '<label class="fld"><span>Note</span><input type="text" name="note" placeholder="Where, who, how it went"></label>'+
-      '<label class="fld"><span>Account (optional)</span><select name="account"><option value="">None</option>'+cfg.accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select></label>'+
-      '<div class="row"><button class="btn pri" type="submit">Save result</button></div>'+
-      '<p class="muted" style="font-size:12px;margin:0">Returned is what came back, 0 if you lost it all. Choose an account only if the money moved through it.</p></form></section>';
+  function gbModel(){
+    const m=gbRows(),rows=Object.keys(m).map(k=>m[k]);let collect=0,pay=0;
+    const add=v=>{if(v>0.004)collect+=v;else if(v<-0.004)pay-=v};
+    const tables=gbTables().map(t=>{
+      const seen=new Set(),list=[];
+      (t.players||[]).forEach(n=>{const k=String(n).trim().toLowerCase();if(!k||seen.has(k))return;seen.add(k);const o=m[t.id+'|'+k];list.push({p:o?o.p:n,t:t.id,v:o?o.v:0,game:t.game||''})});
+      rows.filter(o=>o.t===t.id&&!seen.has(o.p.toLowerCase())).forEach(o=>list.push({...o,game:t.game||o.game}));
+      const legacy=pkTabBal(t.id);
+      list.forEach(o=>add(o.v));add(legacy);
+      list.sort((a,b)=>(Math.abs(b.v)>=.005)-(Math.abs(a.v)>=.005)||b.v-a.v);
+      return {t,rows:list,legacy,total:r2(sum(list,o=>o.v)+legacy)};
+    });
+    const loose=rows.filter(o=>!o.t&&Math.abs(o.v)>=.005).sort((a,b)=>b.v-a.v);
+    loose.forEach(o=>add(o.v));
+    return {tables,loose,collect:r2(collect),pay:r2(pay)};
+  }
+  const words=v=>Math.abs(v)<.005?'<span style="color:var(--mute)">settled</span>':v>0?'<span style="color:var(--good)">owes you '+mny(v)+'</span>':'<span style="color:var(--warn)">you owe '+mny(-v)+'</span>';
+  const totalWords=v=>Math.abs(v)<.005?'<span style="color:var(--mute)">All settled</span>':v>0?'<span style="color:var(--good)">You get '+mny(v)+'</span>':'<span style="color:var(--warn)">You pay '+mny(-v)+'</span>';
+  function personRow(o){
+    const zero=Math.abs(o.v)<.005;
+    return '<div class="li gb-p" data-p="'+esc(o.p)+'"><div class="m"><b>'+esc(o.p)+'</b><span>'+words(o.v)+'</span></div>'+
+      (zero?'':'<button class="btn sm" data-act="gset" data-p="'+esc(o.p)+'" data-t="'+esc(o.t)+'" data-g="'+esc(o.game||'')+'" aria-label="Settle with '+esc(o.p)+'">Settle</button>')+'</div>';
+  }
+  function tableCard(x){
+    const t=x.t;
+    return '<section class="card gb-tab" data-table="'+esc(t.id)+'"><div class="gb-th"><h2>'+esc(t.name)+(t.game?' <span class="pill gb-chip">'+esc(gameName(t.game))+'</span>':'')+'</h2><div class="mono gb-tot">'+totalWords(x.total)+'</div></div>'+
+      (x.rows.length||Math.abs(x.legacy)>=.005?'<div class="list mm-list">'+x.rows.map(personRow).join('')+
+        (Math.abs(x.legacy)>=.005?'<div class="li"><div class="m"><b>Earlier balance</b><span>'+words(x.legacy)+'</span></div></div>':'')+'</div>':'<p class="muted" style="font-size:13px;margin:8px 0 0">No players yet. Use Edit table to add them.</p>')+
+      '<div class="row gb-btns"><button class="btn sm" data-act="gtlog" data-t="'+esc(t.id)+'">Add result</button><button class="btn sm ghost" data-act="gtedit" data-t="'+esc(t.id)+'">Edit table</button></div></section>';
+  }
+  function looseCard(list){
+    if(!list.length)return '';
+    return '<section class="card gb-loose"><h2>Not at a table</h2><div class="list mm-list">'+list.map(personRow).join('')+'</div></section>';
+  }
+  function gamesCard(o){
+    const hidden=gbAllGames().filter(g=>g.hidden);
+    return '<section class="card gb-games"><h2>Games</h2>'+(o.rows.length?'<div class="list mm-list">'+o.rows.map(r=>
+      '<div class="li gb-gl" role="button" tabindex="0" data-act="ggame" data-id="'+esc(r.g.id)+'"><div class="m"><b>'+esc(r.g.name)+'</b><span>'+r.n+' session'+(r.n===1?'':'s')+'</span></div>'+
+      '<div class="gb-nets"><span class="mono" style="color:'+tone(r.month)+'" data-v="'+r2(r.month)+'">'+sgn(r.month)+'</span><small>this month</small></div>'+
+      '<div class="gb-nets"><span class="mono" style="color:'+tone(r.all)+'" data-v="'+r2(r.all)+'">'+sgn(r.all)+'</span><small>all time</small></div></div>').join('')+'</div>':emptyState('Add a game to start.'))+
+      '<div class="row gb-btns"><button class="btn sm ghost" data-act="gbnew">+ Add game</button>'+hidden.map(g=>'<button class="btn sm ghost" data-act="gbrestore" data-id="'+esc(g.id)+'">Bring back '+esc(g.name)+'</button>').join('')+'</div></section>';
   }
   function recentCard(o){
-    const cfg=C(),nm=id=>{const g=gbAllGames().find(x=>x.id===id);return g?g.name:id||'Game'},an=id=>(cfg.accounts.find(a=>a.id===id)||{}).name||'';
-    const list=o.bets.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts).slice(0,30);
-    return '<section class="card"><h2>Recent<small>'+o.bets.length+' logged</small></h2>'+(list.length?'<div class="list mm-list">'+list.map(b=>{
-      const v=b.ret-b.stake;
-      return '<div class="li" data-bet="'+esc(b.id)+'"><div class="m"><b>'+esc(nm(b.game))+' · '+esc(dlabel(b.date))+'</b><span>In '+inr(b.stake)+' · out '+inr(b.ret)+(b.note?' · '+esc(b.note):'')+(b.account?' · '+esc(an(b.account)):'')+'</span></div>'+
-        '<span class="mono" style="color:'+tone(v)+'">'+sgn(v)+'</span><button class="btn sm ghost" data-act="entedit" data-id="'+esc(b.id)+'">Edit</button><button class="x" data-act="entdel" data-id="'+esc(b.id)+'" aria-label="Delete">×</button></div>';
-    }).join('')+'</div>':emptyState('Nothing logged yet.'))+'</section>';
+    const ent=id=>state.entries.find(x=>x.id===id)||{};
+    const tn=id=>{const t=gbTables().find(x=>x.id===id);return t?t.name:''};
+    const list=o.bets.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts).slice(0,8);
+    return '<section class="card gb-recent"><h2>Recent results</h2>'+(list.length?'<div class="list mm-list">'+list.map(b=>{
+      const v=b.ret-b.stake,t=tn(ent(b.id).table);
+      return '<div class="li" role="button" tabindex="0" data-bet="'+esc(b.id)+'" data-act="entedit" data-id="'+esc(b.id)+'"><div class="m"><b>'+esc(gameName(b.game))+(t?' · '+esc(t):'')+'</b><span>'+esc(dlabel(b.date))+(b.note?' · '+esc(b.note):'')+'</span></div><span class="mono" data-v="'+r2(v)+'" style="color:'+tone(v)+'">'+sgn(v)+'</span></div>';
+    }).join('')+'</div>':emptyState('Nothing logged yet. Use Log a result.'))+'</section>';
   }
-  function overallCard(o){
-    const hidden=gbAllGames().filter(g=>g.hidden);
-    return '<section class="card gb-all"><h2>Gambling<small>'+o.n+' logged across '+o.rows.length+' game'+(o.rows.length===1?'':'s')+'</small></h2>'+
-      statRow([{label:'This month',value:sgn(o.month),sub:'net',tone:o.month<0?'bad':o.month>0?'good':''},{label:'All time',value:sgn(o.all),sub:'net',tone:o.all<0?'bad':o.all>0?'good':''},{label:'Balance',value:inr(o.balance),sub:'across games'}])+
-      '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="gbnew">+ Add game</button></div>'+
-      (hidden.length?'<p class="muted" style="font-size:12px;margin:12px 0 4px">Removed games keep their entries.</p><div class="row wrap">'+hidden.map(g=>'<button class="btn sm ghost" data-act="gbrestore" data-id="'+esc(g.id)+'">Bring back '+esc(g.name)+'</button>').join('')+'</div>':'')+'</section>';
+  function gameDetail(r){
+    const g=r.g,last=r.last.length?'<div class="gb-last" aria-label="Last results">'+r.last.map(b=>{const v=b.ret-b.stake;return '<span class="mono gb-res" data-v="'+r2(v)+'" style="color:'+tone(v)+'">'+sgn(v)+'</span>'}).join('')+'</div>':'';
+    return '<div class="gb-game" data-game="'+esc(g.id)+'"><h2>'+esc(g.name)+'<small>'+r.n+' session'+(r.n===1?'':'s')+'</small></h2>'+
+      '<div class="fgrid">'+tile('This month',sgn(r.month),'',tone(r.month))+tile('All time',sgn(r.all),r.n?r.wins+' of '+r.n+' won':'none yet',tone(r.all))+
+      (g.since||+g.opening?tile('Balance',inr(r.balance),'from '+inr(+g.opening||0)+(g.since?' on '+esc(dlabel(g.since)):'')):'')+'</div>'+
+      (last?'<div class="lbl" style="margin-top:12px">Last results</div>'+last:'')+
+      (r.n?cumSvg(r.cum,g.name):emptyState('Log a result to see the running line.'))+
+      '<div class="row gb-btns"><button class="btn sm" data-act="gbedit" data-id="'+esc(g.id)+'">Rename or edit</button><button class="btn sm ghost" data-act="gbremove" data-id="'+esc(g.id)+'">Remove</button><button class="btn sm ghost" data-act="sheetclose">Close</button></div></div>';
+  }
+  function plannerSheet(){
+    const P=secParts(OLD_POKER()),b=P.by,ss=pkSessions();
+    const cards=[b['Plan and calculator'],b['Progress'],b['Poker analytics'],b['Bankroll curve'],drawdownCard(ss),b['Where the money stands']].filter(Boolean).map(stripHero).join('');
+    sheet('<div class="gb-plan"><h2>Bankroll planner and stats</h2>'+listClass(cards)+'<div class="row gb-btns"><button class="btn" data-act="sheetclose">Close</button></div></div>');
   }
   function gambling(){
-    const o=gbOverall(),games=o.rows.map(r=>r.g),hasPoker=games.some(g=>g.id==='poker');
-    let alerts='',tools='';
+    const o=gbOverall(),games=o.rows.map(r=>r.g),hasPoker=games.some(g=>g.id==='poker'),M=gbModel();
+    let alerts='';
     if(hasPoker){
-      const ss=pkSessions(),P=secParts(OLD_POKER()),b=P.by;
-      alerts=P.order.filter(k=>k.charAt(0)==='#').map(k=>stripHero(b[k])).join('');
-      const cards=[b['Plan and calculator'],b['Tables'],b['Other people, no table'],b['Poker analytics'],b['Bankroll curve'],drawdownCard(ss),b['Where the money stands'],b['Progress']].filter(Boolean).map(stripHero).join('');
-      tools=fold('gpoker','Poker tools: plan, tables, analytics','<div class="grid w2">'+listClass(cards)+'</div>');
+      const P=secParts(OLD_POKER());
+      alerts=P.order.filter(k=>k.charAt(0)==='#').map(k=>stripHero(P.by[k])).join('');
     }
-    return (alerts?'<div class="grid w2">'+alerts+'</div>':'')+
-      grid([overallCard(o),logCard(games)].concat(o.rows.map(gameCard),[recentCard(o)]))+tools;
+    const strip=statRow([{label:'To collect',value:mny(M.collect),sub:'owed to you',tone:M.collect>0?'good':''},
+      {label:'To pay',value:mny(M.pay),sub:'you owe',tone:M.pay>0?'warn':''},
+      {label:'Net this month',value:sgn(o.month),sub:'results',tone:o.month<0?'warn':o.month>0?'good':''}]);
+    const head='<section class="gb-head gb-all">'+strip+'<button class="btn pri gb-log" data-act="gblog">Log a result</button></section>';
+    const tabs='<div class="lbl gb-h">Tables</div>'+(M.tables.length?'<div class="grid w2">'+M.tables.map(tableCard).join('')+'</div>':emptyState('No tables yet. A table groups the people you play with, so you can see who owes what.'))+
+      '<div class="row gb-btns"><button class="btn" data-act="gtnew">+ New table</button></div>';
+    return (alerts?'<div class="grid w2">'+alerts+'</div>':'')+head+tabs+
+      '<div class="lbl gb-h">Everything else</div>'+grid([looseCard(M.loose),gamesCard(o),recentCard(o)])+
+      (hasPoker?'<div class="gb-foot"><button class="btn sm ghost" data-act="gplan">Bankroll planner and stats</button></div>':'');
+  }
+
+  /* ---- log a result ---- */
+  const tablesFor=g=>gbTables().filter(t=>!t.game||t.game===g);
+  function tableOpts(g,sel){return '<option value="">No table</option>'+tablesFor(g).map(t=>'<option value="'+esc(t.id)+'"'+(t.id===sel?' selected':'')+'>'+esc(t.name)+'</option>').join('')}
+  function lineRow(name,dir){
+    return '<div class="gb-ln"><input type="text" name="ln_p" list="gb-people" autocomplete="off" placeholder="Name" aria-label="Name" value="'+esc(name||'')+'">'+
+      '<select name="ln_d" aria-label="Direction"><option value="owe"'+(dir==='debt'?'':' selected')+'>owes you</option><option value="debt"'+(dir==='debt'?' selected':'')+'>you owe</option></select>'+
+      '<input type="number" step="any" min="0" inputmode="decimal" name="ln_a" placeholder="₹ amount" aria-label="Amount"></div>';
+  }
+  function logSheet(pre){
+    pre=pre||{};const games=gbGames();
+    if(!games.length){toast('Add a game first');return}
+    const t0=pre.table?gbTables().find(t=>t.id===pre.table):null;
+    const game=pre.game||(t0&&t0.game)||(games.some(g=>g.id===state.gbGame)?state.gbGame:games[0].id);
+    const names=new Set();gbTables().forEach(t=>(t.players||[]).forEach(n=>names.add(n)));owedList(true).forEach(o=>names.add(o.p));
+    const pl=t0?(t0.players||[]).slice(0,6):[];
+    sheet('<h2>Log a result</h2><form class="stack" data-form="glog"><div class="fgrid">'+
+      '<label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===game?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
+      '<label class="fld"><span>Table (optional)</span><select name="table">'+tableOpts(game,pre.table||'')+'</select></label>'+
+      '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(todayStr())+'" required></label>'+
+      '<label class="fld"><span>Net result (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="amount" required placeholder="0"></label></div>'+
+      '<div class="chips" role="group" aria-label="Won or lost"><label class="chip"><input type="radio" name="wl" value="won" checked style="width:auto;margin-right:6px">Won</label><label class="chip"><input type="radio" name="wl" value="lost" style="width:auto;margin-right:6px">Lost</label></div>'+
+      '<label class="fld"><span>Note</span><input type="text" name="note" placeholder="Where, who, how it went"></label>'+
+      '<div class="lbl">Who owes you, or whom you owe (optional)</div><div class="gb-lines">'+(pl.length?pl.map(n=>lineRow(n)).join(''):lineRow('')+lineRow(''))+'</div>'+
+      '<datalist id="gb-people">'+[...names].map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+      '<div class="row"><button class="btn sm ghost" type="button" data-act="glineadd">+ Add a line</button></div>'+
+      '<div class="row"><button class="btn pri" type="submit">Save result</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+  function tableSheet(id){
+    const t=id?gbTables().find(x=>x.id===id):null,games=gbGames();
+    sheet('<h2>'+(t?'Edit table':'New table')+'</h2><form class="stack" data-form="gtable" data-id="'+esc(id||'')+'"><label class="fld"><span>Table name</span><input type="text" name="name" required maxlength="40" value="'+esc(t?t.name:'')+'" placeholder="Friday game"></label>'+
+      '<label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+((t?t.game:'poker')===g.id?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
+      '<label class="fld"><span>Players (separate with commas or new lines)</span><textarea name="players" rows="3">'+esc(t?(t.players||[]).join(', '):'')+'</textarea></label>'+
+      (t?'<p class="muted" style="font-size:12px;margin:0">Deleting a table keeps everyone’s balances. They move to Not at a table.</p>':'')+
+      '<div class="row"><button class="btn pri" type="submit">Save</button>'+(t?'<button class="btn" type="button" data-act="ptdel" data-t="'+esc(id)+'">Delete table</button>':'')+'<button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+  function settleSheetG(p,tid,game){
+    const o=gbRows()[tid+'|'+p.toLowerCase()];if(!o||Math.abs(o.v)<.005)return;
+    const mine=o.v<0,t=tid?gbTables().find(x=>x.id===tid):null;
+    sheet('<h2>'+(mine?'You pay '+esc(p):esc(p)+' pays you')+'</h2><p class="muted" style="font-size:13px">'+(mine?'You owe them ':'They owe you ')+mny(Math.abs(o.v))+(t?' at '+esc(t.name):'')+'. Enter a smaller amount for a part payment.</p>'+
+      '<form class="stack" data-form="gset" data-p="'+esc(p)+'" data-t="'+esc(tid)+'" data-g="'+esc(game||'')+'" data-dir="'+(mine?'paid':'repay')+'"><div class="fgrid">'+
+      '<label class="fld"><span>Amount (₹)</span><input type="number" step="0.01" min="0" inputmode="decimal" name="amount" value="'+Math.abs(o.v)+'" required></label>'+
+      '<label class="fld"><span>'+(mine?'Paid from':'Where did it land?')+'</span><select name="account">'+acctOpts(lastIn(),'Not in any account')+'</select></label>'+
+      '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(todayStr())+'" required></label></div>'+
+      '<p class="muted" style="font-size:12px;margin:0">Paid in cash? Choose Cash. Sent by UPI or bank transfer? Choose that bank. This updates the balance.</p>'+
+      '<div class="row"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
   }
 
   /* ---- Manage ---- */
@@ -282,11 +400,11 @@
     sheet('<h2>Edit result</h2><form class="stack" data-form="edit" data-id="'+esc(e.id)+'"><div class="fgrid">'+
       '<label class="fld"><span>Game</span><select name="game">'+games.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===e.game?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></label>'+
       '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(e.date)+'" required></label>'+
-      '<label class="fld"><span>Stake (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="stake" value="'+(+e.stake||0)+'" required></label>'+
-      '<label class="fld"><span>Returned (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="ret" value="'+(+e.ret||0)+'" required></label></div>'+
+      '<label class="fld"><span>Put in (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="stake" value="'+(+e.stake||0)+'" required></label>'+
+      '<label class="fld"><span>Got back (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="ret" value="'+(+e.ret||0)+'" required></label></div>'+
       '<label class="fld"><span>Note</span><input type="text" name="note" value="'+esc(e.note||'')+'"></label>'+
       '<label class="fld"><span>Account (optional)</span><select name="account"><option value="">None</option>'+cfg.accounts.map(a=>'<option value="'+esc(a.id)+'"'+(e.account===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></label>'+
-      '<div class="row"><button class="btn pri" type="submit">Save changes</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+      '<div class="row"><button class="btn pri" type="submit">Save changes</button><button class="btn" type="button" data-act="sheetclose">Cancel</button><button class="btn ghost" type="button" data-act="entdel" data-id="'+esc(e.id)+'" data-insheet="1">Delete</button></div></form>');
   }
   /* bets edit through the shared entry editor; other types keep their own sheets */
   const OLD_EO=editOther,OLD_EOS=editOtherSave;
@@ -328,10 +446,19 @@
   /* Gambling and Start fresh actions */
   document.addEventListener('click',function(ev){
     const t=ev.target.closest&&ev.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,id=t.dataset.id;
-    if(a==='gbnew')gameSheet(null);
+    if(a==='gblog'){logSheet({})}
+    else if(a==='gtlog'){const tb=gbTables().find(x=>x.id===t.dataset.t);if(tb)logSheet({table:tb.id,game:tb.game})}
+    else if(a==='gtnew')tableSheet('');
+    else if(a==='gtedit')tableSheet(t.dataset.t);
+    else if(a==='gset')settleSheetG(t.dataset.p,t.dataset.t||'',t.dataset.g);
+    else if(a==='ggame'){const r=gbOverall().rows.find(x=>x.g.id===id);if(r)sheet(gameDetail(r))}
+    else if(a==='gplan')plannerSheet();
+    else if(a==='glineadd'){const box=document.querySelector('#layer .gb-lines');if(box){box.insertAdjacentHTML('beforeend',lineRow(''));const i=box.querySelectorAll('input[name=ln_p]');i[i.length-1].focus()}}
+    else if(a==='entdel'&&t.dataset.insheet)closeSheet();
+    else if(a==='gbnew')gameSheet(null);
     else if(a==='gbedit'){const g=gbAllGames().find(x=>x.id===id);if(g)gameSheet(g)}
     else if(a==='gbremove'){
-      const g=gbAllGames().find(x=>x.id===id);if(!g)return;
+      const g=gbAllGames().find(x=>x.id===id);if(!g)return;closeSheet();
       gbSaveGames(gbAllGames().map(x=>x.id===id?{...x,hidden:true}:x));
       toast(g.name+' removed. Its entries are kept.',{undo:function(){gbSaveGames(gbAllGames().map(x=>x.id===id?{...x,hidden:false}:x))}});
     }
@@ -340,16 +467,38 @@
     else if(a==='sbback'){sheet(sbForm((state.sbDraft||{}).raw))}
     else if(a==='sbconfirm'){const pl=state.sbDraft;if(!pl)return;sbApply(pl);state.sbDraft=null;closeSheet();toast('Balances set',{noUndo:true});render()}
   });
+  document.addEventListener('change',function(ev){
+    const t=ev.target;if(!t||!t.closest)return;
+    if(t.name==='game'&&t.closest('form[data-form=glog]')){const f=t.closest('form'),sel=f.elements.table,cur=sel.value;sel.innerHTML=tableOpts(t.value,cur)}
+    else if(t.name==='wl'&&t.closest('form[data-form=glog]')){t.closest('form').querySelectorAll('select[name=ln_d]').forEach(x=>{if(!x.dataset.touched)x.value=t.value==='lost'?'debt':'owe'})}
+    else if(t.name==='ln_d')t.dataset.touched='1';
+    else if(t.dataset&&t.dataset.change==='pkplan'&&t.closest('.gb-plan')){const sc=document.querySelector('#layer .card');const y=sc?sc.scrollTop:0;setTimeout(function(){plannerSheet();const c2=document.querySelector('#layer .card');if(c2)c2.scrollTop=y},60)}
+  });
   document.addEventListener('submit',function(ev){
     const f=ev.target.closest&&ev.target.closest('[data-form]');if(!f)return;const k=f.dataset.form;
-    if(k!=='bet'&&k!=='gbgame'&&k!=='sbal')return;
+    if(k!=='glog'&&k!=='gtable'&&k!=='gset'&&k!=='gbgame'&&k!=='sbal')return;
     ev.preventDefault();const fd=new FormData(f);
-    if(k==='bet'){
-      const st=parseFloat(fd.get('stake')),rt=parseFloat(fd.get('ret')),date=String(fd.get('date')||''),game=String(fd.get('game')||'');
-      if(!(st>=0)||!(rt>=0)||!validYmd(date)||!gbGames().some(g=>g.id===game))return;
-      const acc=String(fd.get('account')||'');
-      addEntry({type:'bet',date,game,stake:st,ret:rt,note:String(fd.get('note')||'').trim().slice(0,160),...(acc?{account:acc}:{})});
-      state.gbGame=game;f.reset();toast('Saved'+(game==='poker'&&typeof pkMsg==='function'?pkMsg():''));render();
+    if(k==='glog'){
+      const amt=parseFloat(fd.get('amount')),date=String(fd.get('date')||''),game=String(fd.get('game')||''),tb=String(fd.get('table')||'');
+      if(!(amt>=0)||!validYmd(date)||!gbGames().some(g=>g.id===game))return;
+      const won=fd.get('wl')!=='lost',note=String(fd.get('note')||'').trim().slice(0,160);
+      addEntry({type:'bet',date,game,stake:won?0:amt,ret:won?amt:0,note,...(tb?{table:tb}:{})});
+      const ps=fd.getAll('ln_p'),ds=fd.getAll('ln_d'),as=fd.getAll('ln_a');
+      ps.forEach((n,i)=>{n=String(n).trim();const v=parseFloat(as[i]);if(!n||!(v>0))return;
+        addEntry({type:ds[i]==='debt'?'debt':'owe',person:n,amount:v,note,date,game,...(tb?{table:tb}:{})})});
+      state.gbGame=game;closeSheet();toast('Saved'+(game==='poker'&&typeof pkMsg==='function'?pkMsg():''));render();
+    }else if(k==='gtable'){
+      const nm=String(fd.get('name')||'').trim().slice(0,40),id=f.dataset.id;if(!nm)return;
+      const pl=[...new Set(String(fd.get('players')||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean))],game=String(fd.get('game')||'');
+      if(id)saveCfg({pkTables:gbTables().map(x=>x.id===id?{...x,name:nm,game,players:pl}:x)});
+      else saveCfg({pkTables:[...gbTables(),{id:uid(),name:nm,game,players:pl}]});
+      closeSheet();toast(id?'Saved':nm+' added',{noUndo:true});render();
+    }else if(k==='gset'){
+      const amt=parseFloat(fd.get('amount')),date=String(fd.get('date')||''),acc=String(fd.get('account')||'');
+      if(!(amt>0)||!validYmd(date))return;
+      const tb=f.dataset.t,gm=f.dataset.g;
+      addEntry({type:f.dataset.dir==='paid'?'paid':'repay',person:f.dataset.p,amount:amt,date,...(acc?{account:acc}:{}),...(tb?{table:tb}:{}),...(gm?{game:gm}:{})});
+      closeSheet();toast('Payment recorded');render();
     }else if(k==='gbgame'){
       const name=String(fd.get('name')||'').trim().slice(0,40),id=f.dataset.id;if(!name)return;
       const op=parseFloat(fd.get('opening')),since=String(fd.get('since')||'');

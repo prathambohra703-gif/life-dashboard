@@ -16,74 +16,133 @@ async def fresh_at(b,iso='2026-12-01T10:00:00+05:30'):
 async def main():
     b=await _h.launch()
     c,p=await fresh_at(b);ev=p.evaluate
+    SEED_JS="""()=>{
+      LD.write('config','main',{pkTables:[{id:'t5day',name:'5 Day Sesh',game:'poker',players:['Meet','Wrik','Harsha','Raghav']},{id:'tmumbai',name:'Mumbai',game:'poker',players:['Shreyaans']}]});
+      const E=(id,o)=>LD.write('entries',id,{date:'2026-12-01',ts:Date.now(),...o});
+      E('s1',{type:'debt',person:'Meet',amount:21450,table:'t5day',game:'poker'});
+      E('s2',{type:'debt',person:'Raghav',amount:16500,table:'t5day',game:'poker'});
+      E('s3',{type:'owe',person:'Harsha',amount:1000,table:'t5day',game:'poker'});
+      E('s4',{type:'owe',person:'Shreyaans',amount:7000,table:'tmumbai',game:'poker'});
+      E('s5',{type:'owe',person:'Adit',amount:3250,game:'fifa'});
+      E('b1',{type:'bet',game:'poker',table:'t5day',stake:37950,ret:1000});
+      E('b2',{type:'bet',game:'poker',table:'tmumbai',stake:0,ret:7000});
+      E('b3',{type:'bet',game:'fifa',stake:0,ret:3250});
+    }"""
+    await ev(SEED_JS);await p.wait_for_timeout(500)
     await ev("state.view='money';state.mm='poker';render()");await p.wait_for_timeout(300)
-    # ---- tab and default games
+    T=lambda sel:p.inner_text(sel)
+    row=lambda t,n:f".gb-tab[data-table={t}] .gb-p[data-p={n}]"
+    # ---- tab, defaults, old clutter gone
     ok('sub-tab is labelled Gambling',await ev("document.querySelector('.subnav [data-v=poker]').textContent")=='Gambling')
     ok('default games are Poker and FIFA',await ev("gbGames().map(g=>g.name).join('|')")=='Poker|FIFA')
-    ok('one card per game',await ev("[...document.querySelectorAll('.gb-game h2')].map(h=>h.firstChild.textContent).join('|')")=='Poker|FIFA')
-    ok('overall card has this month, all time, balance',(lambda t:all(x in t for x in ['this month','all time','balance']))((await p.inner_text('.gb-all')).lower()))
-    # ---- add game
+    ok('old Poker tools fold, Tables card and Other people card are gone',await ev("!document.querySelector('details.fold[data-det=gpoker]')&&![...document.querySelectorAll('#app h2')].some(h=>/Poker tools|Other people|^Tables|Log a result/.test(h.textContent))"))
+    # ---- summary strip
+    st=(await T('.gb-all')).lower()
+    ok('summary: To collect 11,250, To pay 37,950, Net this month -26,700',all(x in st for x in ['to collect','₹11,250','to pay','₹37,950','net this month','−₹26,700']),st)
+    # ---- tables
+    ok('two table cards with names and game chip',await ev("[...document.querySelectorAll('.gb-tab h2')].map(h=>h.textContent.replace(/\\s+/g,' ').trim()).join('|')")=='5 Day Sesh Poker|Mumbai Poker')
+    ok('5 Day Sesh total: you pay 36,950',"You pay ₹36,950" in await T('.gb-tab[data-table=t5day] .gb-tot'))
+    ok('Mumbai total: you get 7,000',"You get ₹7,000" in await T('.gb-tab[data-table=tmumbai] .gb-tot'))
+    ok('Meet: you owe 21,450',"you owe ₹21,450" in await T(row('t5day','Meet')))
+    ok('Raghav: you owe 16,500',"you owe ₹16,500" in await T(row('t5day','Raghav')))
+    ok('Harsha: owes you 1,000',"owes you ₹1,000" in await T(row('t5day','Harsha')))
+    ok('Wrik: settled, no Settle button',"settled" in await T(row('t5day','Wrik')) and await ev("!document.querySelector('.gb-tab[data-table=t5day] .gb-p[data-p=Wrik] [data-act=gset]')"))
+    ok('Shreyaans under Mumbai owes you 7,000',"owes you ₹7,000" in await T(row('tmumbai','Shreyaans')))
+    ok('Not at a table: Adit owes you 3,250 with Settle',"owes you ₹3,250" in await T('.gb-loose') and await ev("!!document.querySelector('.gb-loose [data-act=gset]')"))
+    ok('each table has Add result and Edit table',await ev("document.querySelectorAll('.gb-tab [data-act=gtlog]').length===2&&document.querySelectorAll('.gb-tab [data-act=gtedit]').length===2&&!!document.querySelector('[data-act=gtnew]')"))
+    # ---- games and recent
+    ok('games: one line each with net this month, all time, sessions',await ev("(()=>{const l=[...document.querySelectorAll('.gb-gl')].map(x=>x.innerText.replace(/\\s+/g,' '));return l.length===2&&/Poker 2 sessions −₹29,950 this month −₹29,950 all time/.test(l[0])&&/FIFA 1 session \\+₹3,250 this month/.test(l[1])})()"),await ev("[...document.querySelectorAll('.gb-gl')].map(x=>x.innerText)"))
+    await p.click('.gb-gl[data-id=poker]');await p.wait_for_timeout(250)
+    ok('tap a game: detail sheet with chart and last results',await ev("!!document.querySelector('#layer .gb-game[data-game=poker] svg.gb-cum polyline')&&document.querySelectorAll('#layer .gb-res').length===2"))
+    await p.click('#layer [data-act=sheetclose]');await p.wait_for_timeout(150)
+    ok('recent results: bets listed with table name',await ev("(()=>{const l=[...document.querySelectorAll('.gb-recent .li')].map(x=>x.innerText.replace(/\\s+/g,' '));return l.length===3&&l.some(t=>/Poker · 5 Day Sesh/.test(t)&&/−₹36,950/.test(t))})()"))
+    ok('Gambling page has no Stake or Returned or ROI wording',await ev("!/Stake|Returned|ROI|rawdown/.test(document.querySelector('#app').innerText)"))
+    if SHOTS:
+        await ev("window.scrollTo(0,0)");await p.screenshot(path=os.path.join(SHOTS,'gamb2-top-390.png'))
+        await p.screenshot(path=os.path.join(SHOTS,'gamb2-full-390.png'),full_page=True)
+    # ---- settle
+    await p.click(row('t5day','Harsha')+' [data-act=gset]');await p.wait_for_timeout(250)
+    ok('settle sheet: amount prefilled, account, date',await ev("(()=>{const f=document.querySelector('form[data-form=gset]');return f.amount.value==='1000'&&!!f.account&&f.date.value==='2026-12-01'})()"))
+    fc0=await ev("accountBal(C().accounts.find(a=>a.id==='fc')).b")
+    await p.select_option('form[data-form=gset] select[name=account]','fc');await p.click('form[data-form=gset] button[type=submit]');await p.wait_for_timeout(300)
+    ok('settle Harsha writes a repay with account, table and game',await ev("state.entries.some(e=>e.type==='repay'&&e.person==='Harsha'&&e.amount===1000&&e.account==='fc'&&e.table==='t5day'&&e.game==='poker')"))
+    ok('Harsha row now settled; table total updates',"settled" in await T(row('t5day','Harsha')) and "You pay ₹37,950" in await T('.gb-tab[data-table=t5day] .gb-tot'))
+    ok('bank balance updated by the settlement',await ev("accountBal(C().accounts.find(a=>a.id==='fc')).b")-fc0==1000)
+    ok('summary: To collect 10,250 now',"₹10,250" in await T('.gb-all'))
+    await p.click(row('t5day','Meet')+' [data-act=gset]');await p.wait_for_timeout(250)
+    await p.fill('form[data-form=gset] input[name=amount]','1450');await p.select_option('form[data-form=gset] select[name=account]','km')
+    await p.click('form[data-form=gset] button[type=submit]');await p.wait_for_timeout(300)
+    ok('part payment to Meet writes paid with account and table',await ev("state.entries.some(e=>e.type==='paid'&&e.person==='Meet'&&e.amount===1450&&e.account==='km'&&e.table==='t5day')") and "you owe ₹20,000" in await T(row('t5day','Meet')))
+    await p.click('.gb-loose [data-act=gset]');await p.wait_for_timeout(250)
+    await p.click('form[data-form=gset] button[type=submit]');await p.wait_for_timeout(300)
+    ok('settling Adit tags the game and clears Not at a table',await ev("state.entries.some(e=>e.type==='repay'&&e.person==='Adit'&&e.game==='fifa'&&!e.table)&&!document.querySelector('.gb-loose')"))
+    # ---- log a result
+    await p.click('.gb-tab[data-table=tmumbai] [data-act=gtlog]');await p.wait_for_timeout(250)
+    ok('Add result preselects the table and game',await ev("(()=>{const f=document.querySelector('form[data-form=glog]');return f.table.value==='tmumbai'&&f.game.value==='poker'&&document.querySelector('form[data-form=glog] input[name=ln_p]').value==='Shreyaans'})()"))
+    await p.click('#layer [data-act=sheetclose]');await p.wait_for_timeout(150)
+    await p.click('[data-act=gblog]');await p.wait_for_timeout(250)
+    ok('log sheet: game, table, date, Won/Lost, net result, note',await ev("(()=>{const f=document.querySelector('form[data-form=glog]');return !!f.game&&!!f.table&&!!f.date&&f.wl.length===2&&!!f.amount&&!!f.note})()"))
+    await p.select_option('form[data-form=glog] select[name=game]','fifa')
+    ok('table list is filtered by game (FIFA has none)',await ev("[...document.querySelectorAll('form[data-form=glog] select[name=table] option')].map(o=>o.value).join()")=='')
+    await p.select_option('form[data-form=glog] select[name=game]','poker')
+    await p.select_option('form[data-form=glog] select[name=table]','t5day')
+    await p.check('form[data-form=glog] input[name=wl][value=lost]')
+    await p.fill('form[data-form=glog] input[name=amount]','5000');await p.fill('form[data-form=glog] input[name=note]','Sat night')
+    await p.fill('form[data-form=glog] input[name=ln_p] >> nth=0','Wrik');await p.fill('form[data-form=glog] input[name=ln_a] >> nth=0','5000')
+    ok('Lost switches the line direction to you owe',await ev("document.querySelector('form[data-form=glog] select[name=ln_d]').value")=='debt')
+    await p.click('form[data-form=glog] button[type=submit]');await p.wait_for_timeout(300)
+    ok('Lost stores stake=amount, ret=0, with table',await ev("state.entries.some(e=>e.type==='bet'&&e.stake===5000&&e.ret===0&&e.table==='t5day'&&e.game==='poker'&&e.note==='Sat night')"))
+    ok('settlement line creates a debt tagged with table and game',await ev("state.entries.some(e=>e.type==='debt'&&e.person==='Wrik'&&e.amount===5000&&e.table==='t5day'&&e.game==='poker')") and "you owe ₹5,000" in await T(row('t5day','Wrik')))
+    await p.click('[data-act=gblog]');await p.wait_for_timeout(250)
+    await p.fill('form[data-form=glog] input[name=amount]','2000');await p.fill('form[data-form=glog] input[name=ln_p] >> nth=0','Zed');await p.fill('form[data-form=glog] input[name=ln_a] >> nth=0','2000')
+    await p.click('form[data-form=glog] button[type=submit]');await p.wait_for_timeout(300)
+    ok('Won stores stake 0, ret=amount; line owes you; no table means Not at a table',await ev("state.entries.some(e=>e.type==='bet'&&e.stake===0&&e.ret===2000&&!e.table)&&state.entries.some(e=>e.type==='owe'&&e.person==='Zed'&&e.game==='poker'&&!e.table)") and "owes you ₹2,000" in await T('.gb-loose'))
+    # ---- edit table, new table
+    await p.click('.gb-tab[data-table=tmumbai] [data-act=gtedit]');await p.wait_for_timeout(250)
+    await p.fill('#layer textarea[name=players]','Shreyaans, Dev');await p.click('#layer button[type=submit]');await p.wait_for_timeout(300)
+    ok('edit table adds a player shown as settled',"settled" in await T(row('tmumbai','Dev')))
+    await p.click('[data-act=gtnew]');await p.wait_for_timeout(250)
+    await p.fill('#layer input[name=name]','Goa');await p.fill('#layer textarea[name=players]','Ria');await p.click('#layer button[type=submit]');await p.wait_for_timeout(300)
+    ok('new table saved with game and players',await ev("(()=>{const t=C().pkTables.find(x=>x.name==='Goa');return !!t&&t.game==='poker'&&t.players.join()==='Ria'&&!!document.querySelector('.gb-tab[data-table=\\''+t.id+'\\']')})()"))
+    # ---- edit a recent result and delete
+    await p.click('.gb-recent .li >> nth=0');await p.wait_for_timeout(250)
+    ok('tap a recent result opens the edit sheet with Delete',await ev("!!document.querySelector('#layer form[data-form=edit] input[name=stake]')&&!!document.querySelector('#layer [data-act=entdel]')"))
+    await p.click('#layer [data-act=entdel]');await p.wait_for_timeout(250)
+    ok('delete from the sheet removes it, closes the sheet and offers undo',await ev("state.entries.filter(x=>x.type==='bet').length")==4 and await ev("!document.querySelector('#layer .sheet')&&!!document.querySelector('#toast [data-act=undo]')"))
+    await p.click('#toast [data-act=undo]');await p.wait_for_timeout(250)
+    # ---- add game, legacy poker, overview line
     await p.click('[data-act=gbnew]');await p.wait_for_timeout(200)
     await p.fill('#layer input[name=name]','Cricket bets');await p.fill('#layer input[name=opening]','500')
     await p.click('#layer button[type=submit]');await p.wait_for_timeout(300)
-    ok('add game: saved in config with opening and date',await ev("(()=>{const g=C().games.find(x=>x.name==='Cricket bets');return !!g&&g.id==='cricket-bets'&&g.opening===500&&g.since==='2026-12-01'})()"))
-    ok('add game: card appears',await ev("!!document.querySelector('.gb-game[data-game=cricket-bets]')"))
-    ok('add game: defaults kept alongside',await ev("C().games.map(g=>g.id).join()")=='poker,fifa,cricket-bets')
-    # ---- log bets through the form
-    async def log(game,stake,ret,note='',acc=''):
-        await p.select_option('form[data-form=bet] select[name=game]',game)
-        await p.fill('form[data-form=bet] input[name=stake]',str(stake));await p.fill('form[data-form=bet] input[name=ret]',str(ret))
-        await p.fill('form[data-form=bet] input[name=note]',note)
-        if acc: await p.select_option('form[data-form=bet] select[name=account]',acc)
-        await p.click('form[data-form=bet] button[type=submit]');await p.wait_for_timeout(300)
-    await log('poker',1000,1800,'home game')
-    ok('bet entry stored with game, stake, ret, date',await ev("(()=>{const e=state.entries.find(x=>x.type==='bet');return !!e&&e.game==='poker'&&e.stake===1000&&e.ret===1800&&e.date==='2026-12-01'&&e.note==='home game'&&!('account' in e)})()"))
-    ok('poker card: net this month +800, 1 session, 100% win rate, last results',await ev("(()=>{const c=document.querySelector('.gb-game[data-game=poker]').innerText.toLowerCase();return c.includes('+₹800')&&/sessions\\s*1/.test(c)&&c.includes('100%')&&!!document.querySelector('.gb-game[data-game=poker] .gb-res[data-v=\"800\"]')&&!!document.querySelector('.gb-game[data-game=poker] svg.gb-cum polyline')})()"))
-    await log('cricket-bets',200,0,'lost',acc='km')
-    ok('bet with account stores the account',await ev("state.entries.find(x=>x.type==='bet'&&x.game==='cricket-bets').account==='km'"))
-    o=await ev("(()=>{const o=gbOverall();return {m:o.month,a:o.all,b:o.balance,n:o.n}})()")
-    ok('overall: month +600, all time +600, balance = openings + net (500+800-200)',o=={'m':600,'a':600,'b':1100,'n':2},o)
-    ok('overall card shows the numbers',await ev("(()=>{const t=document.querySelector('.gb-all').innerText;return t.includes('+₹600')&&t.includes('₹1,100')})()"))
-    ok('cricket card: balance 300, net -200',await ev("(()=>{const r=gbOverall().rows.find(x=>x.g.id==='cricket-bets');return r.balance===300&&r.month===-200})()"))
-    ok('per-game balance does not mix games',await ev("gbOverall().rows.find(x=>x.g.id==='fifa').balance===0"))
-    ok('bet with account changes that account by the net',await ev("accountBal(C().accounts.find(a=>a.id==='km')).b-(C().accounts.find(a=>a.id==='km').opening||0)")==-200)
-    ok('recent list shows both with edit and delete',await ev("document.querySelectorAll('.li[data-bet] [data-act=entedit]').length===2&&document.querySelectorAll('.li[data-bet] [data-act=entdel]').length===2"))
-    # edit
-    await p.click('.li[data-bet] [data-act=entedit] >> nth=0');await p.wait_for_timeout(250)
-    await p.fill('#layer input[name=ret]','300');await p.click('#layer button[type=submit]');await p.wait_for_timeout(300)
-    ok('edit a result updates the entry',await ev("state.entries.filter(x=>x.type==='bet'&&x.game==='cricket-bets')[0].ret")==300)
-    # delete with undo
-    await p.click('.li[data-bet] [data-act=entdel] >> nth=0');await p.wait_for_timeout(250)
-    ok('delete removes the entry and shows an undo toast',await ev("state.entries.filter(x=>x.type==='bet').length")==1 and await ev("!!document.querySelector('#toast [data-act=undo]')"))
-    await p.click('#toast [data-act=undo]');await p.wait_for_timeout(250)
-    ok('undo brings it back',await ev("state.entries.filter(x=>x.type==='bet').length")==2)
-    # ---- legacy poker entry
-    await ev("addEntry({type:'poker',buyin:500,cashout:300,date:todayStr(),hours:2,note:'old'});render()");await p.wait_for_timeout(250)
-    ok('legacy poker entry counts as game poker (stake=buyin, ret=cashout)',await ev("(()=>{const r=gbOverall().rows.find(x=>x.g.id==='poker');return r.n===2&&r.month===600&&r.all===600})()"))
-    ok('legacy entry appears in the recent list',await ev("document.querySelectorAll('.li[data-bet]').length")==3)
-    ok('month report includes bets and legacy sessions',await ev("(()=>{const m=monthMd(todayStr().slice(0,7));return /## Gambling/.test(m)&&/3 bets, net \\+₹/.test(m)})()"),await ev("monthMd(todayStr().slice(0,7)).split('## Gambling')[1].slice(0,120)"))
-    ok('export carries bet entries',await ev("exportPayload().entries.filter(e=>e.type==='bet').length")==2)
-    # ---- remove hides, keeps entries, restore
-    await p.click('[data-act=gbremove][data-id=cricket-bets]');await p.wait_for_timeout(300)
-    ok('remove hides the game card',await ev("!document.querySelector('.gb-game[data-game=cricket-bets]')&&!gbGames().some(g=>g.id==='cricket-bets')"))
-    ok('remove keeps its entries',await ev("state.entries.filter(e=>e.type==='bet'&&e.game==='cricket-bets').length")==1)
-    ok('removed game leaves the overall totals and the picker',await ev("gbOverall().balance")==600 and await ev("![...document.querySelectorAll('form[data-form=bet] option')].some(o=>o.value==='cricket-bets')"))
-    ok('hidden game can be brought back',await ev("!!document.querySelector('[data-act=gbrestore][data-id=cricket-bets]')"))
+    ok('add game: saved with opening and date, defaults kept',await ev("(()=>{const g=C().games.find(x=>x.name==='Cricket bets');return !!g&&g.id==='cricket-bets'&&g.opening===500&&g.since==='2026-12-01'&&C().games.map(x=>x.id).join()==='poker,fifa,cricket-bets'})()") and await ev("!!document.querySelector('.gb-gl[data-id=cricket-bets]')"))
+    await p.click('.gb-gl[data-id=cricket-bets]');await p.wait_for_timeout(250)
+    await p.click('#layer [data-act=gbremove]');await p.wait_for_timeout(300)
+    ok('remove hides the game and keeps entries; Bring back restores it',await ev("!document.querySelector('.gb-gl[data-id=cricket-bets]')&&!gbGames().some(g=>g.id==='cricket-bets')") and await ev("!!document.querySelector('[data-act=gbrestore][data-id=cricket-bets]')"))
     await p.click('[data-act=gbrestore][data-id=cricket-bets]');await p.wait_for_timeout(300)
-    ok('restore shows the game with its entries again',await ev("!!document.querySelector('.gb-game[data-game=cricket-bets]')") and await ev("gbOverall().n")==3)
-    # rename
-    await p.click('[data-act=gbedit][data-id=cricket-bets]');await p.wait_for_timeout(200)
-    await p.fill('#layer input[name=name]','Cricket');await p.click('#layer button[type=submit]');await p.wait_for_timeout(300)
-    ok('rename keeps the id and the entries',await ev("(()=>{const g=C().games.find(x=>x.id==='cricket-bets');return g.name==='Cricket'&&gbOverall().rows.find(r=>r.g.id==='cricket-bets').n===1})()"))
-    # overview line
-    await p.click('.subnav [data-v=spend]');await p.wait_for_timeout(200)
-    ok('Money Overview shows a Gambling line',await ev("/Gambling this month/.test(document.querySelector('#app').innerText)"))
-    ok('private amounts are masked on Gambling',await ev("(()=>{state.moneyHide=true;state.mm='poker';render();const t=document.querySelector('.gb-all').innerText;state.moneyHide=false;render();return !/₹\\d/.test(t)})()"))
-    # ---- exam mode
-    await ev("state.mm='poker';render()");await p.wait_for_timeout(150)
+    await ev("addEntry({type:'poker',buyin:500,cashout:300,date:todayStr(),hours:2,note:'old'});render()");await p.wait_for_timeout(250)
+    ok('legacy poker entry counts as a poker result',await ev("gbOverall().rows.find(x=>x.g.id==='poker').n")==5)
+    ok('month report includes bets and legacy sessions',await ev("/## Gambling/.test(monthMd(todayStr().slice(0,7)))"))
+    ok('export carries bet entries',await ev("exportPayload().entries.filter(e=>e.type==='bet').length")==5)
+    # legacy pktab entries still count in the table total
+    await ev("addEntry({type:'pktab',table:'tmumbai',amount:500,note:'old tab',date:todayStr()});render()");await p.wait_for_timeout(250)
+    ok('legacy pktab entries add to the table total',"You get ₹7,500" in await T('.gb-tab[data-table=tmumbai] .gb-tot'))
+    # ---- planner
+    ok('planner link is the only tools link at the bottom',await ev("document.querySelectorAll('.gb-foot [data-act=gplan]').length")==1)
+    await p.click('[data-act=gplan]');await p.wait_for_timeout(300)
+    ok('planner sheet opens with plan, progress and analytics',await ev("['Bankroll planner and stats','Plan and calculator','Progress','Poker analytics'].every(h=>[...document.querySelectorAll('#layer h2')].some(x=>x.textContent.startsWith(h)))"))
     if SHOTS:
-        await ev("window.scrollTo(0,0)");await p.screenshot(path=os.path.join(SHOTS,'gamb-top-390.png'))
-        await p.screenshot(path=os.path.join(SHOTS,'gamb-full-390.png'),full_page=True)
+        await p.screenshot(path=os.path.join(SHOTS,'gamb2-planner-390.png'))
+    await p.click('#layer .gb-plan [data-act=sheetclose]');await p.wait_for_timeout(150)
+    sm=await ev("""(()=>{const out=[];document.querySelectorAll('#app button,#app a[href],#app select,#app input,#app summary,#app .li[role=button]').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width||!r.height)return;if(el.type==='radio'||el.type==='checkbox')return;if(r.height<43.5||r.width<43.5)out.push(el.className+'|'+(el.textContent||'').slice(0,20)+'|'+Math.round(r.width)+'x'+Math.round(r.height))});return out})()""")
+    ok('no small controls on the Gambling page',not sm,sm)
+    ok('no horizontal scroll at 390',await ev("document.documentElement.scrollWidth")<=390)
+    # ---- masking
+    ok('private amounts are masked on Gambling',await ev("(()=>{state.moneyHide=true;state.mm='poker';render();const t=document.querySelector('#app').innerText;state.moneyHide=false;render();return !/₹\\d/.test(t.split('Money')[1]||t)})()"))
+    await ev("saveCfg({games:C().games.filter(g=>g.id!=='cricket-bets')})")
+    await ev("state.view='money';state.mm='spend';render()");await p.wait_for_timeout(200)
+    ok('Money Overview shows a Gambling line',await ev("/Gambling this month/.test(document.querySelector('#app').innerText)"))
+    await ev("state.mm='poker';render()");await p.wait_for_timeout(150)
+    # ---- exam mode
     await ev("saveCfg({examMode:'on'});render()");await p.wait_for_timeout(300)
     ok('exam mode: Gambling tab hidden and view falls back',await ev("![...document.querySelectorAll('.subnav button')].some(b=>b.textContent==='Gambling')&&state.mm==='spend'")and 'Exam mode is on, so Gambling is hidden' in await p.inner_text('#app'))
     ok('exam mode: no Gambling line on Overview',await ev("!/Gambling this month/.test(document.querySelector('#app').innerText)"))
@@ -164,7 +223,7 @@ async def main():
     ok('confirm writes the game opening and since',await ev("(()=>{const g=C().games.find(x=>x.id==='poker');return g.opening===700&&g.since==='2026-12-01'})()"))
     ok('confirm sets skipUntil to the end of the month on checked rules only',await ev("C().recurring.find(r=>r.id==='rA').skipUntil")=='2026-12-31' and await ev("C().recurring.find(r=>r.id==='rB').skipUntil")==None)
     ok('entries before the chosen date no longer count in balances',await ev("(()=>{addEntry({type:'txn',kind:'expense',amount:999,category:'Food',account:'cash',note:'old',date:'2026-11-20'});const a=C().accounts.find(x=>x.id==='cash');const b=accountBal(a).b;return b===0||b===(a.opening||0)})()"))
-    ok('poker balance uses the new opening',await ev("gbOverall().rows.find(r=>r.g.id==='poker').balance")>=700)
+    ok('poker balance uses the new opening',await ev("(()=>{const r=gbOverall().rows.find(r=>r.g.id==='poker');return r.balance===700+r.all})()"))
     ok('no page errors',not p.errs,p.errs[:3])
     await c.close();await b.close();await _h.close();finish()
 asyncio.run(main())
