@@ -11,6 +11,7 @@ async def fresh_at(b,iso='2026-12-01T10:00:00+05:30'):
     p.on('pageerror',lambda e:p.errs.append(str(e)))
     await p.clock.install(time=iso)
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(600)
+    await p.evaluate("()=>{state.det.needs=true;state.det.wispr=true;render()}")
     return c,p
 
 async def main():
@@ -156,18 +157,18 @@ async def main():
     nb0=await ev("state.entries.filter(e=>e.type==='bet').length")
     await ev("it=>LD.write('proposals','2026-12-01-1400',{at:Date.now(),date:'2026-12-01',auto:true,run:'14:00',items:it})",items);await p.wait_for_timeout(1500)
     ok('wispr bet and poker are NOT applied automatically',await ev("state.entries.filter(e=>e.type==='bet').length")==nb0)
-    q=await p.inner_text('#wispr-q')
-    ok('both wait in To confirm with Approve',all(x in q for x in ['To confirm','Poker · stake ₹500, back ₹900','Poker · in ₹1,000, out ₹1,800','Approve']),q)
+    q=await p.inner_text('#needs')
+    ok('both wait in To confirm with Approve',all(x in q for x in ['Needs you','Poker · stake ₹500, back ₹900','Poker · in ₹1,000, out ₹1,800','Approve']),q)
     ok('unknown game becomes a question with games and Add as new game',await ev("(()=>{const x=wlQuestions().find(q=>q.ask&&/Blackjack/.test(q.ask.question));return !!x&&['Poker','FIFA','Add as new game','Skip'].every(l=>x.ask.options.some(o=>o.label===l))})()"))
-    await p.click('#wispr-q .wi-q:has-text("stake ₹500") [data-x=wapprove]');await p.wait_for_timeout(500)
+    await p.click('#needs .wi-q:has-text("stake ₹500") [data-x=wapprove]');await p.wait_for_timeout(500)
     ok('approve applies the bet once',await ev("state.entries.filter(e=>e.type==='bet'&&e.game==='poker'&&e.stake===500&&e.ret===900&&e.note==='night game').length")==1)
     await ev("(()=>{wlRun()})()");await ev("it=>LD.write('proposals','2026-12-01-1401',{at:Date.now(),date:'2026-12-01',auto:true,run:'14:01',items:it})",items);await p.wait_for_timeout(1200)
     ok('same item again does not apply twice',await ev("state.entries.filter(e=>e.type==='bet'&&e.stake===500&&e.ret===900).length")==1)
-    await p.click('#wispr-q .wi-q:has-text("Poker · in") [data-x=wapprove]');await p.wait_for_timeout(500)
+    await p.click('#needs .wi-q:has-text("Poker · in") [data-x=wapprove]');await p.wait_for_timeout(500)
     ok('legacy poker kind is saved as a bet on game Poker',await ev("state.entries.filter(e=>e.type==='bet'&&e.game==='poker'&&e.stake===1000&&e.ret===1800&&e.hours===3).length")==1)
-    await p.click('#wispr-q .wi-q:has-text("Blackjack") [data-x=wopt]:has-text("Add as new game")');await p.wait_for_timeout(500)
+    await p.click('#needs .wi-q:has-text("Blackjack") [data-x=wopt]:has-text("Add as new game")');await p.wait_for_timeout(500)
     ok('Add as new game creates the game and saves the bet',await ev("(()=>{const g=C().games.find(x=>x.name==='Blackjack');return !!g&&state.entries.filter(e=>e.type==='bet'&&e.game===g.id&&e.stake===100&&e.ret===0).length===1})()"))
-    ok('approved items leave To confirm',await ev("!document.querySelector('#wispr-q')||!/Blackjack|stake ₹500/.test(document.querySelector('#wispr-q').innerText)"))
+    ok('approved items leave To confirm',await ev("!document.querySelector('#needs .wi-q')||!/Blackjack|stake ₹500/.test(document.querySelector('#needs').innerText)"))
 
     # ---- recurring: one posting per rule and due date
     await ev("saveCfg({recurring:[{id:'rA',name:'Allowance',amount:25000,category:'Income',account:'km',day:1,from:'2026-12',paused:false,kind:'income'}]})");await p.wait_for_timeout(200)

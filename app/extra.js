@@ -19,7 +19,6 @@ function xWrap(v,html){
     state.bodyView=v;
     return '<div class="seg" role="group" aria-label="Body section">'+[['train','Train'],['fuel','Fuel']].map(([k,l])=>'<button data-act="tab" data-v="'+k+'" aria-pressed="'+(v===k)+'">'+l+'</button>').join('')+'</div>'+html;
   }
-  if(v==='today'){const p=wisprCard()+wlConfirmCard()+propsCard()+cutCard()+setupCard();if(p){const mark='<div class="grid w2" style="margin-top:14px">';const i=html.indexOf(mark);return i<0?p+html:html.slice(0,i)+p+html.slice(i)}}
   return html;
 }
 
@@ -189,12 +188,11 @@ function propText(it){
   if(it.date)bits.push(it.date);
   return bits.join(' · ')||String(it.kind||'Suggestion');
 }
-function propsCard(){
-  const open=[];XS.props.forEach(p=>{if(wlIsAuto(p))return;(p.items||[]).forEach((it,i)=>{if(!it.status)open.push({p,it,i})})});
-  if(!open.length)return '';
-  const bulk=open.length>1?'<div class="pr-bulk"><button class="btn sm pri" data-x="propall">Approve all</button><button class="btn sm ghost" data-x="propnoall">Dismiss all</button></div>':'';
-  return '<section class="card hero" style="margin-top:14px" id="props"><h2>Nightly review<small>'+open.length+' suggestion'+(open.length===1?'':'s')+' · nothing is applied until you approve</small></h2>'+bulk+'<div class="list">'+open.map(({p,it,i})=>{const a='data-id="'+esc(p.id)+'" data-i="'+i+'"';return '<div class="li pr-li"><div class="m"><b>'+esc(propText(it))+'</b><span>'+esc(propLabel(it))+(it.why?' · '+esc(it.why):'')+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="propok" '+a+'>Approve</button><button class="btn sm" data-x="propedit" '+a+'>Edit</button><button class="btn sm ghost" data-x="propno" '+a+'>Dismiss</button></div></div>'}).join('')+'</div></section>';
+function propOpenList(){const open=[];XS.props.forEach(p=>{if(wlIsAuto(p))return;(p.items||[]).forEach((it,i)=>{if(!it.status)open.push({p,it,i})})});return open}
+function propRows(){
+  return propOpenList().map(({p,it,i})=>{const a='data-id="'+esc(p.id)+'" data-i="'+i+'"';return '<div class="li pr-li nd-row"><div class="m"><b>'+esc(propText(it))+'</b><span>'+esc(propLabel(it))+(it.why?' · '+esc(it.why):'')+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="propok" '+a+'>Approve</button><button class="btn sm" data-x="propedit" '+a+'>Edit</button><button class="btn sm ghost" data-x="propno" '+a+'>Dismiss</button></div></div>'});
 }
+const propBulk=()=>propOpenList().length>1?'<div class="pr-bulk"><button class="btn sm" data-x="propall">Approve all suggestions</button><button class="btn sm ghost" data-x="propnoall">Dismiss all</button></div>':'';
 /* write status changes for several items of one proposal at once: patches = {index: patchObject | null (reset to open)} */
 function propPatch(id,patches){
   const p=XS.props.find(x=>x.id===id);if(!p)return;
@@ -384,9 +382,9 @@ function agentSheet(){
     return '<div class="li ag-li" data-agent="'+r.key+'"><button class="ag-row" data-x="agentrow" data-k="'+r.key+'" aria-expanded="'+(open===r.key)+'"><span class="m"><b>'+esc(r.name)+'</b><span>'+esc(r.what)+'</span>'+(r.summary?'<span class="ag-sum">'+esc(r.summary)+'</span>':'')+'<span class="ag-when">'+(r.at?esc(agoText(r.at,now)):'No run recorded')+'</span></span><span class="ag-pill '+r.st+'">'+lab+'</span></button>'+(open===r.key?'<div class="ag-detail">'+esc(r.detail||(r.at?'No more detail was recorded.':'This agent has not written a status yet.'))+'</div>':'')+'</div>'}).join('')+'</div><div class="row"><button class="btn" data-act="sheetclose">Close</button></div>');
 }
 /* ---------- recomposition: what happens after programme week 9 ---------- */
-function cutCard(){
+function cutRow(){
   if(todayStr()<'2027-02-01'||(C().program||{}).after)return '';
-  return '<section class="card" id="cutcard" style="margin-top:14px"><h2>Recomposition: continue the cut?<small>The 8 weeks and the maintenance week are done</small></h2><p class="xnote" style="margin:0 0 var(--s3)">Until you choose, targets stay at 2,050 kcal.</p><div class="row wrap"><button class="btn pri" data-x="cutcont">Continue at 2,050 kcal</button><button class="btn" data-x="cutmaint">Stay at maintenance</button></div></section>';
+  return '<div class="li pr-li nd-row" id="cutcard"><div class="m"><b>Recomposition: continue the cut?</b><span>The 8 weeks and the maintenance week are done. Until you choose, targets stay at 2,050 kcal.</span></div><div class="pr-acts"><button class="btn sm pri" data-x="cutcont">Continue at 2,050 kcal</button><button class="btn sm" data-x="cutmaint">Stay at maintenance</button></div></div>';
 }
 
 /* ---------- career follow-ups and renewals: used by reminders and the Coming up card ---------- */
@@ -486,15 +484,14 @@ setHabit=function(key,val){
 };
 
 /* ---------- first-run card: where things stand until the cloud is connected ---------- */
-function setupCard(){
-  if(LD.kvGet('setupHide'))return '';
+function setupSteps(){
+  if(LD.kvGet('setupHide'))return [];
   const st=LD.status(),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   const steps=[];
   if(!Object.keys(state.days).length&&!state.entries.length)steps.push(['Import your data','Menu → Data and backup → Import a backup file']);
   if(!standalone)steps.push(['Install the app','Menu → Install on this device']);
   if(st.mode==='local')steps.push(['Connect cloud sync','Tap the status pill at the top']);
-  if(!steps.length)return '';
-  return '<section class="card flat" style="margin-top:14px"><h2>Finish setting up<small><button class="btn sm ghost" data-x="setuphide">Hide</button></small></h2><div class="list">'+steps.map(s=>'<div class="li"><div class="m"><b>'+s[0]+'</b><span>'+s[1]+'</span></div></div>').join('')+'</div></section>';
+  return steps;
 }
 
 /* ---------- reminders ---------- */
@@ -595,7 +592,7 @@ const SECS=[['coast','Today'],['gym','Train'],['table','Fuel'],['arch','Money'],
 function lookExtra(){
   return '<div><div class="lbl" style="margin-bottom:6px">Imagery strength</div><input type="range" min="1" max="5" step="1" value="'+(+LOOK.strength||2)+'" data-xchange="strength" aria-label="Imagery strength" style="width:100%"><div class="row sp faint" style="font-size:12px"><span>Subtle</span><span>Bold</span></div></div>'+
    '<div><div class="lbl" style="margin-bottom:6px">Accent</div><div class="chips">'+Object.keys(ACCENTS).map(k=>'<button class="chip" data-x="accent" data-v="'+k+'" aria-pressed="'+((LOOK.accent||'sage')===k)+'"><i class="cdot" style="background:'+ACCENTS[k][0]+'"></i>'+k.charAt(0).toUpperCase()+k.slice(1)+'</button>').join('')+'</div></div>'+
-   '<div><div class="lbl" style="margin-bottom:6px">Your own photos</div><p class="faint" style="font-size:12px;margin:0 0 8px">Replace any section’s painted scene with a photo of yours. Photos stay on this device.</p>'+SECS.map(([k,l])=>'<div class="lookrow"><b>'+l+(XS.heroImg[k]?' <span class="faint">· your photo</span>':'')+'</b>'+(XS.heroImg[k]?'<button class="btn sm ghost" data-x="herodel" data-k="'+k+'">Use painted scene</button>':'')+'<label class="btn sm" for="hero-'+k+'">Choose photo</label><input type="file" id="hero-'+k+'" accept="image/*" data-xchange="hero" data-k="'+k+'" style="display:none"></div>').join('')+'</div>';
+   '<div><div class="lbl" style="margin-bottom:6px">Your own photos</div><p class="faint" style="font-size:12px;margin:0 0 8px">Replace any section’s painted scene with a photo of yours. Your look and photos follow you to your other devices.</p>'+SECS.map(([k,l])=>'<div class="lookrow"><b>'+l+(XS.heroImg[k]?' <span class="faint">· your photo</span>':'')+'</b>'+(XS.heroImg[k]?'<button class="btn sm ghost" data-x="herodel" data-k="'+k+'">Use painted scene</button>':'')+'<label class="btn sm" for="hero-'+k+'">Choose photo</label><input type="file" id="hero-'+k+'" accept="image/*" data-xchange="hero" data-k="'+k+'" style="display:none"></div>').join('')+'</div>';
 }
 const _wallPrep=wallPrep;
 wallPrep=function(name){
@@ -607,16 +604,60 @@ wallPrep=function(name){
   }
   return _wallPrep(name);
 };
-function heroLoad(){
-  SECS.forEach(([k])=>{const u=LD.kvGet('hero:'+k);if(!u){delete XS.heroImg[k];return}const im=new Image();im.onload=()=>{WALL.name='';try{wallApply()}catch(e){}};im.src=u;XS.heroImg[k]=im});
+/* ---------- appearance sync ----------
+   The look (accent, strength, motion, wallpaper, card order and hidden cards) lives in the synced config as config.look,
+   and each section photo as a meta record hero-<section> (JPEG data URL). localStorage keeps a copy for the first paint. */
+const lookObj=()=>({accent:LOOK.accent||'sage',strength:+LOOK.strength||2,motion:LOOK.motion||'mix',wall:LOOK.wall||'coast',order:LOOK.order||[],hidden:LOOK.hidden||[],at:+LOOK.at||0});
+function lookStore(){try{localStorage.setItem(LOOK_KEY,JSON.stringify(LOOK))}catch(e){}}
+function lookPush(){LOOK.at=Date.now();lookStore();saveCfg({look:lookObj()})}
+const _lookSave=lookSave;
+lookSave=function(patch){_lookSave(patch);lookPush()};
+/* a newer look from the cloud wins on this device */
+function lookPull(){
+  const r=(state.cfg||{}).look;
+  if(!r||typeof r!=='object'||!(+r.at>0)||+r.at<=(+LOOK.at||0))return false;
+  LOOK={...LOOK_DEF,...LOOK,accent:r.accent||LOOK.accent,strength:+r.strength||LOOK.strength,motion:r.motion||LOOK.motion,wall:r.wall||LOOK.wall,
+    order:Array.isArray(r.order)?r.order:[],hidden:Array.isArray(r.hidden)?r.hidden:[],at:+r.at};
+  lookStore();lookApply();WALL.name='';try{wallApply()}catch(e){}scheduleRender();return true;
 }
+/* no look in the cloud yet: this device's look goes up once (the first device wins; an existing cloud look is never overwritten) */
+function lookMigrate(){
+  const st=LD.status();
+  if((state.cfg||{}).look||!state.seen.config||!st.last||st.mode==='local')return false;
+  lookPush();return true;
+}
+const heroMeta=k=>{const m=LD.get('meta','hero-'+k);return m&&typeof m.url==='string'?m.url:''};
+XS.heroSrc={};
+function heroLoad(){
+  const st=LD.status(),canUp=!!st.last&&st.mode!=='local';
+  SECS.forEach(([k])=>{
+    let u=heroMeta(k);const loc=LD.kvGet('hero:'+k),was=LD.kvGet('heroSyn:'+k);
+    if(u){if(loc!==u)LD.kvSet('hero:'+k,u);if(!was)LD.kvSet('heroSyn:'+k,1)}
+    else if(loc){
+      if(was){LD.kvSet('hero:'+k,undefined);LD.kvSet('heroSyn:'+k,undefined)}                 /* removed on another device */
+      else if(canUp){LD.write('meta','hero-'+k,{url:loc,at:Date.now()});LD.kvSet('heroSyn:'+k,1);u=loc}   /* only on this device: upload once */
+      else u=loc;
+    }
+    if(!u){if(XS.heroImg[k]){delete XS.heroImg[k];delete XS.heroSrc[k];WALL.name='';try{wallApply()}catch(e){}}return}
+    if(XS.heroSrc[k]===u)return;
+    XS.heroSrc[k]=u;const im=new Image();im.onload=()=>{WALL.name='';try{wallApply()}catch(e){}};im.src=u;XS.heroImg[k]=im;
+  });
+}
+/* resized to 1280 px on the long side, JPEG .8, squeezed until it is under about 350 KB */
 async function heroSet(k,file){
   try{
-    const bm=await createImageBitmap(file,{imageOrientation:'from-image'}),sc=Math.min(1,1600/Math.max(bm.width,bm.height));
-    const cv=mkc(Math.round(bm.width*sc),Math.round(bm.height*sc));cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
-    LD.kvSet('hero:'+k,cv.toDataURL('image/jpeg',.82));heroLoad();appearanceSheet();toast('Photo set',{noUndo:true});
+    const bm=await createImageBitmap(file,{imageOrientation:'from-image'});
+    let sc=Math.min(1,1280/Math.max(bm.width,bm.height)),q=.8,u='';
+    for(let i=0;i<8;i++){
+      const cv=mkc(Math.max(1,Math.round(bm.width*sc)),Math.max(1,Math.round(bm.height*sc)));cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+      u=cv.toDataURL('image/jpeg',q);
+      if(u.length*.75<=350000)break;
+      if(q>.55)q-=.1;else sc*=.85;
+    }
+    LD.kvSet('hero:'+k,u);LD.kvSet('heroSyn:'+k,1);LD.write('meta','hero-'+k,{url:u,at:Date.now()});heroLoad();appearanceSheet();toast('Photo set',{noUndo:true});
   }catch(e){toast('Could not read that image')}
 }
+function heroDel(k){LD.kvSet('hero:'+k,undefined);LD.kvSet('heroSyn:'+k,undefined);LD.remove('meta','hero-'+k);heroLoad()}
 
 /* ---------- install help and service worker ---------- */
 let deferredInstall=null;
@@ -725,7 +766,8 @@ document.addEventListener('click',async ev=>{
   if(a==='cutcont'||a==='cutmaint'){saveCfg({program:{...(C().program||{}),after:a==='cutcont'?'cut':'maint'}});toast(a==='cutcont'?'Staying at 2,050 kcal':'Targets set to maintenance, 2,500 kcal',{noUndo:true});return}
   if(a==='propno'){propSet(t.dataset.id,+t.dataset.i,'dismissed');return}
   if(a==='accent'){lookSave({accent:t.dataset.v});lookApply();appearanceSheet();return}
-  if(a==='herodel'){LD.kvSet('hero:'+t.dataset.k,undefined);heroLoad();WALL.name='';wallApply();appearanceSheet();return}
+  if(a==='needsall'){state.det.needs=!state.det.needs;render();return}
+  if(a==='herodel'){heroDel(t.dataset.k);WALL.name='';wallApply();appearanceSheet();return}
   if(a==='pushon'){const r=await pushEnable();remSheet(r==='ok-push'||r==='ok-local'?'':r);if(r.startsWith('ok'))toast(r==='ok-push'?'Push is on for this device':'Notifications allowed on this device',{noUndo:true});return}
   if(a==='pushtest'){
     if(!('Notification' in window)||Notification.permission!=='granted'){remSheet('Turn reminders on for this device first.');return}
@@ -775,7 +817,11 @@ document.addEventListener('submit',async ev=>{
     closeSheet();toast('Reminders saved',{noUndo:true});return}
 });
 
-LD.opened.then(()=>{heroLoad();lookApply();setSync()});
+LD.opened.then(()=>{
+  const sync=()=>setTimeout(()=>{try{lookPull();lookMigrate();heroLoad()}catch(e){console.error(e)}},0);
+  heroLoad();lookApply();setSync();
+  LD.onCol('config',sync);LD.onCol('meta',sync);LD.onStatus(sync);
+});
 lookApply();
 
 /* ---------- plain-text logging without AI: splits, who owes what, account phrases ---------- */
@@ -1365,21 +1411,20 @@ function wlLabel(it){
 const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
 const wlDShort=d=>{try{const x=parse(d);return x.getDate()+' '+MON[x.getMonth()]}catch(e){return ''}};
 /* compact strip: what was logged by itself, each with a tick (keep) and Undo */
-function wisprCard(){
+function wisprLine(){
   const sv=wlSaved();if(!sv.length)return '';
   const t=todayStr();
   const row=({k,rec})=>{const lb=wlLabel(rec.it)+(rec.d&&rec.d!==t?' · '+wlDShort(rec.d):'');return '<div class="li wi-li"><div class="m"><b>'+esc(lb)+'</b></div><button class="btn sm ghost" data-x="wok" data-k="'+esc(k)+'" aria-label="Keep '+esc(lb)+'">✓</button><button class="btn sm ghost" data-x="wundo" data-k="'+esc(k)+'" aria-label="Undo '+esc(lb)+'">Undo</button></div>'};
-  return '<section class="card wi wi-strip" style="margin-top:14px" id="wispr"><div class="wi-head"><h2>From Wispr · '+sv.length+' logged</h2>'+(sv.length>1?'<button class="btn sm ghost wi-tog" data-x="wokall">Keep all</button>':'')+'</div><div class="list">'+sv.slice(0,40).map(row).join('')+'</div></section>';
+  return '<details class="nd-wispr" id="wispr" data-det="wispr"'+(state.det.wispr?' open':'')+'><summary><span>'+sv.length+' logged from Wispr</span><b>Review</b></summary><div class="list">'+sv.slice(0,40).map(row).join('')+'</div>'+(sv.length>1?'<div class="pr-bulk"><button class="btn sm ghost" data-x="wokall">Keep all</button></div>':'')+'</details>';
 }
-/* what waits on him: money to approve, things that could not be saved, questions */
-function wlConfirmCard(){
-  const qs=wlQuestions();if(!qs.length)return '';
+/* what waits on him: money to approve, things that could not be saved, questions (one row each) */
+function wlConfirmRows(){
   const t=todayStr(),when=q=>q.date&&q.date!==t?' · '+wlDShort(q.date):'';
-  return '<section class="card hero wi" style="margin-top:14px" id="wispr-q"><h2>To confirm<small>'+qs.length+' item'+(qs.length===1?'':'s')+' · money waits for your approval</small></h2><div class="list">'+qs.map(q=>{
-    if(q.bad)return '<div class="li pr-li wi-q"><div class="m"><b>Couldn’t save: ‘'+esc(wlLabel(q.it))+'’</b><span>'+esc(q.bad)+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
-    if(q.ask)return '<div class="li pr-li wi-q"><div class="m"><b>'+esc(q.ask.question)+'</b></div><div class="pr-acts">'+q.ask.options.map((o,j)=>'<button class="btn sm'+(o&&o.item?'':' ghost')+'" data-x="wopt" data-k="'+esc(q.k)+'" data-o="'+j+'">'+esc(o&&o.label||'Option')+'</button>').join('')+'</div></div>';
-    return '<div class="li pr-li wi-q"><div class="m"><b>'+esc(wlLabel(q.it))+'</b><span>'+esc((WL_KIND[q.it.kind]||'Money')+when(q))+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wapprove" data-k="'+esc(q.k)+'">Approve</button><button class="btn sm" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
-  }).join('')+'</div></section>';
+  return wlQuestions().map(q=>{
+    if(q.bad)return '<div class="li pr-li wi-q nd-row"><div class="m"><b>Couldn’t save: ‘'+esc(wlLabel(q.it))+'’</b><span>'+esc(q.bad)+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
+    if(q.ask)return '<div class="li pr-li wi-q nd-row"><div class="m"><b>'+esc(q.ask.question)+'</b></div><div class="pr-acts">'+q.ask.options.map((o,j)=>'<button class="btn sm'+(o&&o.item?'':' ghost')+'" data-x="wopt" data-k="'+esc(q.k)+'" data-o="'+j+'">'+esc(o&&o.label||'Option')+'</button>').join('')+'</div></div>';
+    return '<div class="li pr-li wi-q nd-row"><div class="m"><b>'+esc(wlLabel(q.it))+'</b><span>'+esc((WL_KIND[q.it.kind]||'Money')+when(q))+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wapprove" data-k="'+esc(q.k)+'">Approve</button><button class="btn sm" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
+  });
 }
 function wlUndoRec(k,rec){
   (rec.refs||[]).forEach(r=>{
