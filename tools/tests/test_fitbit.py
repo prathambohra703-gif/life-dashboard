@@ -73,10 +73,18 @@ async def main():
     ok('today: the steps ring uses the synced steps (4.5k)','4.5k' in ring,ring)
     ok('today: four rings',await ev("document.querySelectorAll('[data-td=ring]').length")==4)
     sl=await ev("(document.querySelector('[data-td=sleepline]')||{}).innerText||''")
-    ok('today: "Sleep 7 h 20 m" line under the strip',sl=='Sleep 7 h 20 m',sl)
+    ok('today: "Sleep 7 h 30 m" line under the strip (last night, filed under yesterday)',sl=='Sleep 7 h 30 m',sl)
     await ev("()=>{state.date=todayStr();state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
-    ok('body: Recovery card shows sleep last night, average, resting HR, active energy',all(x in rc for x in ['recovery','7 h 20 m','resting heart rate','57 bpm','active energy','210 kcal','7-day sleep average','bpm on the week before']),rc)
+    ok('body: Recovery card shows sleep last night, average, resting HR, active energy',all(x in rc for x in ['recovery','7 h 30 m','resting heart rate','57 bpm','active energy','210 kcal','7-day sleep average','bpm on the week before']),rc)
+    # Recovery follows the viewed day: a night is filed under the evening it started
+    await ev("()=>{dbSetDay('2026-01-10',{sleepMin:354})}");await p.wait_for_timeout(200)
+    await ev("()=>{state.date='2026-01-11';state.view='train';render()}");await p.wait_for_timeout(400)
+    rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
+    ok('body: viewing the morning after shows that night (5 h 54 m)','5 h 54 m' in rc,rc)
+    await ev("()=>{state.date='2026-01-10';state.view='train';render()}");await p.wait_for_timeout(400)
+    rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
+    ok('body: viewing the evening it started shows a dash for sleep last night','5 h 54 m' not in rc and 'sleep last night' in rc,rc)
     await ev("()=>{state.date=todayStr();state.view='train';render()}")
 
     # ---------- his own weight is not replaced; a device weight is
