@@ -281,6 +281,12 @@ Deno.serve(async (req) => {
     if (req.method !== "POST" || !/^[A-Za-z0-9_-]{20,64}$/.test(health)) return json({ error: "not found" }, 404);
     const raw = await req.text();
     if (raw.length > 65536) return json({ error: "too large" }, 413);
+    // Debug mode (?debug=1): echo what the iPhone Shortcut sent and how it parses, without saving anything.
+    if (new URL(req.url).searchParams.get("debug") === "1") {
+      let dbg: any;
+      try { dbg = HealthCore.normalize(JSON.parse(raw)); } catch (e) { dbg = String((e as Error)?.message ?? e); }
+      return json({ debug: true, received: raw.slice(0, 1500), parsed: dbg }, 200);
+    }
     let parsed: any = null;
     try { parsed = JSON.parse(raw); } catch { return json({ error: "Body must be JSON" }, 400); }
     const norm = HealthCore.normalize(parsed);
