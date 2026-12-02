@@ -49,10 +49,17 @@
   function actPlan(d){let pl=null;const k=DOW[parse(d).getDay()];try{pl=(window.PROGRAM&&PROGRAM.withDate)?PROGRAM.withDate(d,()=>PLAN[k]):PLAN[k]}catch(e){pl=PLAN[k]}return pl||PLAN[k]}
   const actList=d=>entriesOn(d,'activity').sort((a,b)=>(a.ts||0)-(b.ts||0));
   function actTotals(d){const L=actList(d);return {n:L.length,min:sum(L,e=>+e.min||0),km:sum(L,e=>+e.km||0),kcal:sum(L,e=>+e.kcal||0)}}
-  function actText(e){return esc(e.name)+' · '+(+e.min||0)+' min'+(+e.km>0?' · '+(+e.km)+' km':'')}
+  const actSec=e=>e&&e.sec>=0&&e.sec!=null&&e.sec!==''?Math.round(+e.sec):Math.round((+(e&&e.min)||0)*60);
+  function actDur(sec){
+    sec=Math.round(+sec||0);const m=Math.floor(sec/60),r=sec%60;
+    if(m>=60)return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
+    return r?m+':'+String(r).padStart(2,'0'):m+' min';
+  }
+  function actPace(sec,km){if(!(sec>0&&km>0))return '';const p=Math.round(sec/km);return Math.floor(p/60)+':'+String(p%60).padStart(2,'0')+' /km'}
+  function actText(e){const pc=actPace(actSec(e),+e.km);return esc(e.name)+' · '+actDur(actSec(e))+(+e.km>0?' · '+(+e.km)+' km':'')+(pc?' · '+pc:'')}
   function actAdd(d,o,extra){
     const pl=actPlan(d),rest=pl.name==='Rest',gym=!!(day(d).habits||{}).gym,tick=!rest&&!gym;
-    const e={type:'activity',date:d,name:o.name,min:o.min};
+    const e={type:'activity',date:d,name:o.name,min:o.min,sec:o.sec};
     if(o.km>0)e.km=o.km;if(o.intensity)e.intensity=o.intensity;if(o.note)e.note=o.note;
     if(o.kcal>0)e.kcal=o.kcal;else{e.kcal=actEstimate(o.name,o.min,o.intensity);e.kcalEst=true}
     if(!rest&&!extra&&!gym&&!actList(d).length)e.replaces=pl.name;
@@ -69,7 +76,7 @@
     const u=[];L.forEach(n=>{if(!u.some(x=>actEq(x,n)))u.push(n)});
     return L.length?L.length+(L.length===1?' swap':' swaps')+' this week: '+u.join(', '):'';
   }
-  window.ACT={estimate:actEstimate,list:actList,totals:actTotals,swaps:actSwaps,names:actNames};
+  window.ACT={dur:actDur,pace:actPace,estimate:actEstimate,list:actList,totals:actTotals,swaps:actSwaps,names:actNames};
 
   function swapCard(d,plan,rest){
     const L=actList(d),tt=actTotals(d);
@@ -99,8 +106,10 @@
       '<input type="hidden" name="chip" value="'+(inList?esc(sel):'')+'"><input type="hidden" name="lv" value="'+esc(lv)+'">'+
       '<div class="lbl">Activity</div><div class="chips" role="group" aria-label="Activity">'+names.map(chip).join('')+'</div>'+
       '<label class="fld"><span>Other</span><input type="text" name="other" maxlength="40" placeholder="Anything else, e.g. Rowing" autocomplete="off" value="'+esc(inList?'':sel)+'"></label>'+
-      '<div class="fgrid"><label class="fld"><span>Duration (min)</span><input type="number" name="min" inputmode="numeric" min="1" max="1440" required value="'+(e?+e.min:'')+'"></label>'+
-      '<label class="fld"><span>Distance (km)</span><input type="number" name="km" inputmode="decimal" step="0.1" min="0" value="'+(e&&e.km?+e.km:'')+'"></label></div>'+
+      '<div class="fgrid"><label class="fld"><span>Min</span><input type="number" name="min" inputmode="numeric" min="0" max="1440" value="'+(e?Math.floor(actSec(e)/60):'')+'"></label>'+
+      '<label class="fld"><span>Sec</span><input type="number" name="sec" inputmode="numeric" min="0" max="59" value="'+(e?actSec(e)%60:'')+'"></label></div>'+
+      '<div class="fgrid"><label class="fld"><span>Distance (km)</span><input type="number" name="km" inputmode="decimal" step="0.1" min="0" value="'+(e&&e.km?+e.km:'')+'"></label></div>'+
+      '<p class="muted" id="actpace" style="font-size:13px;margin:-4px 0 0" aria-live="polite"></p>'+
       '<div class="lbl">Intensity (optional)</div><div class="chips" role="group" aria-label="Intensity">'+ACT_LV.map(l=>'<button type="button" class="chip" data-act="actint" data-l="'+l+'" aria-pressed="'+actEq(l,lv)+'">'+l+'</button>').join('')+'</div>'+
       '<label class="fld"><span>Calories (optional)</span><input type="number" name="kcal" inputmode="numeric" min="0" max="10000" value="'+(e&&e.kcal&&!e.kcalEst?Math.round(e.kcal):'')+'"></label>'+
       '<p class="muted" id="actest" style="font-size:13px;margin:-4px 0 0" aria-live="polite"></p>'+
@@ -110,11 +119,13 @@
   }
   function actFormVals(f){
     const g=n=>{const el=f.elements[n];return el?String(el.value||'').trim():''};
-    return {name:actUp(g('other')||g('chip')),min:Math.round(+g('min')||0),km:+g('km')||0,intensity:g('lv'),kcal:Math.round(+g('kcal')||0),note:g('note')};
+    const mi=Math.round(+g('min')||0),sc=Math.round(+g('sec')||0),sec=mi*60+sc;
+    return {name:actUp(g('other')||g('chip')),sec,secPart:sc,min:Math.round(sec/60*100)/100,km:+g('km')||0,intensity:g('lv'),kcal:Math.round(+g('kcal')||0),note:g('note')};
   }
   function actEstUpdate(){
     const f=document.querySelector('#layer form[data-form="actsave"]'),el=document.getElementById('actest');if(!f||!el)return;
     const v=actFormVals(f);
+    const pe=document.getElementById('actpace'),pc=actPace(v.sec,v.km);if(pe)pe.textContent=pc?'Pace '+pc:'';
     el.textContent=(!v.kcal&&v.name&&v.min>0)?'about '+actEstimate(v.name,v.min,v.intensity)+' kcal (estimated from your weight)':'';
   }
   document.addEventListener('input',ev=>{
@@ -148,12 +159,13 @@
     ev.preventDefault();ev.stopPropagation();
     const v=actFormVals(f),d=state.date,id=f.dataset.id;
     if(!v.name){toast('Pick an activity or type one');return}
-    if(!(v.min>=1&&v.min<=1440)){toast('How many minutes?');return}
+    if(v.secPart<0||v.secPart>59){toast('Seconds must be 0 to 59');return}
+    if(!(v.sec>=30&&v.min<=1440)){toast('How long did it take?');return}
     const list=C().activities||[];
     if(!ACT_CHIPS.some(n=>actEq(n,v.name))&&!list.some(n=>actEq(n,v.name)))saveCfg({activities:list.concat([v.name]).slice(-30)});
     if(id){
       const e=state.entries.find(x=>x.id===id);
-      if(e)updateEntry(id,{name:v.name,min:v.min,km:v.km>0?v.km:null,intensity:v.intensity||null,note:v.note||null,
+      if(e)updateEntry(id,{name:v.name,min:v.min,sec:v.sec,km:v.km>0?v.km:null,intensity:v.intensity||null,note:v.note||null,
         kcal:v.kcal>0?v.kcal:actEstimate(v.name,v.min,v.intensity),kcalEst:v.kcal>0?null:true});
       toast('Activity updated');
     }else{

@@ -1224,12 +1224,12 @@ function wlPlan(it,src,date){
   }
   if(k==='cardio'){const pl=dinc('cardioMin',wlNum(it.min),'how many minutes of cardio?');if(!pl.do)return pl;return D(cx=>{pl.do(cx);wlGymTick(cx,date)})}
   if(k==='activity'){
-    const e=nd(),nm=String(it.name||'').trim().replace(/\s+/g,' ').slice(0,40),mn=wlNum(it.min);if(e)return E(e);
-    if(!nm)return E('what was the activity?');if(!(mn>=1&&mn<=1440))return E('how many minutes?');
+    const e=nd(),nm=String(it.name||'').trim().replace(/\s+/g,' ').slice(0,40),mn=wlNum(it.min),sx=wlNum(it.sec)||0;if(e)return E(e);
+    if(!nm)return E('what was the activity?');if(!(sx>=0&&sx<=59))return E('seconds must be 0 to 59');if(!(mn*60+sx>=60&&mn<=1440))return E('how many minutes?');
     const lv=String(it.intensity||'').toLowerCase(),lvn={easy:'Easy',moderate:'Moderate',hard:'Hard'}[lv]||'';
     return D(cx=>{
-      const pl=PLAN[DOW[parse(date).getDay()]],rest=pl.name==='Rest',gym=!!(day(date).habits||{}).gym,mm=Math.round(mn);
-      const doc={type:'activity',date,name:nm.charAt(0).toUpperCase()+nm.slice(1),min:mm,kcal:window.ACT?ACT.estimate(nm,mm,lvn):0,kcalEst:true};
+      const pl=PLAN[DOW[parse(date).getDay()]],rest=pl.name==='Rest',gym=!!(day(date).habits||{}).gym,tot=Math.round(mn*60+sx),mm=sx?Math.round(tot/60*100)/100:Math.round(mn);
+      const doc={type:'activity',date,name:nm.charAt(0).toUpperCase()+nm.slice(1),min:mm,sec:sx?tot:Math.round(mn)*60,kcal:window.ACT?ACT.estimate(nm,mm,lvn):0,kcalEst:true};
       if(!doc.kcal)delete doc.kcal,delete doc.kcalEst;
       if(wlNum(it.km)>0)doc.km=wlNum(it.km);if(lvn)doc.intensity=lvn;if(String(it.note||'').trim())doc.note=String(it.note).trim().slice(0,120);
       if(!rest&&!gym){doc.tick=true;if(!window.ACT||!ACT.list(date).length)doc.replaces=pl.name}
@@ -1388,7 +1388,7 @@ function wlLabel(it){
   if(k==='meal')return wlUp(it.name)+' · '+Math.round(n(it.kcal)||0)+' kcal';
   if(k==='sets')return wlUp(it.exercise)+' '+wlSetsText(it.sets);
   if(k==='cardio')return 'Cardio '+n(it.min)+' min';
-  if(k==='activity')return wlUp(it.name)+' '+n(it.min)+' min';
+  if(k==='activity')return wlUp(it.name)+' '+(wlNum(it.sec)>0?(window.ACT?ACT.dur(Math.round(wlNum(it.min)*60+wlNum(it.sec))):n(it.min)+' min'):n(it.min)+' min');
   if(k==='habit'){const key=String(it.key||'').toLowerCase(),off=it.done===false||it.done==='false',nm=HSHORT[key]||wlUp(it.key);
     if(key==='gym')return off?'Gym: workout cleared':'Gym: workout done';
     return nm+(off?' cleared':' ticked')}
