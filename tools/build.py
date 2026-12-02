@@ -47,6 +47,9 @@ rep('aria-label="Quick add"','aria-label="Log something"')
 rep("state.view=t.dataset.v;if(state.view==='poker')","state.view=t.dataset.v;if(state.view==='body')state.view=state.bodyView||'train';if(state.view==='poker')")
 rep("$('#app').innerHTML=({life:vLife,widget:vWidget,today:vToday,train:vTrain,fuel:vFuel,money:vMoney,poker:vPoker,study:vStudy,progress:vProgress})[v]();","$('#app').innerHTML=xWrap(v,({life:vLife,widget:vWidget,today:vToday,train:vTrain,fuel:vFuel,money:vMoney,poker:vPoker,study:vStudy,progress:vProgress})[v]());")
 rep("const names={life:'Career and life',","const names={life:'Career',")
+# ---- Thoughts: a sixth section (view function comes from ui/thoughts.js)
+rep("progress:vProgress})[v]());","progress:vProgress,thoughts:(window.vThoughts||vToday)})[v]());")
+rep("Career',widget:'Widgets'","Career',thoughts:'Thoughts',widget:'Widgets'")
 rep("""'<div class="row" style="margin-top:14px"><button class="btn sm ghost" data-act="tab" data-v="today">‹ Back to Today</button></div><div class="chips" role="group" aria-label="Section" style="margin-top:12px">'+LSEC""","""'<div class="chips" role="group" aria-label="Section" style="margin-top:14px">'+LSEC""")
 
 # ---- water is one running total per day (old per-sip entries stay and still count)
@@ -178,7 +181,7 @@ for dead in ('QUOTES','applyTheme','setTheme','themeset','lifeDash.theme','theme
 
 # ---- design layers: included only when the file exists at build time
 import os,hashlib
-LAYERS=[f'ui/{n}.js' for n in ('common','program','wall','today','paper','body','money','study','career')]
+LAYERS=[f'ui/{n}.js' for n in ('common','program','wall','today','paper','body','money','study','career','thoughts')]
 have=[f for f in LAYERS if os.path.exists('./app/'+f)]
 rep('<script src="extra.js"></script>\n','<script src="extra.js"></script>\n'+''.join(f'<script src="{f}"></script>\n' for f in have))
 css=['ui/design.css'] if os.path.exists('./app/ui/design.css') else []

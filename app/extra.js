@@ -5,8 +5,9 @@
 const XS={props:[],heroImg:{},remT:null};
 const xq=(s,r)=>(r||document).querySelector(s);
 
-/* ---------- navigation: Today, Body, Money, Study, Career ---------- */
-TABS.splice(0,TABS.length,['today','Today'],['body','Body'],['money','Money'],['study','Study'],['life','Career']);
+/* ---------- navigation: Today, Body, Money, Study, Career, Thoughts ---------- */
+TABS.splice(0,TABS.length,['today','Today'],['body','Body'],['money','Money'],['study','Study'],['life','Career'],['thoughts','Thoughts']);
+IC.thoughts='<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7z"/><path d="M7 3v18M11 8h5M11 12h5M11 16h3"/>';
 IC.body=IC.train;
 IC.life='<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>';
 const tabOf=v=>(v==='train'||v==='fuel')?'body':v==='poker'?'money':v==='progress'||v==='widget'?'today':v;
@@ -1112,6 +1113,22 @@ pkSessions=function(){
   return gbBets().filter(b=>b.game==='poker').map(b=>({id:b.id,type:'poker',date:b.date,buyin:b.stake,cashout:b.ret,note:b.note,hours:b.hours,ts:b.ts}));
 };
 
+/* ---------- Thoughts: entries of type 'thought' {id,date,ts,text,kind,tags,keep,pin,taskId?,reviewed?}. The notebook itself is app/ui/thoughts.js. ---------- */
+const TH_KINDS=[['thought','💭','Thought'],['idea','💡','Idea'],['plan','🎯','Plan'],['question','❓','Question'],['win','🙏','Win'],['worry','🌧','Worry']];
+const thTags=t=>{const o=[];String(t||'').replace(/(?:^|[^\w#])#([A-Za-z0-9_][\w-]{0,30})/g,(m,w)=>{w=w.toLowerCase();if(!o.includes(w))o.push(w);return m});return o};
+function thGuess(t){
+  t=String(t||'');
+  if(/\b(idea|what if|how about|startup|maybe (?:i|we) (?:could|should))\b/i.test(t))return 'idea';
+  if(/\b(grateful|thankful|went well|proud|so happy|good news)\b/i.test(t))return 'win';
+  if(/\b(worried|worry|anxious|anxiety|nervous|scared|afraid|stressed)\b/i.test(t))return 'worry';
+  if(/\b(i will|i['’]ll|plan to|planning to|going to|i want to|i need to)\b/i.test(t))return 'plan';
+  if(/\?/.test(t))return 'question';
+  return 'thought';
+}
+const thDoc=(text,kind,date)=>{text=String(text||'').trim().slice(0,4000);return {type:'thought',date,text,kind:TH_KINDS.some(k=>k[0]===kind)?kind:thGuess(text),tags:thTags(text),keep:false,pin:false}};
+/* a clause that starts a thought: "idea: ...", "note to self ...", "grateful for ..." */
+const TH_START=/^(?:i\s+|also\s+)?(?:(?:thoughts?|ideas?|plans?|questions?|worry|worries|worried|win)\s*[:\-–—]|note to self\b|(?:i am |i['’]m |so )?(?:grateful|thankful) for\b)/i;
+
 /* ---------- Wispr logger: a cloud agent writes one proposals record per run with auto:true. Clear items are saved here
    without a tap, each with Undo; unclear items wait as questions. Every item carries a src fingerprint, and the app applies
    each src exactly once: a shared register (meta/wispr-applied) plus idempotent writes (ids derived from src). ---------- */
@@ -1318,7 +1335,11 @@ function wlPlan(it,src,date){
   }
   if(k==='note'){
     const e=nd(),tx=String(it.text||'').trim();if(e)return E(e);if(!tx)return E('the note is empty');
-    return D(cx=>{const old=day(date).note||'';wlInc(cx,sk,date,{note:old?old+'\n'+tx:tx})});
+    return D(cx=>{const old=day(date).note||'';wlInc(cx,sk,date,{note:old?old+'\n'+tx:tx});wlEnt(cx,wlId(src+'#th'),thDoc(tx,'thought',date))});
+  }
+  if(k==='thought'){
+    const e=nd(),tx=String(it.text||'').trim();if(e)return E(e);if(!tx)return E('what is the thought?');
+    return D(cx=>wlEnt(cx,id,thDoc(tx,it.tkind,date)));
   }
   if(k==='contact'){
     const e=nd(),nm=String(it.name||'').trim();if(e)return E(e);if(!nm)return E('who?');
@@ -1421,11 +1442,12 @@ function wlLabel(it){
   if(k==='todo')return 'Todo: '+wlUp(it.title)+(validYmd(it.due)?', due '+wlDue(it.due)+(tkTm(it.time)?' '+tkH12(it.time):'')+(['at','15m','1h','1d'].includes(it.remind)?', reminder':'')+(['daily','weekdays','weekly','monthly'].includes(it.repeat)?', '+it.repeat:''):'');
   if(k==='deadline')return 'Deadline: '+wlUp(it.title)+(validYmd(it.date)?', '+dlabel(it.date):'');
   if(k==='note')return 'Note: '+String(it.text||'').slice(0,60);
+  if(k==='thought'){const tk=TH_KINDS.find(x=>x[0]===it.tkind)||TH_KINDS[0];return tk[1]+' '+tk[2]+': '+String(it.text||'').slice(0,60)}
   if(k==='contact')return it.add?'Added contact '+it.name:(it.note?wlUp(it.note):'Spoke to')+' '+it.name;
   if(k==='intern')return 'Intern log: '+(it.matter||it.work);
   return String(it.kind||'Item');
 }
-const WL_KIND={water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',activity:'Activity',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
+const WL_KIND={thought:'Thought',water:'Water',meal:'Meal',sets:'Lift',cardio:'Cardio',activity:'Activity',habit:'Habit',weight:'Weight',steps:'Steps',waist:'Waist',wake:'Sleep',bed:'Sleep',mood:'Mood',sleepQ:'Sleep',study:'Study',cfa:'CFA',expense:'Spending',income:'Income',repay:'People',paid:'People',poker:'Gambling',bet:'Gambling',todo:'Task',deadline:'Deadline',note:'Note',contact:'Career',intern:'Career'};
 const wlDShort=d=>{try{const x=parse(d);return x.getDate()+' '+MON[x.getMonth()]}catch(e){return ''}};
 /* compact strip: what was logged by itself, each with a tick (keep) and Undo */
 function wisprLine(){
@@ -1471,7 +1493,7 @@ function wlUndo(keys){
   keys.forEach(k=>{const rec=reg[k];if(!rec||rec.undone)return;try{wlUndoRec(k,rec)}catch(e){console.error(e)}patch[k]={...rec,undone:true,uat:Date.now()};n++});
   if(n)wlRegPut(patch);scheduleRender();return n;
 }
-const WL_F={water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],activity:[['name','Activity','t'],['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
+const WL_F={thought:[['text','Thought','t']],water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],activity:[['name','Activity','t'],['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
 function wlEditSheet(k,msg){
   const q=wlQuestions().find(x=>x.k===k);if(!q||!(q.bad||q.money)||q.ask)return;
   const it=(XS.wEd&&XS.wEd[k])||q.it,cfg=C(),fl=WL_F[it.kind];if(!fl)return toast('That item cannot be edited here');
@@ -1709,18 +1731,30 @@ const vxStartRe=new RegExp('^(?:i\\s+|also\\s+)?'+VX_START,'i');
 /* clauses: sentences, line breaks, semicolons always; commas, " and ", " then " only where a new clause clearly starts (so "split with Wrik and Dia" and "paid 600, Wrik owes 200" stay whole) */
 function vxSplit(text){
   const out=[];
-  String(text||'').replace(/\r/g,'').split(/\n+|(?<=[a-z0-9)])[.!?]+(?=\s|$)|;/i).forEach(sent=>{
-    const parts=sent.split(/\s*,\s*|\s+(?:and|then|and then|also)\s+/i);
-    const seps=sent.match(/\s*,\s*|\s+(?:and then|and|then|also)\s+/ig)||[];
-    let cur='';
-    parts.forEach((p,i)=>{
-      if(!p.trim())return;
-      if(!cur){cur=p;return}
-      const sep=seps[i-1]||' ';
-      if(vxStartRe.test(p.trim())&&!/^\d+(?:\.\d+)?$/.test(p.trim())&&!(/\d$/.test(cur.trim())&&/^\d/.test(p.trim())&&/^\s*,/.test(sep))){out.push(cur.trim());cur=p}
-      else cur+=(/^\s*,/.test(sep)?', ':sep)+p;
+  String(text||'').replace(/\r/g,'').split(/\n+/).forEach(line=>{
+    /* sentences and semicolons split a line; a thought ("idea: ...", "grateful for ...") keeps the sentences after it, up to a semicolon */
+    const parts=line.split(/(;|(?<=[a-z0-9)])[.!?]+(?=\s|$))/i),sents=[];
+    for(let i=0;i<parts.length;i+=2){
+      const tx=(parts[i]||'').trim(),sep=parts[i+1]||'',prev=sents[sents.length-1];
+      if(!tx)continue;
+      if(prev&&prev.th&&prev.sep!==';'){prev.s+=prev.sep+' '+tx;prev.sep=sep;continue}
+      sents.push({s:tx,th:TH_START.test(tx),sep});
+    }
+    sents.forEach(o=>{
+      if(o.th){out.push(o.s+(/^[?]/.test(o.sep)?o.sep:''));return}
+      const sent=o.s;
+      const ps=sent.split(/\s*,\s*|\s+(?:and|then|and then|also)\s+/i);
+      const seps=sent.match(/\s*,\s*|\s+(?:and then|and|then|also)\s+/ig)||[];
+      let cur='';
+      ps.forEach((p,i)=>{
+        if(!p.trim())return;
+        if(!cur){cur=p;return}
+        const sep=seps[i-1]||' ';
+        if(vxStartRe.test(p.trim())&&!/^\d+(?:\.\d+)?$/.test(p.trim())&&!(/\d$/.test(cur.trim())&&/^\d/.test(p.trim())&&/^\s*,/.test(sep))){out.push(cur.trim());cur=p}
+        else cur+=(/^\s*,/.test(sep)?', ':sep)+p;
+      });
+      if(cur.trim())out.push(cur.trim());
     });
-    if(cur.trim())out.push(cur.trim());
   });
   return out.filter(Boolean);
 }
@@ -1771,6 +1805,14 @@ const VX_ACT={ran:'Run',run:'Run',jogged:'Run',swam:'Swim',swim:'Swim',walked:'W
 function vxParse(raw){
   let t=String(raw||'').trim().replace(/^(?:i|also)\s+/i,'').replace(/[.!]+$/,'').trim();if(!t)return null;let m;
   const hab=(v,done)=>{const k=wlHabitMatch(v,todayStr());return k?{kind:'habit',key:k,done}:null};
+  /* thoughts first: "idea: start a podcast", "note to self buy a diary", "grateful for good sleep" */
+  if(TH_START.test(t)){
+    const w=t.replace(/^(?:i\s+|also\s+)?/i,'');let k='thought',x;
+    if(x=w.match(/^(thoughts?|ideas?|plans?|questions?|worry|worries|worried|win)\s*[:\-–—]\s*([\s\S]+)$/i)){const n=x[1].toLowerCase();k=/^idea/.test(n)?'idea':/^plan/.test(n)?'plan':/^question/.test(n)?'question':/^wor/.test(n)?'worry':n==='win'?'win':'thought';t=x[2]}
+    else if(x=w.match(/^note to self\s*[:,\-–—]?\s*([\s\S]+)$/i)){t=x[1];k=thGuess(t)}
+    else{k='win';t=wlUp(w)}
+    t=t.trim();return t?{kind:'thought',text:wlUp(t),tkind:k}:null;
+  }
   /* money and the numbers the old quick-log parser already reads */
   if(m=t.match(/^([A-Za-z]+)\s+(?:paid|gave|sent|returned)\s+me\s+(?:back\s+)?(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)/i))return {kind:'repay',person:wlUp(m[1]),amount:+m[2]};
   if(m=t.match(/^(?:i\s+)?(?:paid|gave|sent|repaid)\s+(?!for\b)([A-Za-z]+)\s+(?:back\s+)?(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)\s*$/i))return {kind:'paid',person:wlUp(m[1]),amount:+m[2]};
@@ -1831,7 +1873,7 @@ function vxItems(text,ts){
     const it=vxParse(c);
     if(it){items.push({...it,date,auto:true})}
     else{unknown.push(c);items.push({kind:'ask',question:'Didn’t catch: “'+c.slice(0,120)+'”',date,auto:true,
-      options:[{label:'Add as task',item:{kind:'todo',title:wlUp(c).slice(0,140),date}},{label:'Add to today’s note',item:{kind:'note',text:c,date}},{label:'Dismiss',item:null}]})}
+      options:[{label:'Add as task',item:{kind:'todo',title:wlUp(c).slice(0,140),date}},{label:'Add to today’s note',item:{kind:'note',text:c,date}},{label:'Save as thought',item:{kind:'thought',text:wlUp(c),date}},{label:'Dismiss',item:null}]})}
   });
   return {items:items.map((it,i)=>({...it,src:'voice-'+ts+'#'+i})),unknown};
 }

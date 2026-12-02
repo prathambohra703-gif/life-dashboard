@@ -62,7 +62,7 @@ async def main():
     toast=await ev("document.querySelector('#toast').innerText")
     ok('unknown clause: toast says how many were not understood',toast.startswith('Logged 1 · 1 not understood'),toast)
     txt=await ev("document.body.innerText")
-    ok('unknown clause: waits in Needs you with the three options','Didn’t catch: “blorp the zang”' in txt and all(x in txt for x in ['Add as task','Add to today’s note','Dismiss']),txt[-400:])
+    ok('unknown clause: waits in Needs you with the three options','Didn’t catch: “blorp the zang”' in txt and all(x in txt for x in ['Add as task','Add to today’s note','Save as thought','Dismiss']),txt[-400:])
     await p.click('button[data-x=wopt][data-o="0"]');await p.wait_for_timeout(600)
     ok('unknown clause: Add as task saves it as a task',await ev("state.todos.some(t=>t.title==='Blorp the zang')"))
     await c.close()

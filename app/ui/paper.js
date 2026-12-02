@@ -282,6 +282,12 @@
     try{const m=localStorage.getItem('pp-mode');if(m==='day'||m==='night')return m}catch(e){}
     const h=new Date().getHours();return(h<7||h>=20)?'night':'day';
   }
+  /* Sunday only: Ideas and Plans from his notebook over the past 7 days, read live from local data */
+  function ideasBox(t){
+    const L=typeof window.thIdeasWeek==='function'?window.thIdeasWeek(t):[];if(!L.length)return '';
+    const blur=window.thHidden&&window.thHidden()?' style="filter:blur(6px)"':'';
+    return '<section data-pp="ideas"><h3>Your ideas this week</h3>'+L.map(x=>'<div class="pp-row"><span'+blur+'>'+esc(x.e+' '+x.text)+'<span class="pp-src">'+esc(dl(x.date))+'</span></span></div>').join('')+'</section>';
+  }
   function sheet(d){
     const r=rec('paper-'+d)||{},news=Array.isArray(r.news)?r.news:[],li=news[r.lead||0]?(r.lead||0):0,lead=news[li],t=todayStr();
     const href=x=>esc(x.url||'#');
@@ -317,7 +323,7 @@
       '<div class="pp-body"><main class="pp-main">'+wkH+(W&&(lead||secs)?'<h2 class="pp-nh" data-pp="dailyhd">Today’s news</h2>':'')+
       (lead?'<section class="pp-lead" id="pp-lead" data-pp="lead" style="'+cv(lead.sec)+'"><div class="pp-kick">Lead story'+(lead.sec?' · '+esc(lead.sec):'')+'</div><h2>'+lnk(lead)+'</h2>'+(lead.gist?'<p class="pp-gist">'+esc(lead.gist)+'</p>':'')+'<div class="pp-foot">'+meta(lead)+rd(lead)+'</div></section>':'')+
       '<div class="pp-secs">'+secs+'</div></main>'+
-      '<aside class="pp-side" aria-label="Your day">'+(W?yourWeek(t):'')+'<section data-pp="cal"><h3>Today’s calendar</h3><div class="pp-cal">'+cal+'</div></section>'+plan(t)+
+      '<aside class="pp-side" aria-label="Your day">'+(W?yourWeek(t)+ideasBox(t):'')+'<section data-pp="cal"><h3>Today’s calendar</h3><div class="pp-cal">'+cal+'</div></section>'+plan(t)+
       '<section data-pp="yday"><h3>Yesterday at a glance</h3>'+yesterday(d===t?t:d)+'</section>'+
       '<section data-pp="todo"><h3>To do</h3>'+todo(t)+'</section>'+
       '<section data-pp="inbox"><h3>From your inbox</h3>'+inbox()+'</section></aside></div></div>';

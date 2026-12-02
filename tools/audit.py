@@ -7,7 +7,8 @@ async def main():
     c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata',has_touch=True,is_mobile=True);p=await c.new_page()
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.evaluate("s=>LD.importPayload(s)",seed);await p.wait_for_timeout(600)
     tot=0
-    for v in ['today','train','fuel','money','poker','study','life','progress']:
+    await p.evaluate("()=>{const t=todayStr();[['idea','What if I wrote a note #writing'],['plan','I will finish the outline'],['question','Should I join?']].forEach(([k,x],i)=>{const id='aud'+i;state.entries.push({id,type:'thought',date:i?addDays(t,-i):t,text:x,kind:k,tags:thTags(x),keep:i===0,pin:i===1,ts:Date.now()-i*1000});wSet('entries',id)})}")
+    for v in ['today','train','fuel','money','poker','study','life','progress','thoughts']:
         await p.evaluate("v=>{state.det.alltoday=true;state.view=v==='poker'?'money':v;state.mm=v==='poker'?'poker':'spend';render()}",v);await p.wait_for_timeout(400)
         small=await p.evaluate(JS);tot+=len(small)
         kinds={}

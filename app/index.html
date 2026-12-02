@@ -1136,13 +1136,13 @@ function render(){
   pendingRender=false;EXC={};
   renderTabs();
   const v=state.view;
-  const names={life:'Career',widget:'Widgets',today:'Today',train:'Train',fuel:'Fuel',money:'Money',poker:'Gambling',study:'Study',progress:'Progress'};
+  const names={life:'Career',thoughts:'Thoughts',widget:'Widgets',today:'Today',train:'Train',fuel:'Fuel',money:'Money',poker:'Gambling',study:'Study',progress:'Progress'};
   $('#ttl').textContent=names[v];
   document.body.dataset.view=(v==='money'&&state.mm==='poker')?'poker':v;applyHues();try{wallApply()}catch(e){}try{document.body.dataset.period=dayPeriod()}catch(e){}
   $('#eyebrow').textContent=dlabel(state.date)+(state.date===todayStr()?' · today':'');
   document.body.classList.toggle('wmode',v==='widget');
   try{if(v==='widget')localStorage.setItem('lifeDash.mode','widget');else localStorage.removeItem('lifeDash.mode')}catch(e){}
-  $('#app').innerHTML=xWrap(v,({life:vLife,widget:vWidget,today:vToday,train:vTrain,fuel:vFuel,money:vMoney,poker:vPoker,study:vStudy,progress:vProgress})[v]());
+  $('#app').innerHTML=xWrap(v,({life:vLife,widget:vWidget,today:vToday,train:vTrain,fuel:vFuel,money:vMoney,poker:vPoker,study:vStudy,progress:vProgress,thoughts:(window.vThoughts||vToday)})[v]());
   if(!$('#dock').contains(document.activeElement))renderDock();
   setSync(state.sync);updateStill();checkWins();
 }
@@ -3394,6 +3394,7 @@ setInterval(checkDay,60000);
 <script src="ui/money.js"></script>
 <script src="ui/study.js"></script>
 <script src="ui/career.js"></script>
+<script src="ui/thoughts.js"></script>
 <script>boot();</script>
 
 </body></html>
