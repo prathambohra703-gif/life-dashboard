@@ -38,6 +38,21 @@ rep('</style>\n\n<canvas id="wall"','</style>\n<link rel="stylesheet" href="them
 rep('<script>\n','<script src="store.js"></script>\n<script src="reminders-core.js"></script>\n<script>\n') if s.count('<script>\n')==1 else rep('<script>','<script src="store.js"></script>\n<script src="reminders-core.js"></script>\n<script>')
 rep('boot();\n</script>','</script>\n<script src="extra.js"></script>\n<script>boot();</script>')
 
+# ---- food table audit (docs/FOOD_TABLE_AUDIT.md): fixes applied on top of the original REF rows
+rep("'1 medium roti plus 1 tsp ghee',160","'1 medium (about 45 g, with 1 tsp ghee)',160")
+rep("'1 (vada 60 g plus pav plus chutney)',289","'1 vada pav (about 130 g: vada 60 g, pav, chutney)',289")
+rep("'1 plate (bhaji 250 g, 2 pav, butter)',592","'1 plate (about 330 g: bhaji 250 g, 2 pav, butter)',592")
+rep("'6 puris with filling and water',179","'6 puris (1 plate, about 120 g with filling and water)',179")
+rep("'1 plate (6 pieces)',299","'6 pieces (1 plate, about 120 g)',299")
+rep("'1 plate (6 pieces)',269","'6 pieces (1 plate, about 120 g)',269")
+rep("'1 sandwich (2 slices, veg, butter, chutney)'","'1 sandwich (2 slices, about 150 g with veg, butter, chutney)'")
+rep("'1 sandwich (2 slices, 2 cheese slices, butter)'","'1 sandwich (2 slices, about 130 g with 2 cheese slices, butter)'")
+rep("'40 g oats cooked in 200 ml toned milk, no sugar',268","'1 bowl (about 240 g: 40 g oats cooked in 200 ml toned milk, no sugar)',268")
+rep("'1 pack (70 g dry, prepared with water, no extras)'","'1 pack (70 g dry, about 250 g prepared with water, no extras)'")
+rep("['Dates','khajoor, medjool dates','3 pieces (about 24 g)',70,0.5,18,0.1]","['Dates','khajoor, dry dates, chuhara','3 dates (about 24 g, regular dried)',70,0.5,18,0.1],\n['Dates medjool','medjool, medjool dates, large dates','1 piece (about 24 g)',66,0.4,18,0]")
+rep("['Banana','kela','1 medium (about 100 g peeled)',92,1.1,22.5,0.3]","['Banana','kela','1 medium (about 118 g peeled)',105,1.3,26.5,0.4]")
+rep("['Butter','amul butter","['Egg boiled','egg, eggs, anda, boiled egg, hard boiled egg, whole egg','1 egg (about 50 g, boiled)',78,6.3,0.6,5.3],\n['Egg omelette','omelette, omelet, masala omelette, egg bhurji','1 omelette (2 eggs, about 120 g, with 1 tsp oil)',195,12.6,1.5,15],\n['Butter','amul butter")
+
 # ---- emblem
 rex(r"const CREST='<svg class=\"crest\".*?</svg>';",lambda m:"const CREST='"+EMBLEM+"';",flags=re.S)
 rep('>Quick add</button>','>Log</button>')

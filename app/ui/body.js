@@ -282,14 +282,21 @@
     return out.row||null;
   }
   function refAmount(row){const m=String(row[2]).match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);return m?+m[1]:0}
+  function refIsMl(row){const m=String(row[2]).match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);return !!m&&m[2].toLowerCase()==='ml'}
   function numTok(w){
     if(/^\d+\/\d+$/.test(w)){const p=w.split('/');return +p[0]/+p[1]}
     if(/^\d+(\.\d+)?$/.test(w))return +w;
     return NUMW[w]!=null?NUMW[w]:null;
   }
-  /* "2 roti" / "roti x2" / "paneer 100 g" / "dal 1 katori" / "half a samosa" -> {text, n, grams} */
+  /* words after a number that name a measure; counts of things (pieces, biscuits, puris...) all become 'piece' */
+  const UMAP={piece:'piece',pc:'piece',pcs:'piece',no:'piece',nos:'piece',biscuit:'piece',puri:'piece',roll:'piece',cube:'piece',can:'piece',pack:'piece',bar:'piece',
+    katori:'katori',bowl:'bowl',cup:'cup',glass:'glass',plate:'plate',slice:'slice',scoop:'scoop',tbsp:'tbsp',tablespoon:'tbsp',tsp:'tsp',teaspoon:'tsp',spoon:'tsp',serving:'serving',portion:'serving'};
+  const MEASURE=new Set(['katori','bowl','cup','glass','plate','slice','scoop','tbsp','tsp','g','ml','kg','l']);
+  const unitOf=w=>{w=String(w||'');return UMAP[w]||UMAP[sing(w)]||null};
+  /* "2 roti" / "roti x2" / "paneer 100 g" / "dal 1 katori" / "half a samosa" / "1.5 cups rice" -> {text, n, grams, unit} */
   function parseSeg(raw){
-    let s=' '+String(raw).toLowerCase().replace(/[()]/g,' ').replace(/(\d)\s*[x×](?=\s|$)/g,'$1 ').replace(/(^|\s)[x×]\s*(\d)/g,'$1$2')+' ',grams=null,n=null;
+    let s=' '+String(raw).toLowerCase().replace(/[()]/g,' ').replace(/(\d)\s*[x×](?=\s|$)/g,'$1 ').replace(/(^|\s)[x×]\s*(\d)/g,'$1$2')
+      .replace(/(\d+)\s*½/g,(m,a)=>(+a+.5)+' ').replace(/½/g,' 0.5 ').replace(/(\d+)\s+(\d+)\/(\d+)/g,(m,a,b,c)=>(+a+b/c)+' ')+' ',grams=null,n=null,unit=null;
     s=s.replace(/(\d+(?:\.\d+)?)\s*(kg|gms?|grams?|g|ml|millilit(?:re|er)s?|litres?|liters?|l)(?![a-z])/,(m,v,u)=>{v=+v;if(/^(kg|l|lit)/.test(u))v*=1000;grams=v;return ' '});
     const re=/(?:^|\s)(\d+\/\d+|\d+(?:\.\d+)?|half|quarter|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple)(?=\s|$)/;
     let m=s.match(re);
@@ -297,11 +304,55 @@
       /* "a" and "an" only count as one when they open the item */
       if((m[1]==='a'||m[1]==='an')&&s.trim().indexOf(m[1]+' ')!==0)m=null;
     }
-    if(m){n=numTok(m[1]);s=s.replace(m[0],' ');
+    if(m){n=numTok(m[1]);
+      const tail=s.slice(m.index+m[0].length).trim().split(/\s+/)[0];
+      if(grams==null)unit=unitOf(tail);
+      s=s.replace(m[0],' ');
       /* "half a samosa": drop the filler article after half or quarter */
       if(n!=null&&n<1)s=s.replace(/(^|\s)(a|an|of)(?=\s)/,' ');
     }
-    return {text:s.replace(/\s+/g,' ').trim(),n:n,grams:grams};
+    return {text:s.replace(/\s+/g,' ').trim(),n:n,grams:grams,unit:unit,size:/(^|\s)(large|big)(?=\s|$)/.test(s)?1.25:/(^|\s)small(?=\s|$)/.test(s)?.75:1};
+  }
+  /* What the serving text says: how many of each unit one serving holds, and what a bare count means */
+  function servingInfo(row){
+    const sv=String(row[2]),lead=sv.match(/^(\d+(?:\.\d+)?)\s*([a-z]*)/i),U={},info={units:U,count:null,word:'pieces',amt:refAmount(row),ml:refIsMl(row),medium:/^1 medium\b/i.test(sv)};
+    if(lead){
+      const N=+lead[1],w=lead[2].toLowerCase(),u=unitOf(w);
+      if(MEASURE.has(w)||(u&&u!=='piece'&&u!=='serving')){if(u&&u!=='serving')U[u]=N}
+      else{info.count=N;U.piece=N;if(u==='piece'||(w.length>3&&/s$/.test(w)&&u==null))info.word=w}
+    }
+    const re=/(\d+(?:\.\d+)?)\s*(pieces?|pcs|katori|bowl|cups?|glass|plate|slice|scoop|tbsp|tsp|puris?|biscuits?|rolls?)s?\b/gi;let m;
+    while((m=re.exec(sv))){const u=unitOf(m[2].toLowerCase());if(u&&U[u]==null)U[u]=+m[1]}
+    return info;
+  }
+  const UG=(u,ml)=>({katori:150,bowl:ml?250:200,cup:ml?240:160,glass:250,tbsp:15,tsp:5,scoop:30,plate:250,slice:30})[u]||0;
+  const fmtN=v=>String(rnd(v,100));
+  const plural=(w,n)=>n===1?w.replace(/s$/,''):(/s$/.test(w)?w:w+'s');
+  /* turn what was typed into a share of the table serving: {k, qty, note} */
+  function scaleFor(row,q){
+    const si=servingInfo(row),sv=String(row[2]),amt=si.amt,gl=si.ml?'ml':'g',gtxt=k=>amt>0?' (about '+Math.round(k*amt)+' '+gl+')':'';
+    const one={k:1,qty:sv,note:''};
+    if(q.grams!=null){
+      if(amt>0)return {k:q.grams/amt,qty:Math.round(q.grams)+' '+gl,note:''};
+      return {k:1,qty:sv,note:'Table portion has no weight, so 1 portion is shown. Adjust the numbers.'};
+    }
+    if(q.n==null&&q.size!==1&&si.medium)q.n=1;   // "large apple" means one large apple
+    if(q.n==null){one.note='No quantity given, so 1 portion is shown.';return one}
+    const n=q.n,sizeK=si.medium?q.size:1;let k=n,r;
+    if(q.unit==='piece'){
+      const pc=si.count!=null?si.count:si.units.piece;
+      if(pc!=null){k=n/pc*sizeK;r={k:k,qty:fmtN(n)+' '+plural(si.word,n)+gtxt(k),note:''}}
+      else return {k:1,qty:sv,note:'The table portion is not counted in pieces, so 1 portion is shown. Adjust the numbers.'};
+    }else if(q.unit){
+      if(si.units[q.unit]!=null){k=n/si.units[q.unit];r={k:k,qty:fmtN(n)+' '+q.unit+(n===1||q.unit==='tbsp'||q.unit==='tsp'?'':'s')+gtxt(k),note:''}}
+      else if(UG(q.unit,si.ml)&&amt>0){k=n*UG(q.unit,si.ml)/amt;r={k:k,qty:fmtN(n)+' '+q.unit+(n===1||q.unit==='tbsp'||q.unit==='tsp'?'':'s')+gtxt(k),note:''}}
+      else{k=n;r={k:k,qty:(n===1?'':fmtN(n)+' × ')+sv,note:''}}
+    }else{
+      /* a bare number: pieces when the serving is "N pieces", else whole servings */
+      if(si.count!=null&&si.count>1){k=n/si.count;r={k:k,qty:fmtN(n)+' '+plural(si.word,n)+gtxt(k),note:''}}
+      else{k=n*sizeK;r={k:k,qty:(k===1?'':fmtN(k)+' × ')+sv,note:''}}
+    }
+    return r;
   }
   const tidy=s=>s.charAt(0).toUpperCase()+s.slice(1);
   const rnd=(v,k)=>Math.round(v*k)/k;
@@ -313,11 +364,7 @@
     return parts.map(p=>{
       const q=parseSeg(p),row=q.text?bestRef(q.text):null;
       if(!row)return {name:tidy(p.replace(/\s+/g,' ')),qty:'',kcal:'',p:'',c:'',f:'',basis:'none',note:'Not in the food table. Fill in what you know.'};
-      const amt=refAmount(row);let k=1,qty,note='';
-      if(q.grams!=null&&amt>0){k=q.grams/amt;qty=Math.round(q.grams)+' g (table portion: '+row[2]+')'}
-      else if(q.grams!=null){k=1;qty=row[2];note='Table portion has no weight, so 1 portion is shown. Adjust the numbers.'}
-      else if(q.n!=null){k=q.n;qty=(q.n===1?'':rnd(q.n,100)+' × ')+row[2]}
-      else{qty=row[2];note='No quantity given, so 1 portion is shown.'}
+      const sc=scaleFor(row,q),k=sc.k,qty=sc.qty,note=sc.note;
       return {name:row[0],qty:qty,kcal:Math.round(row[3]*k),p:rnd(row[4]*k,10),c:rnd(row[5]*k,10),f:rnd(row[6]*k,10),basis:'ref',note:note};
     });
   }

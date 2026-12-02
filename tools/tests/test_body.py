@@ -131,6 +131,29 @@ async def main():
     ok('estimator: chai with sugar matches the chai row',len(items2)==3 and items2[2]['name']=='Chai with milk and sugar' and items2[0]['name']=='Veg puff bakery' and items2[0]['kcal']==566,items2)
     items3=await ev("t=>bodyEstimate(t)","half samosa, 200 ml milk, zorblax flurbo")
     ok('estimator: half, ml and an unknown item',items3[0]['kcal']>100 and items3[0]['kcal']<150 and items3[1]['basis']=='ref' and items3[2]['basis']=='none' and items3[2]['kcal']=='',items3)
+    # quantity maths: bare counts, grams, household units, fractions
+    E=lambda t:ev("t=>bodyEstimate(t)",t)
+    a7=(await E("7 peeled almonds"))[0]
+    ok('qty: "7 peeled almonds" is about 7 almonds, not 7 servings of 10',a7['name']=='Almonds' and 45<=a7['kcal']<=55 and 1.5<=a7['p']<=2.2 and a7['qty'].startswith('7 pieces') and '×' not in a7['qty'],a7)
+    a10=(await E("10 almonds"))[0]
+    ok('qty: "10 almonds" is one table serving (73 kcal)',a10['kcal']==73,a10)
+    a50=(await E("50 g almonds"))[0]
+    ok('qty: "50 g almonds" scales by weight',270<=a50['kcal']<=310 and a50['qty']=='50 g',a50)
+    ok('qty: "50g badam" and "50 grams almonds" parse the same',(await E("50g badam"))[0]['kcal']==a50['kcal'] and (await E("50 grams almonds"))[0]['kcal']==a50['kcal'])
+    e1=(await E("1 egg"))[0];e2=(await E("2 eggs"))[0]
+    ok('qty: "2 eggs" is twice "1 egg"',e1['name']=='Egg boiled' and abs(e2['kcal']-2*e1['kcal'])<=1 and 70<=e1['kcal']<=90,(e1,e2))
+    rd=await E("2 roti and 1 bowl dal")
+    ok('qty: "2 roti and 1 bowl dal"',len(rd)==2 and rd[0]['name']=='Roti / chapati plain' and abs(rd[0]['kcal']-236)<=2 and rd[1]['name']=='Dal tadka' and 200<=rd[1]['kcal']<=240,rd)
+    hb=(await E("half banana"))[0]
+    ok('qty: "half banana" is half a banana',hb['name']=='Banana' and 48<=hb['kcal']<=58,hb)
+    rc=(await E("1.5 cup rice"))[0]
+    ok('qty: "1.5 cup rice" converts cups to the katori serving',rc['name']=='Steamed rice cooked' and 280<=rc['kcal']<=340 and '1.5 cup' in rc['qty'],rc)
+    sm=(await E("a samosa"))[0]
+    ok('qty: "a samosa" is one samosa',sm['name']=='Samosa fried medium' and sm['kcal']==263,sm)
+    ok('qty: ml, glass and tbsp',(await E("200 ml milk"))[0]['kcal']==118 and (await E("1 glass milk"))[0]['kcal']==147 and (await E("2 tbsp peanut butter"))[0]['kcal']==200)
+    ok('qty: pieces of a counted serving (6 pani puri = one serving, 3 dhokla = 1.5)',(await E("6 pani puri"))[0]['kcal']==179 and abs((await E("3 dhokla"))[0]['kcal']-197)<=2)
+    ok('qty: size words scale a medium fruit',(await E("large apple"))[0]['kcal']>(await E("1 apple"))[0]['kcal']>(await E("small apple"))[0]['kcal'])
+    ok('qty: fractions and words (1/2 cup, two slices)',(await E("1/2 cup curd"))[0]['kcal']<65 and (await E("two slices bread"))[0]['kcal']==150)
     # unknown row in the UI plus save
     await p.fill('#bmtext',txt+", zorblax flurbo");await p.click('form[data-form=bmest] button[type=submit]');await p.wait_for_timeout(300)
     ok('estimator: unknown item is an unmatched row with empty numbers',await ev("()=>{const r=state.est.items[3];return r&&r.basis==='none'&&r.kcal===''&&document.querySelector('input[name=k3]').value===''}"))
