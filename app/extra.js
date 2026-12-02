@@ -829,6 +829,9 @@ const _localParse=localParse;
 localParse=function(q){
   let t=String(q||'').trim(),m;
   if(m=t.match(/^(\d+(?:\.\d+)?)\s*(ml|l|litres?|liters?)\s*(?:of\s+)?water$/i))t='water '+m[1]+' '+m[2];
+  if(/^(?:(?:i\s+)?(?:drank|had)\s+)?(?:an?|one)\s+(?:litre|liter|ltr)\s+(?:of\s+)?water$/i.test(t))t='water 1 l';
+  else if(m=t.match(/^(?:i\s+)?(?:drank|had)\s+(\d+(?:\.\d+)?)\s*(ml|l|ltr|litres?|liters?)\s+(?:of\s+)?water$/i))t='water '+m[1]+' '+m[2];
+  t=t.replace(/^(?:i\s+)?weighed\s+in\s+at\s+/i,'weight ').replace(/^(?:i\s+)?weigh\s+/i,'weight ');
   const r=_localParse(t);if(!r)return r;
   const cfg=C(),esc2=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const alts=[];cfg.accounts.forEach(a=>{alts.push(esc2(a.name.toLowerCase()),esc2(a.name.toLowerCase().replace(/\s+bank$/,'')),esc2(a.id))});alts.push('cc','credit card','cash');
@@ -1694,3 +1697,214 @@ document.addEventListener('click',ev=>{
     tkSync(fm);return;
   }
 });
+
+/* ---------- Tell the dashboard: say or type anything. Parsed on this device (no AI, no cost, no network): each clause becomes the same item
+   the Wispr logger writes, in a proposals record (auto:true, src voice-<ts>#n), so the Wispr engine above applies it once, with Undo.
+   Money and anything it did not understand wait in Needs you. ---------- */
+const VX={rec:null};
+const vxGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},vxSet=(k,v)=>{try{v==null||v===''?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const vxSpeech=()=>window.SpeechRecognition||window.webkitSpeechRecognition||null;
+const VX_START='(?:drank|had|ate|took|did|done|ran|run|swam|swim|walked|cycled|played|paid|spent|got|received|earned|gave|sent|weight|weighed|water|cfa|study|studied|protein|steps|woke|went|bought|finished|email|call|text|remind|submit|pay|book|meet|note|gym|no|mood|slept|add|todo|task|repay|worked|read|\\d)\\b';
+const vxStartRe=new RegExp('^(?:i\\s+|also\\s+)?'+VX_START,'i');
+/* clauses: sentences, line breaks, semicolons always; commas, " and ", " then " only where a new clause clearly starts (so "split with Wrik and Dia" and "paid 600, Wrik owes 200" stay whole) */
+function vxSplit(text){
+  const out=[];
+  String(text||'').replace(/\r/g,'').split(/\n+|(?<=[a-z0-9)])[.!?]+(?=\s|$)|;/i).forEach(sent=>{
+    const parts=sent.split(/\s*,\s*|\s+(?:and|then|and then|also)\s+/i);
+    const seps=sent.match(/\s*,\s*|\s+(?:and then|and|then|also)\s+/ig)||[];
+    let cur='';
+    parts.forEach((p,i)=>{
+      if(!p.trim())return;
+      if(!cur){cur=p;return}
+      const sep=seps[i-1]||' ';
+      if(vxStartRe.test(p.trim())&&!/^\d+(?:\.\d+)?$/.test(p.trim())&&!(/\d$/.test(cur.trim())&&/^\d/.test(p.trim())&&/^\s*,/.test(sep))){out.push(cur.trim());cur=p}
+      else cur+=(/^\s*,/.test(sep)?', ':sep)+p;
+    });
+    if(cur.trim())out.push(cur.trim());
+  });
+  return out.filter(Boolean);
+}
+const vxN=s=>{const m={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:.5};const v=String(s).toLowerCase();return m[v]!=null?m[v]:parseFloat(v)};
+/* "for an hour", "30 min", "1.5 hours", "half an hour", "in 14:23" -> {min,sec} or null */
+function vxDur(t){
+  let m;
+  if(m=t.match(/\b(?:in|took)\s+(\d{1,3}):([0-5]\d)\b/i))return {min:+m[1],sec:+m[2]};
+  if(m=t.match(/\b(half an hour|half hour)\b/i))return {min:30};
+  if(m=t.match(/\b(?:(\d+(?:\.\d+)?|an?|one|two|three|four)\s*(?:hours?|hrs?|h)\b)(?:\s*(?:and\s*)?(\d+)\s*(?:min(?:ute)?s?|m)\b)?/i)){const h=vxN(m[1]);return {min:Math.round(h*60+(m[2]?+m[2]:0))}}
+  if(m=t.match(/\b(\d+(?:\.\d+)?)\s*(?:min(?:ute)?s?|m)\b/i))return {min:Math.round(+m[1])};
+  return null;
+}
+const vxTm=(h,mi,ap)=>{h=+h;mi=+(mi||0);ap=(ap||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;return h<24&&mi<60?String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0'):''};
+/* pull a date and time out of a task phrase; returns {title,due,time} */
+function vxWhen(t){
+  const today=todayStr();let due='',time='',s=' '+t+' ',m;
+  if(m=s.match(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)){time=vxTm(m[1],m[2],m[3]);s=s.replace(m[0],' ')}
+  else if(m=s.match(/\s(?:at\s+)(\d{1,2}):(\d{2})\b/i)){time=vxTm(m[1],m[2],'');s=s.replace(m[0],' ')}
+  const DN=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MN=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  if(m=s.match(/\s(?:on\s+)?(day after tomorrow)\b/i)){due=addDays(today,2)}
+  else if(m=s.match(/\s(?:on\s+)?(tomorrow|tmrw)\b/i)){due=addDays(today,1)}
+  else if(m=s.match(/\s(?:on\s+)?(today|tonight)\b/i)){due=today;if(/tonight/i.test(m[1])&&!time)time='20:00'}
+  else if(m=s.match(/\s(?:on\s+|by\s+|this\s+|next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i)){
+    const w=DN.indexOf(m[1].toLowerCase());let n=(w-parse(today).getDay()+7)%7;if(n===0||/next/i.test(m[0]))n=n||7;due=addDays(today,n)}
+  else if(m=s.match(new RegExp('\\s(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?('+MN.join('|')+')[a-z]*\\b','i'))){
+    const y=+today.slice(0,4),mo=MN.indexOf(m[2].toLowerCase());let d=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(+m[1]).padStart(2,'0');if(d<today)d=(y+1)+d.slice(4);due=validYmd(d)?d:''}
+  else if(m=s.match(new RegExp('\\s(?:on\\s+)?('+MN.join('|')+')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'))){
+    const y=+today.slice(0,4),mo=MN.indexOf(m[1].toLowerCase());let d=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(+m[2]).padStart(2,'0');if(d<today)d=(y+1)+d.slice(4);due=validYmd(d)?d:''}
+  else if(m=s.match(/\s(?:on\s+)(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/i)){
+    const dd=+m[1];let y=+today.slice(0,4),mo=+today.slice(5,7);const mk=(y,mo)=>y+'-'+String(mo).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+    let d=mk(y,mo);if(!validYmd(d)||d<today){mo++;if(mo>12){mo=1;y++}d=mk(y,mo)}due=validYmd(d)?d:''}
+  if(m&&due)s=s.replace(m[0],' ');
+  if(time&&!due)due=today;
+  return {title:s.replace(/\s+/g,' ').replace(/\b(?:by|at|on)$/i,'').trim(),due,time};
+}
+function vxFood(t){
+  const q=' '+t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()+' ';if(q.trim().length<3)return null;
+  let best=null;
+  REF.forEach(r=>{[r[0],...String(r[1]).split(',')].forEach(nm=>{
+    const k=' '+nm.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()+' ';
+    if(k.trim().length>=3&&q.includes(k)&&(!best||k.length>best.l))best={r,l:k.length};
+  })});
+  return best?best.r:null;
+}
+const VX_ACT={ran:'Run',run:'Run',jogged:'Run',swam:'Swim',swim:'Swim',walked:'Walk',cycled:'Cycle',cycling:'Cycle'};
+/* one clause -> a Wispr item (without src/auto/date), or null when it is not understood */
+function vxParse(raw){
+  let t=String(raw||'').trim().replace(/^(?:i|also)\s+/i,'').replace(/[.!]+$/,'').trim();if(!t)return null;let m;
+  const hab=(v,done)=>{const k=wlHabitMatch(v,todayStr());return k?{kind:'habit',key:k,done}:null};
+  /* money and the numbers the old quick-log parser already reads */
+  if(m=t.match(/^([A-Za-z]+)\s+(?:paid|gave|sent|returned)\s+me\s+(?:back\s+)?(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)/i))return {kind:'repay',person:wlUp(m[1]),amount:+m[2]};
+  if(m=t.match(/^(?:i\s+)?(?:paid|gave|sent|repaid)\s+(?!for\b)([A-Za-z]+)\s+(?:back\s+)?(?:rs\.?|₹)?\s*(\d+(?:\.\d+)?)\s*$/i))return {kind:'paid',person:wlUp(m[1]),amount:+m[2]};
+  if(m=t.match(/^(?:i\s+)?(?:drank|had|drink)\s+(?:an?\s+|one\s+)?(?:litre|liter|ltr)s?\s+(?:of\s+)?water$/i))return {kind:'water',ml:1000};
+  if(m=t.match(/^(?:i\s+)?(?:drank|had|drink)\s+(\d+(?:\.\d+)?)\s*(ml|l|ltr|litres?|liters?)\s+(?:of\s+)?water$/i)){const u=m[2].toLowerCase();return {kind:'water',ml:Math.round(+m[1]*(u==='ml'?1:1000))}}
+  if(m=t.match(/^(?:(?:i\s+)?(?:drank|had)\s+)?(?:an?\s+)?(?:glass|glasses)\b/i))return null;
+  const lp=(()=>{try{const p=localParse(t.replace(/^(?:i\s+)?weighed\s+in\s+at\s+/i,'weight '));return p&&p.entries&&p.entries[0]}catch(e){return null}})();
+  if(lp){
+    const e=lp;
+    if(e.type==='water')return {kind:'water',ml:e.ml};
+    if(e.type==='weight')return {kind:'weight',kg:e.kg};
+    if(e.type==='steps')return {kind:'steps',n:e.v};
+    if(e.type==='cfa')return {kind:'cfa',min:e.min};
+    if(e.type==='study')return {kind:'study',min:e.min};
+    if(e.type==='protein')return {kind:'meal',name:'Protein',kcal:Math.round(e.g*4),p:e.g};
+    if(e.type==='burned')return null;
+    if(e.type==='expense'||e.type==='income'){
+      const o={kind:e.type,amount:e.amount,account:e.guess?'':e.account,note:wlUp(e.note)||(e.type==='income'?'Income':'Expense')};
+      if(e.type==='expense'){o.category=e.category;if(e.split&&e.split.length)o.split=e.split.map(x=>({person:x.person,amount:x.amount}))}
+      return o;
+    }
+  }
+  /* habits and the gym */
+  if(m=t.match(/^(?:no|zero|skipped)\s+(.+?)(?:\s+(?:today|tonight|yesterday))?$/i)){const h=hab(m[1],true);if(h)return h}
+  if(m=t.match(/^(?:did|done|completed|finished)\s+(?:my\s+|the\s+)?(?:(?:push|pull|arms?|shoulders?|chest|back|upper|lower|full body|workout|gym|training|leg)\b.*?)\s*(?:day|session|workout)?$/i)||t.match(/^(?:gym|workout|training)\s+(?:is\s+)?(?:done|complete|completed)$/i)||t.match(/^(?:went to|hit)\s+(?:the\s+)?gym$/i))return {kind:'habit',key:'gym',done:true};
+  if(m=t.match(/^(?:took|had|did|done|finished|completed|ticked)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:today|now|already))?$/i)){const h=hab(m[1],true);if(h)return h}
+  if(m=t.match(/^(.+?)\s+(?:done|ticked|complete|completed|taken|finished)(?:\s+today)?$/i)){const h=hab(m[1],true);if(h)return h}
+  if(m=t.match(/^(?:didn'?t|did not|missed|skipped)\s+(?:take\s+|do\s+)?(?:my\s+)?(.+?)$/i)){const h=hab(m[1],false);if(h)return h}
+  /* activities: "ran 3 km in 14:23", "swam 30 min", "played football for an hour" */
+  if(m=t.match(/^(ran|run|jogged|swam|swim|walked|cycled|cycling)\b(.*)$/i)||t.match(/^(?:played|did|went for|had)\s+(?:an?\s+)?(football|cricket|badminton|tennis|pickleball|basketball|squash|yoga|swimming|running|cycling|hockey|volleyball|table tennis|padel)\b(.*)$/i)){
+    const rest=m[2]||'',verb=m[1].toLowerCase(),name=VX_ACT[verb]||({swimming:'Swim',running:'Run',cycling:'Cycle'}[verb])||wlUp(verb);
+    const d=vxDur(rest),km=rest.match(/(\d+(?:\.\d+)?)\s*(?:km|kms|kilomet(?:er|re)s?)\b/i);
+    if(!d||(!d.min&&!d.sec))return null;
+    const o={kind:'activity',name,min:d.min};if(d.sec)o.sec=d.sec;if(km)o.km=+km[1];
+    if(/\b(easy|light|slow)\b/i.test(rest))o.intensity='easy';else if(/\b(hard|intense|heavy|tough)\b/i.test(rest))o.intensity='hard';
+    return o;
+  }
+  /* sleep */
+  if(m=t.match(/^(?:woke(?:\s+up)?|wake(?:\s+up)?|got up)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i)){const x=vxTm(m[1],m[2],m[3]);if(x)return {kind:'wake',time:x}}
+  if(m=t.match(/^(?:slept|went to (?:bed|sleep)|in bed|bed)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i)){const x=vxTm(m[1],m[2],m[3]||(+m[1]<=11&&+m[1]>=6?'pm':''));if(x)return {kind:'bed',time:x}}
+  if(m=t.match(/^mood\s+(?:is\s+)?([1-5])(?:\s*(?:\/|of|out of)\s*5)?$/i))return {kind:'mood',v:+m[1]};
+  /* a note */
+  if(m=t.match(/^(?:note|noted?)(?:\s+that)?\s*[:,-]?\s+(.+)$/i))return {kind:'note',text:wlUp(m[1])};
+  /* food from his foods table */
+  if(m=t.match(/^(?:i\s+)?(?:had|ate|eaten|having|eating)\s+(.+)$/i)){const r=vxFood(m[1]);if(r)return {kind:'meal',name:r[0],kcal:r[3],p:r[4],c:r[5],f:r[6],portion:r[2]}}
+  /* tasks */
+  if(m=t.match(/^(?:remind me to|remember to|todo:?|task:?|add (?:a )?(?:task|todo)(?: to)?|(?:i\s+)?(?:need|have|must|should) to)\s+(.+)$/i)||t.match(/^((?:email|mail|call|text|message|whatsapp|submit|send|pay|book|meet|finish|prepare|buy|follow up|review|renew|print|ping|schedule|apply)\b.*)$/i)){
+    const w=vxWhen(m[1]),title=wlUp(w.title.replace(/^to\s+/i,''));if(!title)return null;
+    const o={kind:'todo',title};if(w.due){o.due=w.due;if(w.time){o.time=w.time;o.remind='at'}}
+    return o;
+  }
+  return null;
+}
+/* the whole message -> {items, unknown:[clause]} (the unknown ones become questions) */
+function vxItems(text,ts){
+  const date=todayStr(),items=[],unknown=[];
+  vxSplit(text).forEach(c=>{
+    const it=vxParse(c);
+    if(it){items.push({...it,date,auto:true})}
+    else{unknown.push(c);items.push({kind:'ask',question:'Didn’t catch: “'+c.slice(0,120)+'”',date,auto:true,
+      options:[{label:'Add as task',item:{kind:'todo',title:wlUp(c).slice(0,140),date}},{label:'Add to today’s note',item:{kind:'note',text:c,date}},{label:'Dismiss',item:null}]})}
+  });
+  return {items:items.map((it,i)=>({...it,src:'voice-'+ts+'#'+i})),unknown};
+}
+async function vxApply(items,ts){
+  const date=todayStr(),id=date+'-voice-'+ts,keys=items.map(it=>wlKey(it.src));
+  LD.write('proposals',id,{date,auto:true,at:ts,items});
+  for(let i=0;i<30;i++){try{wlRun()}catch(e){}
+    const reg=wlReg(),want=items.filter(it=>it.kind!=='ask'&&!wlIsMoney(it)).length;
+    if(keys.filter(k=>reg[k]).length>=want&&XS.props.some(p=>p.id===id))break;
+    await new Promise(r=>setTimeout(r,100));
+  }
+  await new Promise(r=>setTimeout(r,150));
+  const reg=wlReg();
+  return {keys,applied:keys.filter(k=>reg[k]&&reg[k].it&&!reg[k].undone)};
+}
+function vxToast(r,unk){
+  const n=r.applied.length,asks=unk,m=r.keys.length-n-asks;
+  const msg='Logged '+n+(m>0?' · '+m+' to confirm':'')+(asks?' · '+asks+' not understood':'');
+  toast(msg,{undo:()=>{
+    wlUndo(r.applied);
+    const reg=wlReg(),patch={};r.keys.forEach(k=>{if(!reg[k])patch[k]={at:Date.now(),skipped:true}});
+    if(Object.keys(patch).length)wlRegPut(patch);scheduleRender();
+  }});
+  const b=xq('#toast [data-act=toastundo]');if(b){b.textContent='Undo all';b.setAttribute('aria-label','Undo all')}
+}
+async function vxSend(){
+  const ta=xq('#vx-text');if(!ta)return;const text=ta.value.trim();if(!text)return;
+  const ts=Date.now(),r0=vxItems(text,ts);
+  if(!r0.items.length){vxErr('Nothing to log in that');return}
+  vxSet('ld.voice.draft','');closeSheet();
+  state.det.needs=true;
+  const r=await vxApply(r0.items,ts);vxToast(r,r0.unknown.length);
+}
+function vxErr(msg){const e=xq('#vx-msg');if(e){e.textContent=msg;e.hidden=!msg}}
+function vxStop(){try{VX.rec&&VX.rec.stop()}catch(e){}VX.rec=null}
+function vxSheet(){
+  const sp=!!vxSpeech(),draft=vxGet('ld.voice.draft')||'';
+  sheet('<h2>Tell the dashboard</h2><form class="stack" data-xform="voice"><label class="fld"><span style="position:absolute;left:-9999px">What happened</span>'+
+    '<textarea id="vx-text" rows="6" maxlength="3000" autofocus style="font-size:16px;min-height:140px" placeholder="Say or type anything: ‘drank 500 ml, weight 69.8, paid 340 for lunch from KM split with Wrik, ran 3 km in 14:23, email JSA HR tomorrow 5 PM’">'+esc(draft)+'</textarea></label>'+
+    '<p class="faint" style="font-size:12px;margin:0">Mac: press your Wispr Flow shortcut and speak. iPhone: switch to the Wispr keyboard, or tap 🎤.</p>'+
+    '<p id="vx-msg" role="status" style="font-size:13px;margin:0;color:var(--warn)" hidden></p>'+
+    '<div class="row">'+(sp?'<button type="button" class="btn" data-x="vlisten" aria-label="Dictate with the microphone" aria-pressed="false" style="min-width:48px">🎤</button>':'')+
+    '<button type="button" class="btn pri" data-x="vsend">Send</button><button type="button" class="btn" data-act="sheetclose">Cancel</button></div></form>');
+  const ta=xq('#vx-text');if(ta){try{ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length)}catch(e){}
+    ta.addEventListener('input',()=>vxSet('ld.voice.draft',ta.value))}
+}
+function vxListen(btn){
+  if(VX.rec){vxStop();btn.setAttribute('aria-pressed','false');btn.textContent='🎤';return}
+  const S=vxSpeech();if(!S)return;const ta=xq('#vx-text');if(!ta)return;
+  const r=new S();r.lang='en-IN';r.interimResults=true;r.continuous=false;
+  const base=ta.value+(ta.value&&!/\s$/.test(ta.value)?' ':'');
+  r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;ta.value=base+t;vxSet('ld.voice.draft',ta.value)};
+  const end=()=>{VX.rec=null;btn.setAttribute('aria-pressed','false');btn.textContent='🎤'};
+  r.onend=end;r.onerror=ev=>{end();if(ev&&ev.error==='not-allowed')vxErr('Microphone is blocked. Allow it in the browser, or use the Wispr keyboard.')};
+  try{r.start();VX.rec=r;btn.setAttribute('aria-pressed','true');btn.textContent='⏹'}catch(e){VX.rec=null}
+}
+/* the round mic button beside + Log */
+function vxMicInit(){
+  const fab=document.getElementById('fab');if(!fab||document.getElementById('vmic'))return;
+  const b=document.createElement('button');b.id='vmic';b.type='button';b.className='fab vmic';b.dataset.x='vopen';b.setAttribute('aria-label','Tell the dashboard');
+  b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  fab.insertAdjacentElement('afterend',b);
+  const st=document.createElement('style');st.textContent='.vmic{width:48px;min-width:48px;padding:0;justify-content:center}.vmic[hidden]{display:none}';document.head.appendChild(st);
+  const place=()=>{b.hidden=fab.hidden;if(fab.hidden)return;const r=fab.getBoundingClientRect();b.style.right=Math.round(innerWidth-r.left+10)+'px';b.style.bottom=getComputedStyle(fab).bottom};
+  new MutationObserver(place).observe(fab,{attributes:true,attributeFilter:['hidden']});
+  addEventListener('resize',place);setInterval(place,1500);place();
+}
+vxMicInit();
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-x]');if(!t)return;const a=t.dataset.x;
+  if(a==='vopen'){vxSheet();return}
+  if(a==='vsend'){vxSend();return}
+  if(a==='vlisten'){vxListen(t);return}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)&&ev.target&&ev.target.id==='vx-text'){ev.preventDefault();vxSend()}});
+window.vxParse=vxParse;window.vxSplit=vxSplit;window.vxItems=vxItems;

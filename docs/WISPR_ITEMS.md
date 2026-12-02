@@ -53,3 +53,7 @@ Rules per kind:
 - `study`, `cfa`, `cardio` add minutes to the day (`activity` adds its own entry, which also counts toward the day's cardio minutes); the others set the value for that day.
 - An `ask` is never applied until he taps a button; the tapped option's `item` is saved under the ask's src (`item:null` just dismisses it).
 - An item that fails the checks (bad date, missing amount, unknown account or course) is not saved. It shows as "Couldn't save ... which account?" with Edit.
+
+## Voice box ("Tell the dashboard")
+
+The mic button beside + Log opens a box where he types or dictates. The app splits the text into clauses and reads each one on the device (no AI, no cost) into the same items as above, in a `proposals` record `<date>-voice-<ts>` with `auto:true`. Each item's src is `voice-<ts>#n`, so the same engine applies non-money items once with Undo, and money waits in To confirm. A clause it cannot read becomes an `ask` ("Didn't catch: ...") with the options Add as task, Add to today's note and Dismiss.
