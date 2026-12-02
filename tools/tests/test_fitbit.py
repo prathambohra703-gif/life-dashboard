@@ -1,0 +1,150 @@
+"""Fitbit sync: private link, iPhone Shortcut POST (real service_health SQL in the stand-in), ring, sleep line, Recovery card, Fitbit-tagged activities."""
+import sys,os,asyncio,json,urllib.request,urllib.error
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from _h import *
+import _h
+
+OP=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def post(tok,body,raw=None):
+    data=raw if raw is not None else json.dumps(body).encode()
+    req=urllib.request.Request(MOCK+'/functions/v1/remind?health='+tok,data=data,headers={'Content-Type':'application/json'},method='POST')
+    try:
+        r=OP.open(req);return r.status,json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try: return e.code,json.loads(e.read())
+        except Exception: return e.code,None
+
+async def main():
+    b=await _h.launch()
+    c,p=await fresh(b)
+    ev=p.evaluate
+    p.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+    t=await ev("todayStr()");y=await ev("addDays(todayStr(),-1)");d2=await ev("addDays(todayStr(),-2)");d3=await ev("addDays(todayStr(),-3)");d4=await ev("addDays(todayStr(),-5)")
+    fut=await ev("addDays(todayStr(),1)");old=await ev("addDays(todayStr(),-20)")
+
+    # ---------- the sheet, before and after connecting
+    await ev("sheet(xMenu())")
+    ok('menu: has a "Fitbit sync" button',await ev("xMenu().includes('data-x=\"fitfeed\">Fitbit sync</button>')"))
+    await p.click('#layer [data-x=fitfeed]');await p.wait_for_timeout(200)
+    ok('sheet: says "Connect the cloud first" when not signed in',await ev("/Connect the cloud first/.test(document.querySelector('#layer').innerText)"))
+    st=await ev("u=>LD.signIn(u,'pk','fit@example.com','pw')",MOCK)
+    ok('cloud: signed in',st['mode'] in ('synced','pending'),st)
+    await ev("LD.sync()");await p.wait_for_timeout(500)
+    await ev("fitSheet()");await p.wait_for_timeout(300)
+    if not await ev("!!LD.get('meta','health-link')"):
+        await ev("LD.sync()");await p.wait_for_timeout(800);await ev("fitSheet()");await p.wait_for_timeout(300)
+    tok=await ev("(LD.get('meta','health-link')||{}).token||''")
+    ok('link: a 24-character base64url token is stored in meta/health-link',len(tok)==24 and all(ch.isalnum() or ch in '-_' for ch in tok),tok)
+    url=await ev("(document.querySelector('#fiturl')||{}).value||''")
+    ok('sheet: shows the full health link',url==MOCK+'/functions/v1/remind?health='+tok,url)
+    txt=await ev("document.querySelector('#layer').innerText")
+    ok('sheet: numbered guide has the key wording',all(x in txt for x in ['Partner apps','Send health to dashboard','Find Health Samples','Calculate Statistics','Get Contents of URL','POST','Time of Day','9:30 AM','Run Immediately','Notify When Run']),txt[:200])
+    ok('sheet: shows "No sync yet." before the first sync','No sync yet' in txt)
+    await ev("window.__cp=[];Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.__cp.push(v)}},configurable:true})")
+    await p.click('#fitcopy');await p.wait_for_timeout(200)
+    ok('copy: the link is copied and the button says Copied',(await ev("window.__cp"))==[url] and (await ev("document.querySelector('#fitcopy').textContent"))=='Copied')
+    await ev("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw new Error('blocked')}},configurable:true});document.execCommand=()=>false")
+    await p.wait_for_timeout(2700)
+    await p.click('#fitcopy');await p.wait_for_timeout(200)
+    ok('copy: when blocked it does not say Copied',(await ev("document.querySelector('#fitcopy').textContent"))=='Copy link')
+    await ev("closeSheet()");await ev("LD.sync()");await p.wait_for_timeout(600)
+
+    # ---------- POST: flat shape from the Shortcut, with strings
+    code,r=post(tok,{'date':y,'steps':'8,123','sleepHours':'7.5','restHR':'58','activeKcal':'430','weight':'69.8'})
+    ok('post flat: 200 with days:1',code==200 and r.get('ok') and r['days']==1 and r['workouts']==0,(code,r))
+    code,r=post(tok,{'date':t,'steps':'4,500','sleepHours':'7.33','restHR':'57 count/min','activeKcal':'210'})
+    ok('post flat: today accepted',code==200 and r.get('ok'),(code,r))
+    # earlier days for the 7-day average and the heart-rate trend
+    for i,(sm,hr) in enumerate([(420,60),(400,61),(380,62)]):
+        post(tok,{'date':await ev("n=>addDays(todayStr(),-n)",i+2),'sleepMin':sm,'restHR':hr})
+    for n,hr in ((8,66),(9,64)): post(tok,{'date':await ev("n=>addDays(todayStr(),-n)",n),'restHR':hr})
+    await ev("LD.sync()");await p.wait_for_timeout(600)
+    dy=await ev("d=>{const x=state.days[d]||{};return {steps:x.steps,sleepMin:x.sleepMin,restHR:x.restHR,activeKcal:x.activeKcal,weight:x.weight,fitAt:x.fit&&x.fit.at,keys:x.fit&&x.fit.keys}}",y)
+    ok('day fields set from the strings',dy['steps']==8123 and dy['sleepMin']==450 and dy['restHR']==58 and dy['activeKcal']==430 and dy['weight']==69.8,dy)
+    ok('day carries fit/at and the keys list',dy['fitAt'] and 'steps' in dy['keys'] and 'weight' in dy['keys'],dy)
+    dt=await ev("d=>({s:state.days[d].steps,m:state.days[d].sleepMin})",t)
+    ok('today: 4,500 steps and 7.33 h become 440 min',dt==dict(s=4500,m=440),dt)
+    am=await ev("LD.get('meta','agent-fitbit')")
+    ok('meta/agent-fitbit written',am and am.get('ok') is True and 'Synced' in am.get('summary',''),am)
+
+    # ---------- display: ring, sleep line, Recovery card
+    await ev("()=>{state.date=todayStr();state.view='today';render()}");await p.wait_for_timeout(400)
+    ring=await ev("(document.querySelector('[data-td=ring][data-k=steps]')||{}).innerText||''")
+    ok('today: the steps ring uses the synced steps (4.5k)','4.5k' in ring,ring)
+    ok('today: four rings',await ev("document.querySelectorAll('[data-td=ring]').length")==4)
+    sl=await ev("(document.querySelector('[data-td=sleepline]')||{}).innerText||''")
+    ok('today: "Sleep 7 h 20 m" line under the strip',sl=='Sleep 7 h 20 m',sl)
+    await ev("()=>{state.date=todayStr();state.view='train';render()}");await p.wait_for_timeout(400)
+    rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
+    ok('body: Recovery card shows sleep last night, average, resting HR, active energy',all(x in rc for x in ['recovery','7 h 20 m','resting heart rate','57 bpm','active energy','210 kcal','7-day sleep average','bpm on the week before']),rc)
+    await ev("()=>{state.date=todayStr();state.view='train';render()}")
+
+    # ---------- his own weight is not replaced; a device weight is
+    await ev("d=>{dbSetDay(d,{weight:71.2})}",d4);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)
+    code,r=post(tok,{'date':d4,'weight':'69.0','steps':'1,000'})
+    ok('weight: post still succeeds (steps written)',code==200 and r['days']==1,(code,r))
+    await ev("LD.sync()");await p.wait_for_timeout(600)
+    w=await ev("d=>({w:state.days[d].weight,s:state.days[d].steps})",d4)
+    ok('weight: the one he typed is kept, steps from the device win',w['w']==71.2 and w['s']==1000,w)
+    post(tok,{'date':y,'weight':'69.4'});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('weight: a previous device weight is updated',(await ev("d=>state.days[d].weight",y))==69.4)
+    await ev("d=>{dbSetDay(d,{weight:70.1})}",y);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)
+    post(tok,{'date':y,'weight':'68.0'});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('weight: a device weight he later edited is kept',(await ev("d=>state.days[d].weight",y))==70.1)
+
+    # ---------- rules
+    code,r=post(tok,{'date':fut,'steps':5000})
+    ok('future date rejected',code==400 and r.get('ok') is False,(code,r))
+    code,r=post(tok,{'date':old,'steps':5000})
+    ok('date older than 14 days rejected',code==400,(code,r))
+    code,r=post(tok,{'date':d3,'steps':'999999','restHR':'10','sleepMin':'5000'})
+    ok('out-of-range numbers rejected',code==400,(code,r))
+    code,r=post('x'*24,{'date':y,'steps':5})
+    ok('bad token: 404',code==404,(code,r))
+    code,r=post('short',{'date':y,'steps':5})
+    ok('malformed token: 404',code==404)
+    code,_=post(tok,None,raw=b'not json')
+    ok('non-JSON body: 400',code==400)
+
+    # ---------- workouts
+    wk={'days':[{'date':y,'steps':8200}],'workouts':[{'type':'Running','start':y+'T07:10:00+05:30','min':'32','km':'5.2','kcal':'300'},{'type':'Functional Strength Training','start':y+'T18:00:00+05:30','min':45}]}
+    code,r=post(tok,wk)
+    ok('workouts: 2 accepted',code==200 and r['workouts']==2,(code,r))
+    code,r=post(tok,wk)
+    ok('workouts: re-post adds none',code==200 and r['workouts']==0,(code,r))
+    await ev("LD.sync()");await p.wait_for_timeout(700)
+    acts=await ev("d=>state.entries.filter(e=>e.type==='activity'&&e.date===d).map(e=>({n:e.name,m:e.min,k:e.km,kc:e.kcal,s:e.src,id:e.id}))",y)
+    ok('workouts: one Run and one Home workout, tagged fitbit',sorted(a['n'] for a in acts)==['Home workout','Run'] and all(a['s']=='fitbit' for a in acts) and all(a['id'].startswith('fit-'+y+'-') for a in acts),acts)
+    await ev("d=>{state.date=d;state.view='train';render()}",y);await p.wait_for_timeout(400)
+    card=await ev("(document.querySelector('[data-act-card]')||{}).innerText||''")
+    ok('train: Run shows with a Fitbit tag, Edit and Undo',await ev("document.querySelectorAll('[data-act-card] [data-tag=fitbit]').length")==2 and 'Run' in card and await ev("document.querySelectorAll('[data-act-card] [data-act=actedit]').length")==2,card)
+    rid=[a['id'] for a in acts if a['n']=='Run'][0]
+    await p.click('[data-act-card] [data-act=actedit][data-id="%s"]'%rid);await p.wait_for_timeout(300)
+    await p.fill('#layer input[name=min]','40');await p.click('#layer form[data-form=actsave] button[type=submit]');await p.wait_for_timeout(300)
+    ok('edit: a Fitbit activity is editable and keeps its tag',await ev("id=>{const e=state.entries.find(x=>x.id===id);return e.min==40&&e.src==='fitbit'}",rid))
+    await p.click('[data-act-card] [data-act=actundo][data-id="%s"]'%rid);await p.wait_for_timeout(300)
+    await ev("LD.sync()");await p.wait_for_timeout(500)
+    code,r=post(tok,wk)
+    await ev("LD.sync()");await p.wait_for_timeout(600)
+    ok('delete: a removed Fitbit workout is not brought back by the next sync',r['workouts']==0 and await ev("d=>state.entries.filter(e=>e.type==='activity'&&e.date===d&&e.name==='Run').length",y)==0,r)
+
+    # ---------- Agents panel and last-sync line
+    await ev("agentSheet()");await p.wait_for_timeout(300)
+    row=await ev("(document.querySelector('[data-agent=fitbit]')||{}).innerText||''")
+    ok('agents: Fitbit sync row with its description and Worked',all(x in row for x in ['Fitbit sync','Your iPhone sends steps, sleep and heart rate each morning.','Worked']),row)
+    await ev("fitSheet()");await p.wait_for_timeout(300)
+    ok('sheet: shows the last sync time',await ev("/Last sync: /.test(document.querySelector('#fitlast').innerText)"))
+
+    # ---------- rotate the link
+    await p.click('#layer [data-x=fitreset]');await p.wait_for_timeout(300)
+    tok2=await ev("LD.get('meta','health-link').token")
+    ok('rotate: a new token is made',tok2 and tok2!=tok)
+    await ev("LD.sync()");await p.wait_for_timeout(600)
+    code,_=post(tok,{'date':y,'steps':5})
+    ok('rotate: the old link now gives 404',code==404,code)
+    code,_=post(tok2,{'date':y,'steps':8200})
+    ok('rotate: the new link works',code==200,code)
+    ok('no page errors',not p.errs,p.errs)
+    await c.close();await b.close();await _h.close()
+    finish()
+asyncio.run(main())

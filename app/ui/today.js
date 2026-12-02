@@ -183,7 +183,7 @@
         :{k:'kcal',l:'Calories',f:kf/T.kcal,v:Math.round(kf)+' kcal'}
     ];
     return '<section class="card td-glance" data-td="progress"><div class="td-h">Today</div><div class="td-prog">'+it.map(x=>
-      '<div class="td-pi" data-td="ring" data-k="'+x.k+'">'+ringSvg(x.f,x.f>=1?'var(--good)':'')+'<span class="td-pl">'+x.l+'</span><b class="td-pv mono">'+x.v+'</b></div>').join('')+'</div></section>';
+      '<div class="td-pi" data-td="ring" data-k="'+x.k+'">'+ringSvg(x.f,x.f>=1?'var(--good)':'')+'<span class="td-pl">'+x.l+'</span><b class="td-pv mono">'+x.v+'</b></div>').join('')+'</div>'+(window.FIT?FIT.sleepLine(d):'')+'</section>';
   }
   /* Needs you: one list. Money, questions, setup choices, deadlines, nudges, suggestions. Three rows show; the rest open with "Show all". */
   function needsCard(d,t){

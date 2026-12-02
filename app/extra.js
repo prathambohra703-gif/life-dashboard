@@ -349,7 +349,8 @@ const AGENTS=[
   {key:'journal',name:'Journal scout',what:'Looks for journal and writing opportunities.',hrs:840,meta:'agent-journal'},
   {key:'scribe',name:'Semester Scribe',what:'Turns lectures into notes and Revise items. Runs at 9:30 PM.',hrs:36,meta:'agent-scribe'},
   {key:'lawfeed',name:'Law scout',what:'Reads Bar & Bench through your law school login on your Mac and saves the day\'s legal stories for the morning paper. Runs after the Outlook check.',hrs:36,meta:'agent-lawfeed'},
-  {key:'outlook',name:'Outlook check',what:'Reads your university mail in Chrome on your Mac and suggests deadlines and tasks. Runs at 9:15 PM.',hrs:36,meta:'agent-outlook'}
+  {key:'outlook',name:'Outlook check',what:'Reads your university mail in Chrome on your Mac and suggests deadlines and tasks. Runs at 9:15 PM.',hrs:36,meta:'agent-outlook'},
+  {key:'fitbit',name:'Fitbit sync',what:'Your iPhone sends steps, sleep and heart rate each morning.',hrs:36,meta:'agent-fitbit'}
 ];
 function agentRows(now){
   now=now||Date.now();
@@ -731,9 +732,56 @@ function calSheet(msg){
    '<button class="btn" data-act="sheetclose">Close</button>');
 }
 
+/* ---------- Fitbit sync: an iPhone Shortcut posts steps, sleep and heart rate to a private link ---------- */
+const fitNewToken=calNewToken;
+const fitUrl=()=>{const c=LD.cloud(),m=LD.get('meta','health-link');return c&&c.url&&m&&m.token?c.url.replace(/\/+$/,'')+'/functions/v1/remind?health='+m.token:''};
+function fitLast(){
+  let at=0;const m=LD.get('meta','agent-fitbit');if(m)at=+m.at||0;
+  Object.keys(state.days||{}).forEach(k=>{const f=(state.days[k]||{}).fit;if(f&&+f.at>at)at=+f.at});
+  return at;
+}
+const FIT_GUIDE=[
+  ['Once, in the Google Health app','Tap your <b>profile icon → Partner apps → Apple Health</b>. Turn on <b>Steps, Sleep, Heart rate (Resting), Active energy, Workouts, Weight</b>, then tap <b>Allow</b>.'],
+  ['Make the shortcut','On your iPhone open <b>Shortcuts</b>, tap <b>+</b>, and name it <b>Send health to dashboard</b>. Add these actions in order.'],
+  ['Steps','<b>Find Health Samples</b>: Type <b>Steps</b>, Start Date <b>is in the last 1 day</b>. Then <b>Calculate Statistics</b>: <b>Sum</b>.'],
+  ['Active energy (optional)','<b>Find Health Samples</b>: Type <b>Active Energy</b>, Start Date is in the last 1 day. Then <b>Calculate Statistics</b>: <b>Sum</b>.'],
+  ['Sleep','<b>Find Health Samples</b>: Type <b>Sleep Analysis</b>, Start Date is in the last 1 day, Value <b>is Asleep</b>. Then <b>Calculate Statistics</b>: <b>Sum</b> of <b>Duration</b> in minutes. If it offers no Duration, add <b>Get Details of Health Samples → Duration</b> (minutes) first.'],
+  ['Resting heart rate (optional)','<b>Find Health Samples</b>: Type <b>Resting Heart Rate</b>, Sort by <b>Start Date</b>, <b>Latest First</b>, Limit <b>1</b>.'],
+  ['Weight (optional)','<b>Find Health Samples</b>: Type <b>Weight</b>, Sort by Start Date, Latest First, Limit 1.'],
+  ['Yesterday’s date','<b>Adjust Date</b>: Current Date, subtract <b>1 day</b>. Then <b>Format Date</b>: Date Format <b>Custom</b>, <b>yyyy-MM-dd</b>.'],
+  ['Send it','<b>Get Contents of URL</b>: paste your link above. Tap <b>Show More</b>: Method <b>POST</b>, Request Body <b>JSON</b>. Add a field for each name below and tap the matching result: <b>date</b> (the formatted date), <b>steps</b>, <b>sleepMin</b>, <b>activeKcal</b>, <b>restHR</b>, <b>weight</b>. Leave out any you did not build.'],
+  ['Run it every morning','In Shortcuts open the <b>Automation</b> tab → <b>New Automation → Time of Day</b>: <b>9:30 AM</b>, <b>Daily</b> → Next → <b>Add Action → Run Shortcut</b> → <b>Send health to dashboard</b> → Next. Choose <b>Run Immediately</b> and turn <b>Notify When Run</b> off if it is offered. Tap <b>Done</b>.']
+];
+const FIT_NOTE='Shortcuts cannot always say “yesterday” exactly, so the steps use “in the last 1 day” and the date field is set to yesterday. Run the shortcut once by hand to test it: this page then shows the time of the last sync. A weight you typed yourself is never replaced.';
+function fitSheet(msg){
+  const st=LD.status(),on=st.mode!=='local';
+  const intro='<p class="muted" style="font-size:13px">Your Fitbit Air data reaches Apple Health through the Google Health app. An iPhone shortcut then sends steps, sleep, resting heart rate and workouts here every morning. The link is private: anyone who has it can add health numbers to your dashboard, so share it with no one.</p>';
+  if(!on){sheet('<h2>Fitbit sync</h2>'+intro+'<p style="font-size:13px;color:var(--warn)">Connect the cloud first: Menu &gt; Cloud sync.</p><div class="row"><button class="btn pri" data-x="cloud">Cloud sync</button><button class="btn" data-act="sheetclose">Close</button></div>');return}
+  /* made once, only after a full sync, so a second device never replaces it before it has seen it */
+  if(!LD.get('meta','health-link')){
+    if(st.mode!=='synced'||!st.last){sheet('<h2>Fitbit sync</h2>'+intro+'<p style="font-size:13px;color:var(--warn)">Syncing first. Open this again in a moment.</p><button class="btn" data-act="sheetclose">Close</button>');LD.sync();return}
+    LD.write('meta','health-link',{token:fitNewToken(),at:Date.now()});
+  }
+  const url=fitUrl(),at=fitLast();
+  sheet('<h2>Fitbit sync</h2>'+intro+(msg?'<p style="font-size:13px;color:var(--good)">'+esc(msg)+'</p>':'')+
+   '<label class="fld"><span>Your private health link</span><input type="text" readonly id="fiturl" value="'+esc(url)+'" aria-label="Health link"></label>'+
+   '<div class="row wrap" style="margin:10px 0 6px"><button class="btn pri" data-x="fitcopy" id="fitcopy">Copy link</button><button class="btn" data-x="fitreset">Make a new link</button></div>'+
+   '<p class="muted" id="fitlast" style="font-size:13px;margin:0 0 14px" data-fit-last="'+at+'">'+(at?'Last sync: '+esc(agoText(at)):'No sync yet.')+'</p>'+
+   '<div class="lbl" style="margin-bottom:6px">Set it up once</div><ol class="xol" id="fitguide">'+FIT_GUIDE.map(x=>'<li><b>'+x[0]+'.</b> '+x[1]+'</li>').join('')+'</ol>'+
+   '<p class="faint" style="font-size:12px">'+FIT_NOTE+' <b>Make a new link</b> stops the old one working; change the link inside the shortcut too.</p>'+
+   '<button class="btn" data-act="sheetclose">Close</button>');
+}
+async function fitCopy(){
+  const u=fitUrl(),i=xq('#fiturl'),b=xq('#fitcopy');let ok=false;
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(u);ok=true}}catch(e){}
+  if(!ok&&i){try{i.focus();i.select();i.setSelectionRange(0,u.length);ok=!!(document.execCommand&&document.execCommand('copy'))}catch(e){}}
+  if(ok){if(b){b.textContent='Copied';setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},2500)}toast('Link copied',{noUndo:true})}
+  else{if(i){i.focus();i.select()}toast('Could not copy. The link is selected: press and hold, then Copy.',{noUndo:true})}
+}
+
 /* ---------- menu additions ---------- */
 function xMenu(){
-  return '<button class="btn" data-x="rem">Reminders</button><button class="btn" data-x="cloud">Cloud sync</button><button class="btn" data-x="sem">Semester setup</button><button class="btn" data-x="calfeed">Calendar feed</button><button class="btn" data-x="install">Install on this device</button>';
+  return '<button class="btn" data-x="rem">Reminders</button><button class="btn" data-x="cloud">Cloud sync</button><button class="btn" data-x="sem">Semester setup</button><button class="btn" data-x="calfeed">Calendar feed</button><button class="btn" data-x="fitfeed">Fitbit sync</button><button class="btn" data-x="install">Install on this device</button>';
 }
 
 /* ---------- events ---------- */
@@ -751,6 +799,9 @@ document.addEventListener('click',async ev=>{
   if(a==='wizdone'){XS.wiz=null;closeSheet();return}
   if(a==='install'){installSheet();return}
   if(a==='calfeed'){calSheet();return}
+  if(a==='fitfeed'){fitSheet();return}
+  if(a==='fitcopy'){fitCopy();return}
+  if(a==='fitreset'){if(!confirm('Make a new link? The old one stops working and you must paste the new one into the shortcut.'))return;LD.write('meta','health-link',{token:fitNewToken(),at:Date.now()});fitSheet('New link made. The old one no longer works.');return}
   if(a==='calcopy'){const u=calUrl();try{await navigator.clipboard.writeText(u);toast('Link copied',{noUndo:true})}catch(e){const i=xq('#calurl');if(i){i.select();document.execCommand&&document.execCommand('copy')}toast('Link selected. Copy it from the box.',{noUndo:true})}return}
   if(a==='calreset'){if(!confirm('Make a new link? The old one stops working and you subscribe again with the new one.'))return;saveCfg({calToken:calNewToken()});calPublish();calSheet('New link made. The old one no longer works.');return}
   if(a==='doinstall'){if(deferredInstall){deferredInstall.prompt();deferredInstall=null}closeSheet();return}
@@ -887,7 +938,7 @@ settingsSheet=function(){
   const ck=(k,on,l)=>'<label class="chip"><input type="checkbox" data-change="'+k+'"'+(on?' checked':'')+'>'+l+'</label>';
   sheet('<h2>Menu and settings</h2><div class="stack">'+
    '<button class="btn" data-act="widgets">Open widget view</button><button class="btn" data-act="gotolife">Career, goals, net worth and more</button>'+
-   g('Account','<button class="btn" data-x="cloud">Cloud sync</button><button class="btn" data-x="calfeed">Calendar feed</button>')+
+   g('Account','<button class="btn" data-x="cloud">Cloud sync</button><button class="btn" data-x="calfeed">Calendar feed</button><button class="btn" data-x="fitfeed">Fitbit sync</button>')+
    g('Reminders','<button class="btn" data-x="rem">Reminders</button>')+
    g('Agents','<button class="btn" data-x="agents">Agent status'+(agentProblem()?' · a problem to look at':'')+'</button>')+
    g('Appearance','<button class="btn" data-act="lookopen">Appearance: scene, motion, Today cards</button><button class="btn" data-act="hues">Tab colours</button>'+ck('fx',cfg.fx!==false,'Celebrations and haptics'))+

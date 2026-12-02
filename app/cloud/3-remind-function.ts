@@ -1,11 +1,11 @@
 // @ts-nocheck
 // SUPABASE SETTING: turn "Verify JWT" OFF for this function (Edge Functions > remind > Details). Publishable keys are not JWTs;
 // the function checks the x-app-secret header itself for everything that reads or writes data.
-// The GET endpoints (the push public key, and the calendar feed at ?cal=<secret link token>) are intentionally public.
+// The GET endpoints (the push public key, and the calendar feed at ?cal=<secret link token>) and the POST ?health=<secret link token> are intentionally public.
 // Life Dashboard: push reminders. Supabase > Edge Functions > new function named "remind". Paste this whole file.
 // Secrets it needs (Edge Functions > Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, APP_SECRET.
 // It does four jobs: hands the app its push key, serves the calendar feed, sends due reminders every 5 minutes, and lets the Drive backup script read and write.
-// The two marked regions below are copies of app/reminders-core.js and app/cal-core.js. Do not edit them here:
+// The three marked regions below are copies of app/reminders-core.js, app/cal-core.js and app/health-core.js. Do not edit them here:
 // edit those files, then run `python3 tools/synccore.py` to copy them in again.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -139,6 +139,41 @@ function build(items,opts){
 return {build,nextOcc,esc,fold,todayIn,isYmd};
 })();
 // END cal-core.js
+// BEGIN health-core.js
+const HealthCore = (() => {
+function num(v){
+  if(typeof v==='number')return isFinite(v)?v:null;
+  if(typeof v!=='string')return null;
+  const m=v.match(/-?\d[\d,]*(?:\.\d+)?|-?\.\d+/);if(!m)return null;
+  let s=m[0];
+  if(/^-?\d+,\d{1,2}$/.test(s))s=s.replace(',','.');else s=s.replace(/,/g,'');
+  const n=parseFloat(s);return isFinite(n)?n:null;
+}
+const ymd=v=>{const m=/^(\d{4}-\d{2}-\d{2})/.exec(String(v==null?'':v).trim());return m?m[1]:null};
+function day(o){
+  if(!o||typeof o!=='object')return null;
+  const d=ymd(o.date);if(!d)return null;
+  const r={date:d};
+  ['steps','sleepMin','restHR','activeKcal','weight'].forEach(k=>{const n=num(o[k]);if(n!=null)r[k]=n});
+  if(r.sleepMin==null&&o.sleepHours!=null){const h=num(o.sleepHours);if(h!=null)r.sleepMin=Math.round(h*60)}
+  return r;
+}
+function workout(o){
+  if(!o||typeof o!=='object'||!o.type||!o.start)return null;
+  const r={type:String(o.type).slice(0,60),start:String(o.start).slice(0,40)};
+  ['min','km','kcal'].forEach(k=>{const n=num(o[k]);if(n!=null)r[k]=n});
+  return r;
+}
+function normalize(body){
+  const out={days:[],workouts:[]};if(!body||typeof body!=='object')return out;
+  if(Array.isArray(body.days))body.days.slice(0,14).forEach(x=>{const d=day(x);if(d)out.days.push(d)});
+  else{const d=day(body);if(d)out.days.push(d)}
+  if(Array.isArray(body.workouts))body.workouts.slice(0,30).forEach(x=>{const w=workout(x);if(w)out.workouts.push(w)});
+  return out;
+}
+return {normalize,num};
+})();
+// END health-core.js
 
 const SEP = "\t";
 function unflat(fl: Record<string, unknown>) {
@@ -174,6 +209,21 @@ Deno.serve(async (req) => {
       return new Response(ics, { headers: { ...cors, "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "max-age=900" } });
     }
     return json({ publicKey: pub });
+  }
+  // Health sync: the iPhone Shortcut posts yesterday's numbers to ?health=<secret link token>. The token is the only credential. The body is never logged.
+  const health = new URL(req.url).searchParams.get("health");
+  if (health !== null) {
+    if (req.method !== "POST" || !/^[A-Za-z0-9_-]{20,64}$/.test(health)) return json({ error: "not found" }, 404);
+    const raw = await req.text();
+    if (raw.length > 65536) return json({ error: "too large" }, 413);
+    let parsed: any = null;
+    try { parsed = JSON.parse(raw); } catch { return json({ error: "Body must be JSON" }, 400); }
+    const norm = HealthCore.normalize(parsed);
+    if (!norm.days.length && !norm.workouts.length) return json({ error: "No usable day in the body. Check the date (yyyy-MM-dd) and the numbers." }, 400);
+    const { data, error } = await service().rpc("service_health", { p_token: health, p_payload: norm });
+    if (error) return json({ error: "Could not save" }, 500);
+    if (!data) return json({ error: "not found" }, 404);
+    return json(data, data.ok === false ? 400 : 200);
   }
   const secret = Deno.env.get("APP_SECRET") ?? "";
   if (!secret || req.headers.get("x-app-secret") !== secret) return json({ error: "forbidden" }, 403);

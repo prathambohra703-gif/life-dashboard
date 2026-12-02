@@ -48,7 +48,7 @@ begin
   -- (d) other agents: too old, or reported ok = false
   for r in select id, (flat->>'at')::numeric as at, flat->>'ok' as ok, flat->>'summary' as summary from public.records
            where col='meta' and id like 'agent-%' and id<>'agent-health' and not (flat ? '$del') loop
-    lim := case r.id when 'agent-paper' then 36 when 'agent-outlook' then 36 when 'agent-lawfeed' then 36 when 'agent-scribe' then 36
+    lim := case r.id when 'agent-paper' then 36 when 'agent-outlook' then 36 when 'agent-lawfeed' then 36 when 'agent-scribe' then 36 when 'agent-fitbit' then 36
                      when 'agent-sunday' then 240 when 'agent-cfa' then 240 when 'agent-monthend' then 840 when 'agent-journal' then 840 else null end;
     continue when lim is null or (r.id='agent-scribe' and today < date '2027-02-01');
     age_h := (nowms-r.at)/3600000;

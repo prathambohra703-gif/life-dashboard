@@ -33,6 +33,32 @@
     const open=box.hidden;box.hidden=!open;t.setAttribute('aria-expanded',String(open));
   },true);
 
+
+  /* ---------- Fitbit numbers (synced by the iPhone Shortcut): sleep line, Recovery card ---------- */
+  const fitHM=m=>{m=Math.round(+m||0);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m'};
+  /* the shortcut files last night's sleep under yesterday's date, so today falls back to yesterday */
+  function fitSleep(d){
+    const a=+day(d).sleepMin;if(a>=30)return a;
+    if(d===todayStr()){const b=+day(addDays(d,-1)).sleepMin;if(b>=30)return b}
+    return null;
+  }
+  const fitVals=(d,n,k,lo)=>{const o=[];for(let i=0;i<n;i++){const v=+day(addDays(d,-i))[k];if(v>=lo)o.push(v)}return o};
+  const fitAvg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  function recoveryCard(){
+    const t=todayStr(),sl=fitSleep(t),sa=fitAvg(fitVals(t,7,'sleepMin',30)),h7=fitVals(t,7,'restHR',25),h0=fitAvg(h7);
+    const hp=[];for(let i=7;i<14;i++){const v=+day(addDays(t,-i)).restHR;if(v>=25)hp.push(v)}
+    const hl=h7.length?+day(addDays(t,-[0,1,2,3,4,5,6].find(i=>+day(addDays(t,-i)).restHR>=25))).restHR:null;
+    const ak=[0,1].map(i=>+day(addDays(t,-i)).activeKcal).find(v=>v>0)||null;
+    if(sl==null&&hl==null&&!ak)return '';
+    const hp0=fitAvg(hp),dl=(h0!=null&&hp0!=null)?Math.round(h0-hp0):null;
+    const trend=dl==null?'':dl===0?'Steady against the week before':(dl<0?'Down ':'Up ')+Math.abs(dl)+' bpm on the week before';
+    const cell=(l,v,sub)=>'<div><div class="lbl">'+l+'</div><div class="mono" style="font-size:20px;font-weight:600">'+v+'</div><div class="faint" style="font-size:12px">'+sub+'</div></div>';
+    return '<section class="card" data-bd="recovery"><h2>Recovery<small>from your Fitbit</small></h2><div class="fgrid">'+
+      cell('Sleep last night',sl!=null?fitHM(sl):'–','')+cell('7-day sleep average',sa!=null?fitHM(sa):'–','')+
+      cell('Resting heart rate',hl!=null?hl+' bpm':'–',esc(trend))+cell('Active energy',ak?Math.round(ak).toLocaleString('en-IN')+' kcal':'–','')+'</div></section>';
+  }
+  window.FIT={sleep:fitSleep,hm:fitHM,sleepLine:d=>{const m=fitSleep(d);return m!=null?'<p class="muted" data-td="sleepline" style="font-size:13px;margin:var(--s2) 0 0">Sleep '+fitHM(m)+'</p>':''}};
+
   /* ---------- "Did something else": activities that stand in for (or add to) the planned workout ---------- */
   const ACT_CHIPS=['Run','Walk','Swim','Cycle','Football','Pickleball','Badminton','Yoga','Home workout'];
   const ACT_MET={run:9.8,walk:3.5,swim:6,cycle:7.5,football:7,pickleball:4.5,badminton:5.5,yoga:2.5,'home workout':5};
@@ -88,7 +114,7 @@
     }
     o+='<h2>'+(rest?'Rest day':esc(plan.name))+'<small>'+(L.some(e=>e.replaces)?'swapped':'activity')+'</small></h2><div class="list">';
     L.forEach(e=>{
-      const t=e.replaces?esc(e.replaces)+' → swapped for '+actText(e):'Extra · '+actText(e);
+      const t=(e.replaces?esc(e.replaces)+' → swapped for '+actText(e):'Extra · '+actText(e))+(e.src==='fitbit'?' <span class="pill" data-tag="fitbit" style="margin-left:6px;padding:2px 8px">Fitbit</span>':'');
       o+='<div class="li" style="display:block"><div style="font-weight:600;overflow-wrap:anywhere">'+t+'</div>'+
         '<div class="muted" style="font-size:12px;margin:2px 0 8px">'+(e.kcal?(e.kcalEst?'about ':'')+Math.round(e.kcal)+' kcal':'')+(e.intensity?(e.kcal?' · ':'')+esc(e.intensity):'')+(e.note?' · '+esc(e.note):'')+'</div>'+
         '<div class="row wrap">'+btn('actedit','Edit','sm',' data-id="'+esc(e.id)+'"')+btn('actundo','Undo','sm',' data-id="'+esc(e.id)+'"')+'</div></div>';
@@ -205,7 +231,7 @@
     if(cardio&&plan.cardio)cardio=cardio.replace('</h2>','</h2><p style="margin:0 0 12px;font-size:14px">'+esc(plan.cardio)+'</p>');
     const at=actTotals(d);
     if(cardio&&at.n)cardio=cardio.replace('</h2>','</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Plus '+at.min+' min from activities'+(at.kcal?' (about '+Math.round(at.kcal)+' kcal)':'')+'. Cardio total '+((+dd.cardioMin||0)+at.min)+' min.</p>');
-    return hero+seg('train')+dateNav()+swapCard(d,plan,rest)+notes+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
+    return hero+seg('train')+dateNav()+swapCard(d,plan,rest)+notes+recoveryCard()+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
       '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prCard())+quiet(libCard2())+'</div></div>';
   }
 

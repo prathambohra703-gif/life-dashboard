@@ -3,12 +3,13 @@ import {PGlite} from '@electric-sql/pglite';
 import http from 'node:http';import fs from 'node:fs';import vm from 'node:vm';
 /* the real feed builder, the same file the cloud function inlines */
 vm.runInThisContext(fs.readFileSync(new URL('../../app/cal-core.js',import.meta.url),'utf8'));const CalCore=globalThis.CalCore;
+vm.runInThisContext(fs.readFileSync(new URL('../../app/health-core.js',import.meta.url),'utf8'));const HealthCore=globalThis.HealthCore;
 const pg=new PGlite();
 await pg.exec(`create schema auth; create table auth.users(id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
 create role authenticated; create role anon; create role service_role;`);
 await pg.exec(fs.readFileSync(new URL('../../app/cloud/1-database.sql',import.meta.url),'utf8'));
-const USERS={'test@example.com':{pw:'pw',id:'11111111-1111-1111-1111-111111111111'},'looksync@example.com':{pw:'pw',id:'22222222-2222-2222-2222-222222222222'}};
+const USERS={'test@example.com':{pw:'pw',id:'11111111-1111-1111-1111-111111111111'},'looksync@example.com':{pw:'pw',id:'22222222-2222-2222-2222-222222222222'},'fit@example.com':{pw:'pw',id:'33333333-3333-3333-3333-333333333333'}};
 for(const [em,u] of Object.entries(USERS))await pg.query('insert into auth.users values($1,$2)',[u.id,em]);
 let down=false;
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'});res.end(JSON.stringify(obj))};
@@ -17,10 +18,22 @@ http.createServer((req,res)=>{
   if(req.method==='OPTIONS')return send(res,200,{});
   let b='';req.on('data',d=>b+=d);req.on('end',()=>{chain=chain.then(async()=>{
     try{
-      const u=new URL(req.url,'http://x');const body=b?JSON.parse(b):{};
+      const u=new URL(req.url,'http://x');const body=u.searchParams.get('health')!==null?{}:(b?JSON.parse(b):{});
       if(u.pathname==='/__down'){down=body.down;return send(res,200,{down})}
       if(u.pathname==='/__dump'){const r=await pg.query('select col,id,flat,ft,seq from records order by seq');return send(res,200,r.rows)}
       if(down){res.destroy();return}
+      /* Fitbit sync: same steps as the function (token format, 64 KB, normalise), then the real service_health SQL */
+      if(u.pathname==='/functions/v1/remind'&&u.searchParams.get('health')!==null){
+        const ht=u.searchParams.get('health');
+        if(req.method!=='POST'||!/^[A-Za-z0-9_-]{20,64}$/.test(ht))return send(res,404,{error:'not found'});
+        if(b.length>65536)return send(res,413,{error:'too large'});
+        let pj;try{pj=JSON.parse(b)}catch(e){return send(res,400,{error:'Body must be JSON'})}
+        const norm=HealthCore.normalize(pj);
+        if(!norm.days.length&&!norm.workouts.length)return send(res,400,{error:'No usable day in the body.'});
+        const r=await pg.query('select service_health($1,$2::jsonb) as r',[ht,JSON.stringify(norm)]);
+        const out=r.rows[0].r;if(!out)return send(res,404,{error:'not found'});
+        return send(res,out.ok===false?400:200,out);
+      }
       if(u.pathname==='/functions/v1/remind'&&req.method==='GET'){
         const cal=u.searchParams.get('cal');
         if(cal===null)return send(res,200,{publicKey:''});
