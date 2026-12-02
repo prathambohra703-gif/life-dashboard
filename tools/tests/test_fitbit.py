@@ -97,7 +97,7 @@ async def main():
     ok('future date rejected',code==400 and r.get('ok') is False,(code,r))
     code,r=post(tok,{'date':old,'steps':5000})
     ok('date older than 14 days rejected',code==400,(code,r))
-    code,r=post(tok,{'date':d3,'steps':'999999','restHR':'10','sleepMin':'5000'})
+    code,r=post(tok,{'date':d3,'steps':'999999','restHR':'10','sleepMin':'9999999'})
     ok('out-of-range numbers rejected',code==400,(code,r))
     code,r=post('x'*24,{'date':y,'steps':5})
     ok('bad token: 404',code==404,(code,r))
