@@ -146,6 +146,7 @@
 '@keyframes ppin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
 '@media (prefers-reduced-motion:no-preference){.pp-sheet>*{animation:ppin .6s cubic-bezier(.2,.7,.2,1) both}.pp-sheet>*:nth-child(2){animation-delay:.05s}.pp-sheet>*:nth-child(3){animation-delay:.1s}.pp-sheet>*:nth-child(4){animation-delay:.15s}.pp-sheet>*:nth-child(5){animation-delay:.2s}.pp-sheet>*:nth-child(6){animation-delay:.25s}#paper{animation:ppfade .25s ease both}@keyframes ppfade{from{opacity:0}to{opacity:1}}}',
 'html.pp-lock,html.pp-lock body{overflow:hidden}',
+'html.pp-lock .toast{z-index:400}',
 '@page{size:A4;margin:10mm}',
 '@media print{',
  'html,body{background:#fff!important;height:auto!important;overflow:visible!important}',
@@ -316,7 +317,7 @@
     const idxW=(rv.length?'<li><a class="pp-jump" href="#" data-pp="jump" data-t="pp-review" style="--c:var(--pp-gold)"><i></i><b>Week in review</b><span>'+rv.length+'</span></a></li>':'')+(ah.length?'<li><a class="pp-jump" href="#" data-pp="jump" data-t="pp-ahead" style="--c:var(--pp-gold)"><i></i><b>Week ahead</b><span>'+ah.length+'</span></a></li>':'');
     const idxAll=W?idxW+idx:idx;
     const m=mode();
-    return '<div class="pp-bar"><span class="pp-bt">'+title+'</span><button data-pp="mode" aria-label="Switch reading mode">'+(m==='night'?'Day':'Night')+'</button><button data-pp="print">Save as PDF</button><button class="pri" data-pp="close">Close</button></div>'+
+    return '<div class="pp-bar"><span class="pp-bt">'+title+'</span><button data-pp="mode" aria-label="Switch reading mode">'+(m==='night'?'Day':'Night')+'</button><button data-pp="print" data-d="'+d+'">Save as PDF</button><button class="pri" data-pp="close">Close</button></div>'+
       '<div class="pp-sheet'+(W?' pp-sun':'')+'" role="document"><header class="pp-mast"><h1>'+title+'</h1><div class="pp-ed" data-pp="edition">Vol. I · No. '+ed+' · '+esc(longDate(d))+(W&&W.range?' · <span class="pp-wk-r">Week of '+esc(W.range)+'</span>':'')+' · '+mins+' min read</div></header>'+
       mkAll+q+
       (idxAll?'<nav class="pp-index" data-pp="index" aria-label="In this edition"><h2>In this edition</h2><ul>'+idxAll+'</ul></nav>':'')+
@@ -340,12 +341,119 @@
     el.className='pp-'+mode();el.innerHTML=sheet(d);document.body.appendChild(el);document.documentElement.classList.add('pp-lock');
     el.scrollTop=0;const b=el.querySelector('[data-pp=close]');try{b&&b.focus({preventScroll:true})}catch(e){}
   }
+  /* ---------- Save as PDF (real file on every device; window.print does nothing in an iPhone home-screen app) ---------- */
+  const PRINT_CSS=CSS.slice(CSS.indexOf('@media print{')+13,-1);
+  const loadJs=src=>new Promise((ok,no)=>{
+    const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('load '+src))};document.head.appendChild(s);
+  });
+  async function libs(){
+    if(!(window.jspdf&&window.jspdf.jsPDF))await loadJs('vendor/jspdf.umd.min.js');
+    if(!window.html2canvas)await loadJs('vendor/html2canvas.min.js');
+  }
+  /* the paper laid out exactly as the print CSS does, in a hidden A4-width page of its own (live page untouched, always day colours) */
+  function pdfFrame(el){
+    return new Promise((ok,no)=>{
+      const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+      f.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1400px;border:0;opacity:0;pointer-events:none';
+      f.onload=async()=>{
+        try{
+          const d=f.contentDocument;
+          [...document.querySelectorAll('link[rel=stylesheet],style')].forEach(n=>{if(n.id!=='pp-css')d.head.appendChild(n.cloneNode(true))});
+          const st=d.createElement('style');
+          st.textContent=CSS.slice(0,CSS.indexOf('@media print{'))+'html,body{margin:0;padding:0;background:#fff!important;height:auto!important;overflow:visible!important;width:794px}body{padding:0 10mm;box-sizing:border-box}'+PRINT_CSS.replace('body>*:not(#paper){display:none!important}','')+'#paper{width:auto!important}.pp-bar{display:none!important}.pp-gist:first-letter{font-size:inherit!important;float:none!important;line-height:inherit!important;padding:0!important;margin:0!important;color:inherit!important;font-weight:inherit!important}';
+          d.head.appendChild(st);
+          const c=el.cloneNode(true);c.classList.remove('pp-night');c.classList.add('pp-day');c.removeAttribute('role');c.removeAttribute('aria-modal');
+          d.body.appendChild(c);
+          try{await Promise.race([d.fonts.ready,new Promise(r=>setTimeout(r,2500))])}catch(e){}
+          await new Promise(r=>setTimeout(r,50));
+          ok({f,d,c});
+        }catch(e){f.remove();no(e)}
+      };
+      f.srcdoc='<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
+      document.body.appendChild(f);
+    });
+  }
+  const PXMM=794/210,PAGE_H=297,MARG=10;
+  async function makePdf(d){
+    await libs();
+    const {jsPDF}=window.jspdf,r=rec('paper-'+d),sun=isSun(r);
+    const {f,d:doc,c}=await pdfFrame(document.getElementById('paper'));
+    try{
+      const body=doc.body,H=Math.ceil(body.scrollHeight),top0=body.getBoundingClientRect().top;
+      const canvas=await window.html2canvas(body,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:794,windowHeight:H,width:794,height:H,scrollX:0,scrollY:0,onclone:cd=>{const z=cd.createElement('style');z.textContent='*,*:before,*:after{animation:none!important;transition:none!important}';cd.head.appendChild(z)}});
+      const k=canvas.width/794,avail=(PAGE_H-2*MARG)*PXMM;
+      const B=n=>n.getBoundingClientRect().bottom-top0;
+      const content=Math.max(...[...c.querySelectorAll('.pp-sheet')].map(B));
+      const end=Math.min(H,Math.ceil(content)+4);
+      /* page cuts: forced after the week block (Sunday), then at the last whole block that fits */
+      const marks=[...c.querySelectorAll('.pp-week,.pp-wsec,.pp-mast,.pp-mk,.pp-quote,.pp-nh,.pp-lead,.pp-side>section')].filter(n=>!n.closest('.pp-secs')&&n.offsetHeight).map(B).sort((a,b)=>a-b);
+      const cuts=[0],first=c.querySelector('.pp-week');
+      let y=0;
+      if(sun&&first){y=B(first)+1;cuts.push(y)}
+      for(let guard=0;guard<6;guard++){
+        if(end-y<=avail*1.12)break;
+        const fit=marks.filter(m=>m>y+avail*.4&&m<=y+avail);
+        y=fit.length?fit[fit.length-1]+1:y+avail;cuts.push(y);
+      }
+      cuts.push(end);
+      const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+      const links=[...c.querySelectorAll('a[href]')].filter(a=>/^https?:/i.test(a.getAttribute('href')||''));
+      for(let i=0;i<cuts.length-1;i++){
+        const y0=cuts[i],y1=cuts[i+1],h=y1-y0,s=Math.min(1,avail/h);
+        const sl=document.createElement('canvas');sl.width=canvas.width;sl.height=Math.max(1,Math.round(h*k));
+        const g=sl.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,sl.width,sl.height);g.drawImage(canvas,0,Math.round(y0*k),canvas.width,sl.height,0,0,canvas.width,sl.height);
+        if(i)pdf.addPage('a4','portrait');
+        const w=210*s,hh=h/PXMM*s,x0=(210-w)/2;
+        pdf.addImage(sl.toDataURL('image/jpeg',.92),'JPEG',x0,MARG,w,hh,undefined,'FAST');
+        links.forEach(a=>{for(const q of a.getClientRects()){
+          const t=q.top-top0,mid=t+q.height/2;
+          if(mid<y0||mid>=y1||q.width<2)continue;
+          pdf.link(x0+q.left/PXMM*s,MARG+(t-y0)/PXMM*s,q.width/PXMM*s,q.height/PXMM*s,{url:a.href});
+        }});
+      }
+      const x=parse(d),name=(sun?'The Sunday Brief':'The Daily Brief')+' – '+x.getDate()+' '+MON3[x.getMonth()]+' '+x.getFullYear();
+      pdf.setProperties({title:name});
+      return {blob:pdf.output('blob'),name};
+    }finally{f.remove()}
+  }
+  async function deliver(blob,name){
+    const file=new File([blob],name+'.pdf',{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+      try{await navigator.share({files:[file],title:name});return 'shared'}
+      catch(e){
+        if(e&&e.name==='AbortError')return 'cancelled';
+        if(e&&e.name==='NotAllowedError')return {file,name}; /* the tap expired while the PDF was being made: ask for one more tap */
+        throw e;
+      }
+    }
+    const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name+'.pdf';a.style.display='none';document.body.appendChild(a);a.click();
+    setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);return 'downloaded';
+  }
+  async function savePdf(b){
+    if(b.disabled)return;
+    if(b._pend){ /* second tap: share the finished file straight away */
+      const p=b._pend;b._pend=null;b.textContent='Save as PDF';
+      try{await navigator.share({files:[p.file],title:p.name})}catch(e){if(!e||e.name!=='AbortError'){try{toast('Could not share the PDF.')}catch(x){}}}
+      return;
+    }
+    b.disabled=true;b.textContent='Making PDF…';
+    try{
+      const o=await makePdf(b.dataset.d),res=await deliver(o.blob,o.name);
+      if(res&&res.file){b._pend=res;b.textContent='Tap to save PDF'}
+    }catch(e){
+      try{console.warn('pdf',e)}catch(x){}
+      try{toast('Could not make the PDF, opened print instead.')}catch(x){}
+      try{window.print()}catch(x){}
+    }
+    b.disabled=false;if(!b._pend)b.textContent='Save as PDF';
+  }
+
   document.addEventListener('click',ev=>{
     const b=ev.target.closest&&ev.target.closest('[data-pp]');if(!b)return;
     const a=b.dataset.pp;
     if(a==='open')open(b.dataset.d);
     else if(a==='close')close();
-    else if(a==='print')window.print();
+    else if(a==='print')savePdf(b);
     else if(a==='mode'){
       const el=document.getElementById('paper');if(!el)return;
       const n=el.classList.contains('pp-night')?'day':'night';

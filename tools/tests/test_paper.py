@@ -174,6 +174,45 @@ async def main():
     n=len(re.findall(rb'/Type\s*/Page[^s]',pdf))
     ok('sunday print: two A4 pages at most',1<n<=2,n)
     await c.close()
+    # ---------- Save as PDF: a real file ----------
+    async def grab_pdf(sun,night=False):
+        c=await b.new_context(viewport={'width':1366,'height':900},timezone_id='Asia/Kolkata',accept_downloads=True);p=await c.new_page();ev=p.evaluate;p.errs=[]
+        p.on('pageerror',lambda e:p.errs.append(str(e)))
+        await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
+        await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30')
+        if sun:await put_sun(p,SUN)
+        else:await ev("LD.write('meta','paper-'+todayStr(),%s)"%json.dumps({**PAPER,'date':'2026-12-02'}));await p.wait_for_timeout(300)
+        await ev("state.view='today';render()");await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(300)
+        if night:await ev("document.getElementById('paper').classList.replace('pp-day','pp-night')||document.getElementById('paper').classList.add('pp-night')")
+        loaded0=await ev("!!window.html2canvas")
+        btn=p.locator('#paper [data-pp=print]')
+        async with p.expect_download(timeout=60000) as dl:
+            await btn.click()
+            await p.wait_for_timeout(100)
+            mid=(await btn.text_content(),await btn.is_disabled())
+        d=await dl.value;path=await d.path();data=open(path,'rb').read()
+        await p.wait_for_function("document.querySelector('#paper [data-pp=print]').textContent==='Save as PDF'",timeout=10000)
+        after=(await btn.text_content(),await btn.is_disabled())
+        still_night=await ev("document.getElementById('paper').classList.contains('pp-night')")
+        iframes=await ev("document.querySelectorAll('iframe').length")
+        res=dict(data=data,name=d.suggested_filename,loaded0=loaded0,mid=mid,after=after,night=still_night,iframes=iframes,errs=p.errs)
+        await c.close();return res
+    pages=lambda d:len(re.findall(rb'/Type\s*/Page[^s]',d))
+    w=await grab_pdf(False)
+    ok('pdf: libraries are not loaded until the button is tapped',w['loaded0']==False)
+    ok('pdf weekday: real PDF, one page, under 3 MB',w['data'][:5]==b'%PDF-' and pages(w['data'])==1 and 60_000<len(w['data'])<3_000_000,(pages(w['data']),len(w['data'])))
+    ok('pdf weekday: file name uses the paper date',w['name']=='The Daily Brief – 2 Dec 2026.pdf',w['name'])
+    ok('pdf weekday: headline links are link annotations',b'/URI' in w['data'] and b'example.com/b' in w['data'])
+    ok('pdf: button shows Making PDF and is disabled, then resets',w['mid']==('Making PDF…',True) and w['after']==('Save as PDF',False),(w['mid'],w['after']))
+    ok('pdf: no leftover frame, no page errors',w['iframes']==0 and not w['errs'],w['errs'])
+    os.makedirs('/tmp/ld-pdf',exist_ok=True);open('/tmp/ld-pdf/weekday.pdf','wb').write(w['data'])
+    sdat=await grab_pdf(True)
+    ok('pdf sunday: PDF with 2 pages at most and a /URI link',sdat['data'][:5]==b'%PDF-' and 1<=pages(sdat['data'])<=2 and b'/URI' in sdat['data'],pages(sdat['data']))
+    ok('pdf sunday: file name',sdat['name'].startswith('The Sunday Brief – ') and sdat['name'].endswith(' 2026.pdf'),sdat['name'])
+    open('/tmp/ld-pdf/sunday.pdf','wb').write(sdat['data'])
+    nt=await grab_pdf(False,night=True)
+    ok('pdf from night mode: still night afterwards (live page untouched)',nt['night'] and nt['data'][:5]==b'%PDF-' and pages(nt['data'])==1)
+    open('/tmp/ld-pdf/night.pdf','wb').write(nt['data'])
     # automatic night edition by clock
     for hh,want in ((6,True),(12,False),(21,True)):
         c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata');p=await c.new_page();ev=p.evaluate
