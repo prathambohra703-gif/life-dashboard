@@ -213,6 +213,28 @@ async def main():
     nt=await grab_pdf(False,night=True)
     ok('pdf from night mode: still night afterwards (live page untouched)',nt['night'] and nt['data'][:5]==b'%PDF-' and pages(nt['data'])==1)
     open('/tmp/ld-pdf/night.pdf','wb').write(nt['data'])
+    # ---------- Save as PDF: share sheet only on phones/tablets ----------
+    STUB="window.__sh=[];navigator.canShare=()=>true;navigator.share=async d=>{window.__sh.push(1)};"
+    async def share_case(ua,touch):
+        c=await b.new_context(viewport={'width':1366,'height':900},timezone_id='Asia/Kolkata',accept_downloads=True,user_agent=ua);p=await c.new_page();ev=p.evaluate
+        await c.add_init_script("Object.defineProperty(navigator,'maxTouchPoints',{get:()=>%d});"%touch+STUB)
+        await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
+        await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30')
+        await ev("LD.write('meta','paper-'+todayStr(),%s)"%json.dumps({**PAPER,'date':'2026-12-02'}));await p.wait_for_timeout(300)
+        await ev("state.view='today';render()");await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(300)
+        got=[]
+        p.on('download',lambda d:got.append(d.suggested_filename))
+        await p.locator('#paper [data-pp=print]').click()
+        await p.wait_for_function("document.querySelector('#paper [data-pp=print]').textContent==='Save as PDF'",timeout=60000)
+        await p.wait_for_timeout(500)
+        r=dict(dl=list(got),sh=await ev("window.__sh.length"),toast=await ev("document.body.textContent.includes('Saved to Downloads')"))
+        await c.close();return r
+    mac=await share_case('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',0)
+    ok('pdf desktop Mac Safari: downloads, share sheet not used, toast shown',mac['dl']==['The Daily Brief – 2 Dec 2026.pdf'] and mac['sh']==0 and mac['toast'],mac)
+    iph=await share_case('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',5)
+    ok('pdf iPhone: share sheet used, no download',iph['sh']==1 and iph['dl']==[],iph)
+    ipad=await share_case('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',5)
+    ok('pdf iPadOS (reports Macintosh, touch): share sheet used',ipad['sh']==1 and ipad['dl']==[],ipad)
     # automatic night edition by clock
     for hh,want in ((6,True),(12,False),(21,True)):
         c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata');p=await c.new_page();ev=p.evaluate

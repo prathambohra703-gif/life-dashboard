@@ -418,7 +418,8 @@
   }
   async function deliver(blob,name){
     const file=new File([blob],name+'.pdf',{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    const mobileShare=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1); /* share sheet only on phones/tablets; desktop saves to Downloads */
+    if(mobileShare&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
       try{await navigator.share({files:[file],title:name});return 'shared'}
       catch(e){
         if(e&&e.name==='AbortError')return 'cancelled';
@@ -427,7 +428,7 @@
       }
     }
     const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name+'.pdf';a.style.display='none';document.body.appendChild(a);a.click();
-    setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);return 'downloaded';
+    setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},1000);return 'downloaded';
   }
   async function savePdf(b){
     if(b.disabled)return;
@@ -440,6 +441,7 @@
     try{
       const o=await makePdf(b.dataset.d),res=await deliver(o.blob,o.name);
       if(res&&res.file){b._pend=res;b.textContent='Tap to save PDF'}
+      else if(res==='downloaded'){try{toast('Saved to Downloads')}catch(x){}}
     }catch(e){
       try{console.warn('pdf',e)}catch(x){}
       try{toast('Could not make the PDF, opened print instead.')}catch(x){}
