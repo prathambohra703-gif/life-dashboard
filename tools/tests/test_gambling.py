@@ -225,6 +225,39 @@ async def main():
     ok('confirm sets skipUntil to the end of the month on checked rules only',await ev("C().recurring.find(r=>r.id==='rA').skipUntil")=='2026-12-31' and await ev("C().recurring.find(r=>r.id==='rB').skipUntil")==None)
     ok('entries before the chosen date no longer count in balances',await ev("(()=>{addEntry({type:'txn',kind:'expense',amount:999,category:'Food',account:'cash',note:'old',date:'2026-11-20'});const a=C().accounts.find(x=>x.id==='cash');const b=accountBal(a).b;return b===0||b===(a.opening||0)})()"))
     ok('poker balance uses the new opening',await ev("(()=>{const r=gbOverall().rows.find(r=>r.g.id==='poker');return r.balance===700+r.all})()"))
+    # ---- how a balance was built (tap a person row)
+    await c.close()
+    c,p=await fresh_at(b);ev=p.evaluate;T=lambda sel:p.inner_text(sel)
+    await ev("""()=>{
+      const E=(id,o)=>LD.write('entries',id,{ts:Date.now(),...o});
+      LD.write('config','main',{...(LD.read?LD.read('config','main'):{}),games:[...(C().games||[]),{id:'pickleball',name:'Pickleball'}]});
+      E('a1',{type:'owe',person:'Adit',amount:3250,game:'fifa',date:'2026-12-01',note:'FIFA settlement'});
+      E('a2',{type:'owe',person:'Adit',amount:450,game:'pickleball',date:'2026-12-03',note:'Against Samkit - Set off against Adit'});
+      E('a3',{type:'owe',person:'Adit',amount:1300,game:'pickleball',date:'2026-12-03',note:'Against Samkit - Set off against Adit'});
+      E('a4',{type:'owe',person:'Kiran, Ravi',amount:1001,game:'fifa',date:'2026-12-02'});
+      E('a5',{type:'repay',person:'Kiran',amount:200,game:'fifa',date:'2026-12-02'});
+    }""");await p.wait_for_timeout(500)
+    await ev("state.view='money';state.mm='poker';state.gbOpen={};render()");await p.wait_for_timeout(300)
+    ar=".gb-loose .gb-p[data-p=Adit]"
+    ok('breakdown starts collapsed, row is a button with chevron',await ev("(()=>{const b=document.querySelector('%s .gb-pb');return !!b&&b.getAttribute('aria-expanded')==='false'&&b.offsetHeight>=44&&!document.querySelector('%s .gb-bd-wrap').offsetHeight})()"%(ar,ar)))
+    await p.click(ar+' .gb-pb');await p.wait_for_timeout(150)
+    bt=await T(ar+' .gb-bd-wrap')
+    ok('expanded: three Adit lines newest first',all(x in bt for x in ['3 Dec','+₹450','+₹1,300','1 Dec','FIFA settlement','+₹3,250','Set off against Adit']) and bt.rindex('+₹450')<bt.rindex('+₹3,250') and bt.rindex('+₹1,300')<bt.rindex('+₹3,250') and await ev("document.querySelectorAll('%s .gb-bl:not(.gb-btot)').length"%ar)==3,bt)
+    ok('per-game subtotals FIFA and Pickleball',"FIFA +₹3,250" in bt.replace('\n',' ') and "Pickleball +₹1,750" in bt.replace('\n',' '),bt)
+    ok('Total line equals the row balance ₹5,000',await ev("(()=>{const t=document.querySelector('%s .gb-btot').innerText.replace(/\\s+/g,' ');return /Total \\+₹5,000/.test(t)})()"%ar) and "owes you ₹5,000" in await T(ar))
+    ok('expanded button reports aria-expanded and Settle still works',await ev("document.querySelector('%s .gb-pb').getAttribute('aria-expanded')"%ar)=='true' and await ev("!!document.querySelector('%s [data-act=gset]')"%ar))
+    await p.click(ar+' .gb-pb');await p.wait_for_timeout(150)
+    ok('tap again collapses',await ev("document.querySelector('%s .gb-bd-wrap').hidden"%ar))
+    await p.click(ar+' .gb-pb');await ev("render()");await p.wait_for_timeout(200)
+    ok('expanded state survives a re-render',await ev("!document.querySelector('%s .gb-bd-wrap').hidden"%ar))
+    kr=".gb-loose .gb-p[data-p=Kiran]"
+    await p.click(kr+' .gb-pb');await p.wait_for_timeout(150)
+    kt=(await T(kr+' .gb-bd-wrap')).replace('\n',' ')
+    ok('split entry shows the person share (1,001 split, Kiran 500.50) and a Settled line',"+₹500.50" in kt and "Settled" in kt and "−₹200" in kt and "Total +₹300.50" in kt,kt)
+    rt=await ev("(()=>{document.querySelector('.gb-loose .gb-p[data-p=Ravi] .gb-pb').click();return document.querySelector('.gb-loose .gb-p[data-p=Ravi] .gb-bd-wrap').innerText.replace(/\\s+/g,' ')})()")
+    ok('Ravi share is 500.50',"+₹500.50" in rt,rt)
+    if SHOTS:
+        await p.screenshot(path=os.path.join(SHOTS,'gamb-breakdown-390.png'))
     ok('no page errors',not p.errs,p.errs[:3])
     await c.close();await b.close();await _h.close();finish()
 asyncio.run(main())

@@ -36,6 +36,19 @@
       '.gb-gl{cursor:pointer}'+
       '.gb-nets{display:flex;flex-direction:column;align-items:flex-end;min-width:76px}'+
       '.gb-nets small{font-size:11px;color:var(--mute)}'+
+      '.gb-p{flex-wrap:wrap}'+
+      '.gb-pb{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;justify-content:space-between}'+
+      '.gb-pb .m{flex:1;min-width:0}.gb-pb .m b,.gb-pb .m span{display:block}'+
+      '.gb-chev{font-size:20px;color:var(--mute);line-height:1;transition:transform .15s}'+
+      '.gb-pb[aria-expanded=true] .gb-chev{transform:rotate(90deg)}'+
+      '.gb-bd-wrap{flex:1 1 100%;margin:0 0 4px;padding:var(--s2) var(--s3);background:var(--hair);border-radius:var(--r1,8px);display:grid;gap:6px}'+
+      '.gb-bd-wrap[hidden]{display:none}'+
+      '.gb-sub{font-size:12px}'+
+      '.gb-bl{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:baseline;font-size:13px}'+
+      '.gb-bd{font-size:12px;color:var(--mute)}'+
+      '.gb-bm{min-width:0;overflow-wrap:anywhere}.gb-bm b{font-weight:600}.gb-bm .muted{display:block;font-size:12px}'+
+      '.gb-ca{white-space:nowrap;text-align:right}'+
+      '.gb-btot{border-top:1px solid var(--line2);padding-top:6px;font-weight:600}'+
       '.gb-ln{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--hair)}'+
       '.gb-ln input[name=ln_p]{grid-column:1/-1}'+
       '.gb-plan .card{box-shadow:none;background:transparent;border:0;padding:0;margin-top:var(--s4)}'+
@@ -203,8 +216,10 @@
       const ns=splitNames(e.person);if(!ns.length)return;
       const tot=+e.amount||0,each=r2(tot/ns.length),g=e.table&&tid.has(e.table)?e.table:'';
       ns.forEach((n,i)=>{
-        const k=g+'|'+n.toLowerCase(),o=m[k]||(m[k]={p:n,t:g,v:0,game:''});
-        o.v=r2(o.v+sg*(i===0?r2(tot-each*(ns.length-1)):each));
+        const k=g+'|'+n.toLowerCase(),o=m[k]||(m[k]={p:n,t:g,v:0,game:'',c:[]});
+        const sh=sg*(i===0?r2(tot-each*(ns.length-1)):each);
+        o.v=r2(o.v+sh);
+        o.c.push({id:e.id,date:e.date||'',ts:+e.ts||0,game:e.game||'',table:e.table||'',note:e.note||'',type:e.type,amt:sh});
         if(!o.game&&e.game)o.game=e.game;
       });
     });
@@ -215,7 +230,7 @@
     const add=v=>{if(v>0.004)collect+=v;else if(v<-0.004)pay-=v};
     const tables=gbTables().map(t=>{
       const seen=new Set(),list=[];
-      (t.players||[]).forEach(n=>{const k=String(n).trim().toLowerCase();if(!k||seen.has(k))return;seen.add(k);const o=m[t.id+'|'+k];list.push({p:o?o.p:n,t:t.id,v:o?o.v:0,game:t.game||''})});
+      (t.players||[]).forEach(n=>{const k=String(n).trim().toLowerCase();if(!k||seen.has(k))return;seen.add(k);const o=m[t.id+'|'+k];list.push({p:o?o.p:n,t:t.id,v:o?o.v:0,game:t.game||'',c:o?o.c:[]})});
       rows.filter(o=>o.t===t.id&&!seen.has(o.p.toLowerCase())).forEach(o=>list.push({...o,game:t.game||o.game}));
       const legacy=pkTabBal(t.id);
       list.forEach(o=>add(o.v));add(legacy);
@@ -228,10 +243,29 @@
   }
   const words=v=>Math.abs(v)<.005?'<span style="color:var(--mute)">settled</span>':v>0?'<span style="color:var(--good)">owes you '+mny(v)+'</span>':'<span style="color:var(--warn)">you owe '+mny(-v)+'</span>';
   const totalWords=v=>Math.abs(v)<.005?'<span style="color:var(--mute)">All settled</span>':v>0?'<span style="color:var(--good)">You get '+mny(v)+'</span>':'<span style="color:var(--warn)">You pay '+mny(-v)+'</span>';
+  const gbKey=o=>(o.t||'')+'|'+String(o.p).toLowerCase();
+  const gbOpen=()=>state.gbOpen||(state.gbOpen={});
+  const shortDate=d=>{const x=dlabel(d).split(' ');return x.length>2?x.slice(1).join(' '):x.join(' ')};
+  const cAmt=v=>'<span class="mono gb-ca" style="color:'+(v>0?'var(--good)':'var(--warn)')+'">'+(v>0?'+':'−')+mny(Math.abs(v))+'</span>';
+  function breakdown(o){
+    const cs=(o.c||[]).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
+    const by={},order=[];
+    cs.forEach(c=>{const n=gameName(c.game)||'Other';if(!(n in by)){by[n]=0;order.push(n)}by[n]=r2(by[n]+c.amt)});
+    const sub=order.length>1?'<div class="gb-sub muted">'+order.map(n=>esc(n)+' <span class="mono" style="color:'+tone(by[n])+'">'+(by[n]<0?'−':'+')+mny(Math.abs(by[n]))+'</span>').join(' · ')+'</div>':'';
+    const lines=cs.map(c=>{
+      const settled=c.type==='repay'||c.type==='paid',gn=gameName(c.game),note=c.note.length>60?c.note.slice(0,59)+'…':c.note;
+      const ttl=(settled?'Settled':esc(gn||'Other'))+(settled&&gn?' · '+esc(gn):'');
+      return '<div class="gb-bl" data-eid="'+esc(c.id||'')+'"><span class="mono gb-bd">'+esc(shortDate(c.date))+'</span><span class="gb-bm"><b>'+ttl+'</b>'+(note?'<span class="muted">'+esc(note)+'</span>':'')+'</span>'+cAmt(c.amt)+'</div>';
+    }).join('');
+    const tot=r2(cs.reduce((a,c)=>a+c.amt,0));
+    return sub+lines+'<div class="gb-bl gb-btot"><span class="mono gb-bd"></span><span class="gb-bm"><b>Total</b></span><span class="mono gb-ca" style="color:'+tone(tot)+'">'+(tot<0?'−':tot>0?'+':'')+mny(Math.abs(tot))+'</span></div>';
+  }
   function personRow(o){
-    const zero=Math.abs(o.v)<.005;
-    return '<div class="li gb-p" data-p="'+esc(o.p)+'"><div class="m"><b>'+esc(o.p)+'</b><span>'+words(o.v)+'</span></div>'+
-      (zero?'':'<button class="btn sm" data-act="gset" data-p="'+esc(o.p)+'" data-t="'+esc(o.t)+'" data-g="'+esc(o.game||'')+'" aria-label="Settle with '+esc(o.p)+'">Settle</button>')+'</div>';
+    const zero=Math.abs(o.v)<.005,has=(o.c||[]).length>0,k=gbKey(o),open=has&&!!gbOpen()[k];
+    const head=has?'<button type="button" class="gb-pb" data-act="gbexp" data-k="'+esc(k)+'" aria-expanded="'+open+'" aria-label="Show how '+esc(o.p)+'\'s balance was built"><span class="m"><b>'+esc(o.p)+'</b><span>'+words(o.v)+'</span></span><span class="gb-chev" aria-hidden="true">›</span></button>':'<div class="m"><b>'+esc(o.p)+'</b><span>'+words(o.v)+'</span></div>';
+    return '<div class="li gb-p" data-p="'+esc(o.p)+'">'+head+
+      (zero?'':'<button class="btn sm" data-act="gset" data-p="'+esc(o.p)+'" data-t="'+esc(o.t)+'" data-g="'+esc(o.game||'')+'" aria-label="Settle with '+esc(o.p)+'">Settle</button>')+
+      (has?'<div class="gb-bd-wrap"'+(open?'':' hidden')+'>'+breakdown(o)+'</div>':'')+'</div>';
   }
   function tableCard(x){
     const t=x.t;
@@ -450,6 +484,7 @@
     else if(a==='gtlog'){const tb=gbTables().find(x=>x.id===t.dataset.t);if(tb)logSheet({table:tb.id,game:tb.game})}
     else if(a==='gtnew')tableSheet('');
     else if(a==='gtedit')tableSheet(t.dataset.t);
+    else if(a==='gbexp'){const k=t.dataset.k,o=gbOpen();o[k]=!o[k];t.setAttribute('aria-expanded',!!o[k]);const w=t.closest('.gb-p').querySelector('.gb-bd-wrap');if(w)w.hidden=!o[k]}
     else if(a==='gset')settleSheetG(t.dataset.p,t.dataset.t||'',t.dataset.g);
     else if(a==='ggame'){const r=gbOverall().rows.find(x=>x.g.id===id);if(r)sheet(gameDetail(r))}
     else if(a==='gplan')plannerSheet();
