@@ -78,14 +78,25 @@ async def main():
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: Recovery card shows sleep last night, average, resting HR, active energy',all(x in rc for x in ['recovery','7 h 30 m','resting heart rate','57 bpm','active energy','210 kcal','7-day sleep average','bpm on the week before']),rc)
     # Recovery follows the viewed day: a night is filed under the evening it started
-    await ev("()=>{dbSetDay('2026-01-10',{sleepMin:354})}");await p.wait_for_timeout(200)
+    await ev("()=>{dbSetDay('2026-01-10',{sleepMin:354,steps:7247})}");await p.wait_for_timeout(200)
     await ev("()=>{state.date='2026-01-11';state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: viewing the morning after shows that night (5 h 54 m)','5 h 54 m' in rc,rc)
+    ok('body: Recovery has Steps yesterday 7,247 as the first cell',await ev("()=>{const c=document.querySelector('[data-bd=recovery] .fgrid').children;return c.length===5&&/steps yesterday/i.test(c[0].innerText)&&/7,247/.test(c[0].innerText)}"),rc)
     await ev("()=>{state.date='2026-01-10';state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: viewing the evening it started shows a dash for sleep last night','5 h 54 m' not in rc and 'sleep last night' in rc,rc)
+    ok('body: Steps yesterday shows a dash when the previous day has none',await ev("()=>/steps yesterday\\s*–/i.test(document.querySelector('[data-bd=recovery] .fgrid').children[0].innerText)"),rc)
     await ev("()=>{state.date=todayStr();state.view='train';render()}")
+
+    # ---------- repeat syncs: first steps/restHR/activeKcal kept, longest sleep kept
+    d5=await ev("n=>addDays(todayStr(),-n)",12)
+    post(tok,{'date':d5,'steps':3000,'restHR':60,'activeKcal':100,'sleepMin':400});await ev("LD.sync()");await p.wait_for_timeout(500)
+    code,r=post(tok,{'date':d5,'steps':9000,'restHR':55,'activeKcal':900,'sleepMin':300});await ev("LD.sync()");await p.wait_for_timeout(500)
+    x=await ev("d=>{const x=state.days[d];return [x.steps,x.restHR,x.activeKcal,x.sleepMin]}",d5)
+    ok('repeat sync: first steps, restHR, activeKcal kept; shorter sleep ignored',code==200 and x==[3000,60,100,400],(code,x))
+    post(tok,{'date':d5,'sleepMin':450});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('repeat sync: a longer sleep replaces',await ev("d=>state.days[d].sleepMin",d5)==450)
 
     # ---------- his own weight is not replaced; a device weight is
     await ev("d=>{dbSetDay(d,{weight:71.2})}",d4);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)

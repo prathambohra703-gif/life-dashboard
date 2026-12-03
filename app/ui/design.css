@@ -161,3 +161,8 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .tk-mx{font-style:normal;font-size:11px;color:var(--mute);margin-left:6px;white-space:nowrap}.tk-mx.over{color:var(--bad)}
 .tk-quick{gap:var(--s2)}
 .tk-form [hidden]{display:none!important}
+
+/* Recovery card: five cells. Phone: Steps across the top, then a 2x2. Wide: one row of five. */
+.rgrid{grid-template-columns:repeat(2,1fr)}
+.rgrid>div:first-child{grid-column:1/-1}
+@media(min-width:720px){.rgrid{grid-template-columns:repeat(5,1fr)}.rgrid>div:first-child{grid-column:auto}}

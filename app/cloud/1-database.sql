@@ -171,6 +171,14 @@ begin
     select * into cur from public.records t where t.user_id = uid and t.col = 'days' and t.id = ds;
     fitkeys := coalesce(case when found then cur.flat->('fit' || chr(9) || 'keys') end, '[]'::jsonb);
     if jsonb_typeof(fitkeys) is distinct from 'array' then fitkeys := '[]'::jsonb; end if;
+    -- The Shortcut runs whenever he opens an app, so the same date can arrive many times a day with rolling 24-hour
+    -- numbers. The first sync for a date keeps steps, resting HR and active energy; sleep keeps the longest night seen.
+    if found then
+      if fitkeys ? 'steps' and cur.flat->>'steps' is not null then data := data - 'steps'; end if;
+      if fitkeys ? 'restHR' and cur.flat->>'restHR' is not null then data := data - 'restHR'; end if;
+      if fitkeys ? 'activeKcal' and cur.flat->>'activeKcal' is not null then data := data - 'activeKcal'; end if;
+      if fitkeys ? 'sleepMin' and data ? 'sleepMin' and coalesce((cur.flat->>'sleepMin')::numeric, 0) >= (data->>'sleepMin')::numeric then data := data - 'sleepMin'; end if;
+    end if;
     -- service_put stamps every key of one call with the same time, so compare against the key time of fit/at
     fitat := coalesce(case when found then (cur.ft->>('fit' || chr(9) || 'at'))::numeric end, 0);
     if jsonb_typeof(d->'weight') = 'number' then v := (d->>'weight')::numeric;
@@ -180,7 +188,8 @@ begin
         data := data || jsonb_build_object('weight', round(v, 1)); keys := keys || '"weight"';
       end if;
     end if;
-    continue when data = '{}'::jsonb;
+    if data = '{}'::jsonb then n_d := n_d + case when keys <> '[]'::jsonb then 1 else 0 end; continue; end if;
+    select coalesce(jsonb_agg(x), '[]'::jsonb) into keys from jsonb_object_keys(data) x;
     select coalesce(jsonb_agg(distinct x), '[]'::jsonb) into fitkeys from jsonb_array_elements_text(fitkeys || keys) x;
     data := data || jsonb_build_object('fit' || chr(9) || 'at', nowms, 'fit' || chr(9) || 'keys', fitkeys);
     perform public.service_put(em, 'days', ds, data);

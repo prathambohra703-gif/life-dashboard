@@ -47,15 +47,16 @@
     const sl=fitSleep(d),sa=fitAvg(fitVals(addDays(d,-1),7,'sleepMin',30)),h7=fitVals(d,7,'restHR',25),h0=fitAvg(h7);
     const hp=[];for(let i=7;i<14;i++){const v=+day(addDays(d,-i)).restHR;if(v>=25)hp.push(v)}
     const hl=h7.length?+day(addDays(d,-[0,1,2,3,4,5,6].find(i=>+day(addDays(d,-i)).restHR>=25))).restHR:null;
+    const stp=+day(addDays(d,-1)).steps,st=stp>0?Math.round(stp):null;
     const ak=[0,1].map(i=>+day(addDays(d,-i)).activeKcal).find(v=>v>0)||null;
-    let any=sl!=null||hl!=null||!!ak;
+    let any=sl!=null||hl!=null||!!ak||st!=null;
     if(!any)for(let i=0;i<60&&!any;i++){const x=day(addDays(t0,-i));any=+x.sleepMin>=30||+x.restHR>=25||+x.activeKcal>0}
     if(!any)return '';
     const hp0=fitAvg(hp),dl=(h0!=null&&hp0!=null)?Math.round(h0-hp0):null;
     const trend=dl==null?'':dl===0?'Steady against the week before':(dl<0?'Down ':'Up ')+Math.abs(dl)+' bpm on the week before';
     const cell=(l,v,sub)=>'<div><div class="lbl">'+l+'</div><div class="mono" style="font-size:20px;font-weight:600">'+v+'</div><div class="faint" style="font-size:12px">'+sub+'</div></div>';
-    return '<section class="card" data-bd="recovery"><h2>Recovery<small>from your Fitbit</small></h2><div class="fgrid">'+
-      cell('Sleep last night',sl!=null?fitHM(sl):'–','')+cell('7-day sleep average',sa!=null?fitHM(sa):'–','')+
+    return '<section class="card" data-bd="recovery"><h2>Recovery<small>from your Fitbit</small></h2><div class="fgrid rgrid">'+
+      cell('Steps yesterday',st!=null?st.toLocaleString('en-IN'):'–','')+cell('Sleep last night',sl!=null?fitHM(sl):'–','')+cell('7-day sleep average',sa!=null?fitHM(sa):'–','')+
       cell('Resting heart rate',hl!=null?hl+' bpm':'–',esc(trend))+cell('Active energy',ak?Math.round(ak).toLocaleString('en-IN')+' kcal':'–','')+'</div></section>';
   }
   window.FIT={sleep:fitSleep,hm:fitHM,sleepLine:d=>{const m=fitSleep(d);return m!=null?'<p class="muted" data-td="sleepline" style="font-size:13px;margin:var(--s2) 0 0">Sleep '+fitHM(m)+'</p>':''}};
@@ -75,12 +76,16 @@
   }
   function actPlan(d){let pl=null;const k=DOW[parse(d).getDay()];try{pl=(window.PROGRAM&&PROGRAM.withDate)?PROGRAM.withDate(d,()=>PLAN[k]):PLAN[k]}catch(e){pl=PLAN[k]}return pl||PLAN[k]}
   const actList=d=>entriesOn(d,'activity').sort((a,b)=>(a.ts||0)-(b.ts||0));
-  function actTotals(d){const L=actList(d);return {n:L.length,min:sum(L,e=>+e.min||0),km:sum(L,e=>+e.km||0),kcal:sum(L,e=>+e.kcal||0)}}
+  function actTotals(d){const L=actList(d);return {n:L.length,min:sum(L,e=>+e.min||0),sec:sum(L,actSec),km:sum(L,e=>+e.km||0),kcal:sum(L,e=>+e.kcal||0)}}
   const actSec=e=>e&&e.sec>=0&&e.sec!=null&&e.sec!==''?Math.round(+e.sec):Math.round((+(e&&e.min)||0)*60);
   function actDur(sec){
     sec=Math.round(+sec||0);const m=Math.floor(sec/60),r=sec%60;
     if(m>=60)return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min';
     return r?m+':'+String(r).padStart(2,'0'):m+' min';
+  }
+  function actLong(sec){
+    sec=Math.round(+sec||0);const m=Math.floor(sec/60),r=sec%60;
+    return m?m+' min'+(r?' '+r+' s':''):r+' s';
   }
   function actPace(sec,km){if(!(sec>0&&km>0))return '';const p=Math.round(sec/km);return Math.floor(p/60)+':'+String(p%60).padStart(2,'0')+' /km'}
   function actText(e){const pc=actPace(actSec(e),+e.km);return esc(e.name)+' · '+actDur(actSec(e))+(+e.km>0?' · '+(+e.km)+' km':'')+(pc?' · '+pc:'')}
@@ -121,7 +126,7 @@
         '<div class="row wrap">'+btn('actedit','Edit','sm',' data-id="'+esc(e.id)+'"')+btn('actundo','Undo','sm',' data-id="'+esc(e.id)+'"')+'</div></div>';
     });
     o+='</div><div class="row wrap" style="margin-top:12px">'+btn('actswap','Add another activity','',' data-extra="1"')+'</div>'+
-      '<p class="muted" style="font-size:12px;margin:10px 0 0">Activities today: '+tt.min+' min'+(tt.kcal?' · about '+Math.round(tt.kcal)+' kcal':'')+'</p></section>';
+      '<p class="muted" style="font-size:12px;margin:10px 0 0">Activities today: '+actLong(tt.sec)+(tt.kcal?' · about '+Math.round(tt.kcal)+' kcal':'')+'</p></section>';
     return o;
   }
   function actSheet(d,e,extra){

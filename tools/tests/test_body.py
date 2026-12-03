@@ -90,6 +90,9 @@ async def main():
     await p.fill('#layer input[name=min]','40');await p.fill('#layer input[name=sec]','0');await p.fill('#layer input[name=km]','');await p.click('#layer button[type=submit]');await p.wait_for_timeout(400)
     await p.click('[data-act-card] [data-act=actundo]');await p.wait_for_timeout(400)
     ok('swap: Undo removes the activity and un-ticks the session',await ev("()=>state.entries.filter(x=>x.type==='activity').length===0&&!(day(todayStr()).habits||{}).gym")and await ev("()=>/Log today/.test(document.querySelector('[data-act-card]').innerText)"))
+    await ev("()=>{const d=todayStr();state.date=d;state.view='train';addEntry({type:'activity',date:d,name:'Run',min:49.42,sec:2965,kcal:297});render()}");await p.wait_for_timeout(300)
+    ok('swap: Activities today reads 49 min 25 s',await ev("()=>/Activities today: 49 min 25 s · about 297 kcal/.test(document.querySelector('[data-act-card]').innerText)"))
+    await ev("()=>{state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));render()}")
     # custom Other becomes a chip next time
     await p.click('[data-act-card] [data-act=actswap]');await p.wait_for_timeout(300)
     await p.fill('#layer input[name=other]','Rowing');await p.fill('#layer input[name=min]','20');await p.fill('#layer input[name=kcal]','180');await p.click('#layer button[type=submit]');await p.wait_for_timeout(400)
