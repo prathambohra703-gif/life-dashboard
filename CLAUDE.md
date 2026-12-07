@@ -10,6 +10,9 @@ Pratham is a law student, not a developer. Every step he must do himself has to 
 - Implementation, tests, refactors, screenshots, asset work: delegate to subagents. Use **Opus** for hard or cross-cutting code (sync, merge, SQL, reminders, importer) and **Sonnet** for well-specified, bounded tasks (UI screens, styling, test writing, docs). Fable decides which per task, writes each task with exact files, acceptance checks and constraints, and reviews the result before accepting it.
 - Run independent tasks in parallel; never let two agents edit the same file at once.
 
+## Think before following (his standing rule, 7 Dec 2026)
+Before every task he gives, do not follow his suggestion blindly. Think it through, say plainly whether his approach is the best one, and offer better or enhanced alternatives where they exist. Briefly, in his words: "tell me if it's the best option which I'm choosing or do you have alternate". Then build the recommended version unless the choice is genuinely his (cost, data, taste), in which case ask.
+
 ## Hard rules
 1. Never lose or overwrite his data. Imports are additive and verified per type. Do not touch or delete the old artifact until he confirms.
 2. Never hardcode keys or secrets. Env vars or Supabase secrets only. The publishable key may live on the device; secret and service keys never go in client code or the repo.
