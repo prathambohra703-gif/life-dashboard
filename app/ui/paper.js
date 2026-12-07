@@ -6,13 +6,13 @@
   const SECS=['Law & regulation','Finance','AI','Trading'];
   const stat={approved:'Added',dismissed:'Dismissed'};
   const papers=()=>LD.list('meta').filter(m=>/^paper-\d{4}-\d{2}-\d{2}$/.test(m.id)).sort((a,b)=>a.id<b.id?1:-1);
-  /* daily news older than 2 days before the paper's date is never shown (his rule, 1 Dec 2026); the Sunday week-in-review is a recap and is not filtered */
+  /* daily news older than 4 days before the paper's date is never shown (rule relaxed 7 Dec 2026 so weekends are not empty); the Sunday week-in-review is a recap and is not filtered */
   const PP_MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
   const ageDays=(when,d)=>{const m=/^(\d{1,2})\s+([A-Za-z]{3})/.exec(String(when||'').trim());if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return null;
     const mo=PP_MON[m[2].toLowerCase()];if(mo==null)return null;const pd=new Date(d+'T00:00:00Z');let y=pd.getUTCFullYear();
     let w=Date.UTC(y,mo,+m[1]);if(w>pd.getTime()+864e5)w=Date.UTC(y-1,mo,+m[1]);return Math.round((pd.getTime()-w)/864e5)};
   const rec=id=>{const r=LD.get('meta',id);if(!r||!/^paper-/.test(id)||!Array.isArray(r.news))return r;
-    const d=r.date||id.slice(6),lead=r.news[r.lead||0],keep=r.news.filter(x=>{const a=ageDays(x&&x.when,d);return a==null||a<=2});
+    const d=r.date||id.slice(6),lead=r.news[r.lead||0],keep=r.news.filter(x=>{const a=ageDays(x&&x.when,d);return a==null||a<=4});
     const li=Math.max(0,keep.indexOf(lead));return {...r,news:keep,lead:li}};
   const dl=d=>dlabel(d);
   const fullDate=d=>dlabel(d)+' '+parse(d).getFullYear();
@@ -31,8 +31,12 @@
 '#paper.pp-night{--pp-bg:#100f0d;--pp-sheet:#1c1a16;--pp-ink:#efe9dc;--pp-mute:#b3ab9b;--pp-rule:#efe9dc;--pp-hair:rgba(239,233,220,.17);--c-law:#f0909e;--c-fin:#97b8f0;--c-ai:#5fcfc6;--c-trd:#91d28d;--c-def:#b3ab9b;--pp-up:#6fd194;--pp-down:#ff8f86;--pp-pill:rgba(239,233,220,.09);--pp-gold:#e8b85c;--pp-shadow:0 1px 18px rgba(0,0,0,.5)}',
 '#paper *{box-sizing:border-box}',
 '.pp-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:6px 16px;background:var(--pp-bg);border-bottom:1px solid var(--pp-hair);backdrop-filter:blur(6px)}',
-'.pp-bar .pp-bt{margin-right:auto;font:600 12px var(--font-body);font-variant:small-caps;letter-spacing:.14em;color:var(--pp-mute);display:none}',
+'.pp-bar .pp-bt{margin-right:0;font:600 12px var(--font-body);font-variant:small-caps;letter-spacing:.14em;color:var(--pp-mute);display:none}',
 '@media (min-width:700px){.pp-bar .pp-bt{display:block}}',
+'.pp-bar button[data-pp=nav]{padding:0;width:44px;font-size:22px;line-height:1;flex:none}',
+'.pp-bar button.pp-nx{margin-right:auto}',
+'.pp-bar button:disabled{opacity:.35;cursor:default}',
+'@media (max-width:480px){.pp-bar{gap:6px;padding:6px 10px}.pp-bar button:not([data-pp=nav]){padding:0 12px}}',
 '.pp-bar button{min-height:44px;min-width:44px;padding:0 16px;border:1px solid var(--pp-ink);border-radius:99px;background:transparent;color:var(--pp-ink);font:600 14px var(--font-body);cursor:pointer}',
 '.pp-bar button.pri{background:var(--pp-ink);color:var(--pp-sheet)}',
 '.pp-bar button:focus-visible,#paper a:focus-visible{outline:2px solid var(--c-fin);outline-offset:2px}',
@@ -187,17 +191,21 @@
   const SEC_NIGHT={'Law & regulation':'#f0909e','Finance':'#97b8f0','AI':'#5fcfc6','Trading':'#91d28d'};
   const isSun=r=>!!(r&&r.weekly&&typeof r.weekly==='object');
   function card(){
-    const t=todayStr(),cur=rec('paper-'+t),old=papers().filter(m=>m.id!=='paper-'+t)[0];
-    let head,sub='',btn='',kick='';
-    sub='Morning paper · '+dl(t);
+    const t=todayStr();let v=t;try{if(typeof state!=='undefined'&&state&&state.date)v=state.date}catch(e){}
+    const cur=rec('paper-'+v),old=papers().filter(m=>m.id!=='paper-'+t)[0],isT=v===t;
+    let head,sub='Morning paper · '+dl(v),btn='',kick='';
     if(cur){
       const n=cur.news||[],l=n[cur.lead||0]||n[0];
       head=l&&l.head?esc(l.head):'';
       if(l&&l.sec)kick='<div class="pp-k" style="color:'+(SEC_NIGHT[l.sec]||'var(--accent)')+'">'+esc(l.sec)+'</div>';
-      btn='<button class="btn pri" data-pp="open" data-d="'+t+'">Read today’s paper</button>';
-    }else{
+      btn='<button class="btn pri" data-pp="open" data-d="'+v+'">'+(isT?'Read today’s paper':'Read this paper')+'</button>';
+    }else if(isT){
       if(old){head='Today’s paper is not ready yet';btn='<button class="btn" data-pp="open" data-d="'+old.id.slice(6)+'">Open latest</button>'}
       else head='Your first paper arrives at 5:45 AM';
+    }else{
+      const nw=papers()[0];
+      head='No paper for '+esc(dl(v));
+      if(nw)btn='<button class="btn" data-pp="open" data-d="'+nw.id.slice(6)+'">Open latest</button>';
     }
     return '<section class="card quiet pp-card" data-pp="card"><div class="pp-cm">'+(isSun(cur)?'The Sunday Brief':'The Daily Brief')+'</div><div class="lbl">'+esc(sub)+'</div>'+kick+'<div class="pp-h">'+head+'</div>'+(btn?'<div class="row">'+btn+'</div>':'')+'</section>';
   }
@@ -207,7 +215,7 @@
     let c='';try{c='<div class="grid" style="margin-top:14px">'+card()+'</div>'}catch(e){return h}
     const k=h.indexOf('<!--td:paper-->');
     if(k<0)return h+c;
-    return h.slice(0,k)+(dayPeriod()==='night'?'':c)+h.slice(k+15);
+    return h.slice(0,k)+(dayPeriod()==='night'&&!(typeof state!=='undefined'&&state&&state.date&&state.date!==todayStr())?'':c)+h.slice(k+15);
   };
 
   /* ---------- live data for the paper ---------- */
@@ -295,7 +303,7 @@
     const lnk=x=>'<a class="pp-a" href="'+href(x)+'" target="_blank" rel="noopener">'+esc(x.head)+'</a>';
     const rd=x=>'<a class="pp-a pp-rd" href="'+href(x)+'" target="_blank" rel="noopener" aria-label="Read the story: '+esc(x.head)+'">Read the story →</a>';
     const rds=x=>'<a class="pp-a pp-rd" href="'+href(x)+'" target="_blank" rel="noopener" aria-label="Read: '+esc(x.head)+'">Read →</a>';
-    const meta=x=>'<span class="pp-src">'+esc([x.src,x.when].filter(Boolean).join(' · '))+'</span>';
+    const meta=x=>'<span class="pp-src">'+esc([x.src,x.when].filter(Boolean).join(' · ')+(x.catchup?' · Catch-up':''))+'</span>';
     const rest=news.filter((x,i)=>i!==li);
     const names=SECS.concat(news.map(x=>x.sec).filter(s=>s&&!SECS.includes(s)).filter((s,i,a)=>a.indexOf(s)===i));
     const secs=names.map(s=>{const L=rest.filter(x=>x.sec===s);return L.length?'<section class="pp-sec" id="'+slug(s)+'" data-sec="'+esc(s)+'" style="'+cv(s)+'"><h3>'+esc(s)+'</h3>'+L.map(x=>'<article class="pp-it"><div class="pp-hd">'+lnk(x)+'</div>'+(x.gist?'<p class="pp-gist">'+esc(x.gist)+'</p>':'')+'<div class="pp-foot">'+meta(x)+rds(x)+'</div></article>').join('')+'</section>':''}).join('');
@@ -317,12 +325,16 @@
     const idxW=(rv.length?'<li><a class="pp-jump" href="#" data-pp="jump" data-t="pp-review" style="--c:var(--pp-gold)"><i></i><b>Week in review</b><span>'+rv.length+'</span></a></li>':'')+(ah.length?'<li><a class="pp-jump" href="#" data-pp="jump" data-t="pp-ahead" style="--c:var(--pp-gold)"><i></i><b>Week ahead</b><span>'+ah.length+'</span></a></li>':'');
     const idxAll=W?idxW+idx:idx;
     const m=mode();
-    return '<div class="pp-bar"><span class="pp-bt">'+title+'</span><button data-pp="mode" aria-label="Switch reading mode">'+(m==='night'?'Day':'Night')+'</button><button data-pp="print" data-d="'+d+'">Save as PDF</button><button class="pri" data-pp="close">Close</button></div>'+
+    const ps=papers().map(x=>x.id.slice(6)),pi=ps.indexOf(d),nx=pi>0?ps[pi-1]:(pi<0?ps.filter(x=>x>d).pop():null),pv=pi>=0?ps[pi+1]:ps.filter(x=>x<d)[0];
+    const navB=(w,dd,lab,ch)=>'<button data-pp="nav"'+(dd?' data-d="'+dd+'"':' disabled')+' aria-label="'+lab+'">'+ch+'</button>';
+    const noNews=!news.length&&!rv.length;
+    return '<div class="pp-bar">'+navB('p',pv,'Previous paper','‹')+'<span class="pp-bt">'+title+' · '+esc(dl(d))+'</span>'+navB('n',nx,'Next paper','›').replace('<button ','<button class="pp-nx" ')+'<button data-pp="mode" aria-label="Switch reading mode">'+(m==='night'?'Day':'Night')+'</button><button data-pp="print" data-d="'+d+'">Save as PDF</button><button class="pri" data-pp="close">Close</button></div>'+
       '<div class="pp-sheet'+(W?' pp-sun':'')+'" role="document"><header class="pp-mast"><h1>'+title+'</h1><div class="pp-ed" data-pp="edition">Vol. I · No. '+ed+' · '+esc(longDate(d))+(W&&W.range?' · <span class="pp-wk-r">Week of '+esc(W.range)+'</span>':'')+' · '+mins+' min read</div></header>'+
       mkAll+q+
       (idxAll?'<nav class="pp-index" data-pp="index" aria-label="In this edition"><h2>In this edition</h2><ul>'+idxAll+'</ul></nav>':'')+
       '<div class="pp-body"><main class="pp-main">'+wkH+(W&&(lead||secs)?'<h2 class="pp-nh" data-pp="dailyhd">Today’s news</h2>':'')+
       (lead?'<section class="pp-lead" id="pp-lead" data-pp="lead" style="'+cv(lead.sec)+'"><div class="pp-kick">Lead story'+(lead.sec?' · '+esc(lead.sec):'')+'</div><h2>'+lnk(lead)+'</h2>'+(lead.gist?'<p class="pp-gist">'+esc(lead.gist)+'</p>':'')+'<div class="pp-foot">'+meta(lead)+rd(lead)+'</div></section>':'')+
+      (noNews?'<section class="pp-lead" data-pp="nonews"><p class="pp-none">No stories could be confirmed for this edition.</p></section>':'')+
       '<div class="pp-secs">'+secs+'</div></main>'+
       '<aside class="pp-side" aria-label="Your day">'+(W?yourWeek(t)+ideasBox(t):'')+'<section data-pp="cal"><h3>Today’s calendar</h3><div class="pp-cal">'+cal+'</div></section>'+plan(t)+
       '<section data-pp="yday"><h3>Yesterday at a glance</h3>'+yesterday(d===t?t:d)+'</section>'+
@@ -455,6 +467,7 @@
     const a=b.dataset.pp;
     if(a==='open')open(b.dataset.d);
     else if(a==='close')close();
+    else if(a==='nav'){if(!b.disabled&&b.dataset.d)open(b.dataset.d)}
     else if(a==='print')savePdf(b);
     else if(a==='mode'){
       const el=document.getElementById('paper');if(!el)return;
@@ -467,6 +480,11 @@
     }
   });
   document.addEventListener('keydown',ev=>{
+    if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&document.getElementById('paper')){
+      const a=document.activeElement,tg=a&&a.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||(a&&a.isContentEditable))return;
+      const bt=document.querySelector('#paper [data-pp=nav][aria-label="'+(ev.key==='ArrowLeft'?'Previous paper':'Next paper')+'"]');
+      if(bt&&!bt.disabled&&bt.dataset.d){open(bt.dataset.d);ev.preventDefault()}return;
+    }
     if(ev.key==='Escape'&&document.getElementById('paper')){close();ev.preventDefault();ev.stopImmediatePropagation()}
   },true);
 })();

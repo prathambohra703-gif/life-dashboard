@@ -4,8 +4,8 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
 import _h
 import datetime as _dt
-# news must be at most 2 days old to be shown, so fixtures use yesterday's date
-YDAY=(_dt.date.today()-_dt.timedelta(days=1)).strftime('%d %b').lstrip('0')
+# news must be recent relative to the paper date; the suite's fixed clock is 2 Dec 2026, so fixtures use 1 Dec
+YDAY='1 Dec'
 
 PAPER={'date':'2026-11-20','at':1795100000000,'lead':1,
  'quote':{'text':'Discipline is choosing what you want most over what you want now.','by':'Test Author'},
@@ -21,7 +21,7 @@ OLD={**PAPER,'date':'2026-11-17','news':[{'sec':'AI','head':'Older headline','gi
 async def main():
     b=await _h.launch()
     c,p=await fresh(b);ev=p.evaluate
-    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('state.date=todayStr();render()')
     await ev("state.view='today';render()");await p.wait_for_timeout(300)
     t=await ev("todayStr()")
     txt=await ev("document.querySelector('[data-pp=card]').textContent")
@@ -109,7 +109,7 @@ async def main():
         await pg.evaluate("(s)=>{const r=JSON.parse(s),t=todayStr();const f=(n)=>addDays(t,n);const m={'@D1':f(1),'@D3':f(3),'@PAST':f(-2)};r.weekly.ahead&&r.weekly.ahead.forEach(a=>{if(m[a.date])a.date=m[a.date]});r.date=t;LD.write('meta','paper-'+t,r)}",txt)
         await pg.wait_for_timeout(300)
     c,p=await fresh(b);ev=p.evaluate
-    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('state.date=todayStr();render()')
     await ev("""(()=>{const t=todayStr();for(let i=1;i<=14;i++){const d=addDays(t,-i);
       dbSetDay(d,{weight:i<=7?70.0:70.6,cfaMin:i<=7?60:0,studyMin:i<=7?30:0,habits:i<=7?{gym:i%2===1,mobility:true}:{}});
       if(i<=7)addEntry({type:'meal',name:'Dal'+i,kcal:600,p:i<=4?200:10,c:60,f:10,date:d})}
@@ -151,13 +151,13 @@ async def main():
     await c.close()
     # empty app data: Your week omitted entirely
     c,p=await fresh(b);ev=p.evaluate
-    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('state.date=todayStr();render()')
     await put_sun(p,SUN);await ev("state.view='today';render()");await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(200)
     ok('your week omitted when there is no data',await ev("!document.querySelector('[data-pp=yweek]')"))
     await c.close()
     # weekday paper unchanged
     c,p=await fresh(b);ev=p.evaluate
-    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('render()')
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('state.date=todayStr();render()')
     await ev("LD.write('meta','paper-'+todayStr(),%s)"%json.dumps(PAPER));await p.wait_for_timeout(300);await ev("state.view='today';render()")
     ok('weekday: card and masthead stay The Daily Brief',('The Daily Brief' in await ev("document.querySelector('[data-pp=card]').textContent")) and 'Sunday' not in await ev("document.querySelector('[data-pp=card] .pp-cm').textContent"))
     await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(200)
@@ -244,5 +244,45 @@ async def main():
         await ev("document.querySelector('[data-pp=card] [data-pp=open]').click()");await p.wait_for_timeout(200)
         ok('auto mode at %02d:30 night=%s'%(hh,want),await ev("document.getElementById('paper').classList.contains('pp-night')")==want)
         await c.close()
+    # ---------- other dates, navigation, age window, catch-up, empty news ----------
+    c,p=await fresh(b);ev=p.evaluate
+    await p.clock.set_fixed_time('2026-12-02T10:00:00+05:30');await p.evaluate('state.date=todayStr();render()')
+    N=lambda h,w,**k:{'sec':'AI','head':h,'gist':'g','src':'S','url':'https://example.com/'+h.replace(' ','-'),'when':w,**k}
+    PT={'date':'2026-12-02','lead':0,'news':[N('Today lead story','1 Dec')]}
+    PY={'date':'2026-12-01','lead':0,'news':[N('Yesterday lead story','30 Nov'),N('Four days old','27 Nov'),N('Five days old','26 Nov'),N('Catch up item','29 Nov',catchup=True)]}
+    PE={'date':'2026-11-30','lead':0,'news':[]}
+    for d_,r_ in (('2026-12-02',PT),('2026-12-01',PY),('2026-11-30',PE)):
+        await ev("LD.write('meta','paper-%s',%s)"%(d_,json.dumps(r_)))
+    await p.wait_for_timeout(400)
+    await ev("state.view='today';state.date=todayStr();render()")
+    txt=await ev("document.querySelector('[data-pp=card]').textContent")
+    ok('other dates: today card unchanged',('Today lead story' in txt) and ('Read today’s paper' in txt),txt)
+    await ev("state.date='2026-12-01';render()")
+    txt=await ev("document.querySelector('[data-pp=card]').textContent")
+    ok('other dates: card shows that day\'s lead and Read this paper',('Yesterday lead story' in txt) and ('Read this paper' in txt) and ('Today lead story' not in txt),txt)
+    await p.click('[data-pp=card] [data-pp=open]');await p.wait_for_timeout(250)
+    pt=await ev("document.getElementById('paper').textContent")
+    ok('other dates: button opens that edition',('Yesterday lead story' in pt) and ('The Daily Brief · ' in pt))
+    ok('window: 4 days old shown, 5 days hidden',('Four days old' in pt) and ('Five days old' not in pt))
+    ok('catch-up item is labelled',('Catch-up' in pt) and pt.count('Catch-up')==1)
+    ok('nav buttons are at least 44 px',await ev("[...document.querySelectorAll('#paper [data-pp=nav]')].every(b=>{const r=b.getBoundingClientRect();return r.width>=43.5&&r.height>=43.5})"))
+    ok('no sideways scroll with nav at 390',await ev("document.documentElement.scrollWidth")==390 and await ev("(()=>{const e=document.querySelector('#paper .pp-bar');return e.scrollWidth<=e.clientWidth})()"))
+    await p.click('#paper [data-pp=nav][aria-label="Previous paper"]');await p.wait_for_timeout(200)
+    pt=await ev("document.getElementById('paper').textContent")
+    ok('nav: previous opens the older edition (empty news message)',await ev("!!document.querySelector('#paper [data-pp=nonews]')") and 'No stories could be confirmed for this edition.' in pt)
+    ok('nav: oldest edition has Previous disabled',await ev("document.querySelector('#paper [data-pp=nav][aria-label=\"Previous paper\"]').disabled"))
+    await p.click('#paper [data-pp=nav][aria-label="Next paper"]');await p.wait_for_timeout(200)
+    ok('nav: next returns to the newer edition',await ev("document.getElementById('paper').textContent.includes('Yesterday lead story')") and await ev("!document.querySelector('#paper [data-pp=nonews]')"))
+    await p.keyboard.press('ArrowRight');await p.wait_for_timeout(200)
+    ok('keys: ArrowRight opens the newest edition',await ev("document.getElementById('paper').textContent.includes('Today lead story')"))
+    ok('newest edition: Next is disabled',await ev("document.querySelector('#paper [data-pp=nav][aria-label=\"Next paper\"]').disabled"))
+    await p.keyboard.press('ArrowLeft');await p.wait_for_timeout(200)
+    ok('keys: ArrowLeft goes back one edition',await ev("document.getElementById('paper').textContent.includes('Yesterday lead story')"))
+    await p.keyboard.press('Escape');await p.wait_for_timeout(100)
+    await ev("state.date='2026-11-25';render()")
+    txt=await ev("document.querySelector('[data-pp=card]').textContent")
+    ok('other dates: no paper that day, Open latest offered',('No paper for' in txt) and await ev("document.querySelector('[data-pp=card] [data-pp=open]').dataset.d")=='2026-12-02',txt)
+    ok('no page errors',not p.errs,p.errs)
+    await c.close()
     await _h.close();_h.finish()
 asyncio.run(main())
