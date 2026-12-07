@@ -47,16 +47,18 @@
     const sl=fitSleep(d),sa=fitAvg(fitVals(addDays(d,-1),7,'sleepMin',30)),h7=fitVals(d,7,'restHR',25),h0=fitAvg(h7);
     const hp=[];for(let i=7;i<14;i++){const v=+day(addDays(d,-i)).restHR;if(v>=25)hp.push(v)}
     const hl=h7.length?+day(addDays(d,-[0,1,2,3,4,5,6].find(i=>+day(addDays(d,-i)).restHR>=25))).restHR:null;
-    const stp=+day(addDays(d,-1)).steps,st=stp>0?Math.round(stp):null;
+    const stOf=x=>{const v=+day(x).steps;return v>0?Math.round(v):null;},st=stOf(d),sy=stOf(addDays(d,-1)),isT=d===t0;
+    const fa=+((day(d).fit||{}).at),upd=isT&&st!=null&&fa>0?'updated '+String(new Date(fa).getHours()).padStart(2,'0')+':'+String(new Date(fa).getMinutes()).padStart(2,'0'):'';
+    const stSub=(upd?'<div>'+upd+'</div>':'')+(sy!=null?'<div>Yesterday '+sy.toLocaleString('en-IN')+'</div>':'');
     const ak=[0,1].map(i=>+day(addDays(d,-i)).activeKcal).find(v=>v>0)||null;
-    let any=sl!=null||hl!=null||!!ak||st!=null;
+    let any=sl!=null||hl!=null||!!ak||st!=null||sy!=null;
     if(!any)for(let i=0;i<60&&!any;i++){const x=day(addDays(t0,-i));any=+x.sleepMin>=30||+x.restHR>=25||+x.activeKcal>0}
     if(!any)return '';
     const hp0=fitAvg(hp),dl=(h0!=null&&hp0!=null)?Math.round(h0-hp0):null;
     const trend=dl==null?'':dl===0?'Steady against the week before':(dl<0?'Down ':'Up ')+Math.abs(dl)+' bpm on the week before';
     const cell=(l,v,sub)=>'<div><div class="lbl">'+l+'</div><div class="mono" style="font-size:20px;font-weight:600">'+v+'</div><div class="faint" style="font-size:12px">'+sub+'</div></div>';
     return '<section class="card" data-bd="recovery"><h2>Recovery<small>from your Fitbit</small></h2><div class="fgrid rgrid">'+
-      cell('Steps yesterday',st!=null?st.toLocaleString('en-IN'):'–','')+cell('Sleep last night',sl!=null?fitHM(sl):'–','')+cell('7-day sleep average',sa!=null?fitHM(sa):'–','')+
+      cell(isT?'Steps today':'Steps',st!=null?st.toLocaleString('en-IN'):'–',stSub)+cell('Sleep last night',sl!=null?fitHM(sl):'–','')+cell('7-day sleep average',sa!=null?fitHM(sa):'–','')+
       cell('Resting heart rate',hl!=null?hl+' bpm':'–',esc(trend))+cell('Active energy',ak?Math.round(ak).toLocaleString('en-IN')+' kcal':'–','')+'</div></section>';
   }
   window.FIT={sleep:fitSleep,hm:fitHM,sleepLine:d=>{const m=fitSleep(d);return m!=null?'<p class="muted" data-td="sleepline" style="font-size:13px;margin:var(--s2) 0 0">Sleep '+fitHM(m)+'</p>':''}};

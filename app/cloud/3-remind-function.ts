@@ -227,12 +227,23 @@ function workout(o){
   ['min','km','kcal'].forEach(k=>{const n=num(o[k]);if(n!=null)r[k]=n});
   return r;
 }
+/* today's steps so far: usable stepsToday (0..100000) on the raw day object, else null */
+function stepsToday(o){
+  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+  const n=num(get(o,'stepsToday'));return n!=null&&n>=0&&n<=100000?n:null;
+}
 function normalize(body,now){
   if(typeof now!=='number'||!isFinite(now))now=Date.now();
   const out={days:[],workouts:[]};if(!body||typeof body!=='object')return out;
   const days=get(body,'days'),wk=get(body,'workouts');
-  if(Array.isArray(days))days.slice(0,14).forEach(x=>{const d=day(x,now);if(d)out.days.push(d)});
-  else{const d=day(body,now);if(d)out.days.push(d)}
+  const today=istDate(now),extra=[];
+  const add=x=>{
+    let d=day(x,now);const st=stepsToday(x);
+    if(st!=null){extra.push(st);if(d){delete d.steps;if(Object.keys(d).length<2)d=null}}
+    if(d)out.days.push(d);
+  };
+  if(Array.isArray(days))days.slice(0,14).forEach(add);else add(body);
+  extra.forEach(st=>{const e=out.days.find(d=>d.date===today);if(e)e.steps=st;else out.days.push({date:today,steps:st})});
   if(Array.isArray(wk))wk.slice(0,30).forEach(x=>{const w=workout(x);if(w)out.workouts.push(w)});
   return out;
 }

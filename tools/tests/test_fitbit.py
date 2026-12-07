@@ -82,21 +82,39 @@ async def main():
     await ev("()=>{state.date='2026-01-11';state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: viewing the morning after shows that night (5 h 54 m)','5 h 54 m' in rc,rc)
-    ok('body: Recovery has Steps yesterday 7,247 as the first cell',await ev("()=>{const c=document.querySelector('[data-bd=recovery] .fgrid').children;return c.length===5&&/steps yesterday/i.test(c[0].innerText)&&/7,247/.test(c[0].innerText)}"),rc)
+    ok('body: past date with no steps shows "Steps" with a dash and Yesterday 7,247',await ev("()=>{const c=document.querySelector('[data-bd=recovery] .fgrid').children;const t=c[0].innerText;return c.length===5&&/^steps\\s*–/i.test(t)&&!/steps today/i.test(t)&&/yesterday 7,247/i.test(t)}"),rc)
     await ev("()=>{state.date='2026-01-10';state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: viewing the evening it started shows a dash for sleep last night','5 h 54 m' not in rc and 'sleep last night' in rc,rc)
-    ok('body: Steps yesterday shows a dash when the previous day has none',await ev("()=>/steps yesterday\\s*–/i.test(document.querySelector('[data-bd=recovery] .fgrid').children[0].innerText)"),rc)
+    ok('body: a past date shows that day\'s own steps (7,247), no "updated" line',await ev("()=>{const t=document.querySelector('[data-bd=recovery] .fgrid').children[0].innerText;return /^steps\\s*7,247/i.test(t)&&!/updated/i.test(t)&&!/steps today/i.test(t)}"),rc)
+    await ev("()=>{state.date=todayStr();state.view='train';render()}");await p.wait_for_timeout(400)
+    ok('body: today shows "Steps today" 4,500, an updated time and no Yesterday line when yesterday has 8,123',await ev("()=>{const t=document.querySelector('[data-bd=recovery] .fgrid').children[0].innerText;return /^steps today\\s*4,500/i.test(t)&&/updated \\d\\d:\\d\\d/.test(t)&&/yesterday 8,123/i.test(t)}"),rc)
+    await ev("()=>{state.date='2026-01-20';state.view='train';render()}");await p.wait_for_timeout(400)
+    ok('body: a day with no steps shows a dash, never 0',await ev("()=>{const t=document.querySelector('[data-bd=recovery]');return !t||/^steps\\s*–/i.test(t.querySelector('.fgrid').children[0].innerText)}"),rc)
     await ev("()=>{state.date=todayStr();state.view='train';render()}")
 
-    # ---------- repeat syncs: first steps/restHR/activeKcal kept, longest sleep kept
+    # ---------- repeat syncs: highest steps, first restHR/activeKcal kept, longest sleep kept
     d5=await ev("n=>addDays(todayStr(),-n)",12)
     post(tok,{'date':d5,'steps':3000,'restHR':60,'activeKcal':100,'sleepMin':400});await ev("LD.sync()");await p.wait_for_timeout(500)
     code,r=post(tok,{'date':d5,'steps':9000,'restHR':55,'activeKcal':900,'sleepMin':300});await ev("LD.sync()");await p.wait_for_timeout(500)
     x=await ev("d=>{const x=state.days[d];return [x.steps,x.restHR,x.activeKcal,x.sleepMin]}",d5)
-    ok('repeat sync: first steps, restHR, activeKcal kept; shorter sleep ignored',code==200 and x==[3000,60,100,400],(code,x))
+    ok('repeat sync: highest steps wins (9000), first restHR, activeKcal kept; shorter sleep ignored',code==200 and x==[9000,60,100,400],(code,x))
+    d6=await ev("n=>addDays(todayStr(),-n)",13)
+    post(tok,{'date':d6,'steps':5000});await ev("LD.sync()");await p.wait_for_timeout(500)
+    post(tok,{'date':d6,'steps':4000});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('repeat sync: a lower steps count does not reduce it',await ev("d=>state.days[d].steps",d6)==5000)
     post(tok,{'date':d5,'sleepMin':450});await ev("LD.sync()");await p.wait_for_timeout(500)
     ok('repeat sync: a longer sleep replaces',await ev("d=>state.days[d].sleepMin",d5)==450)
+
+    # ---------- live steps today: stepsToday raises today's count, a lower value never reduces it, yesterday's rolling number is ignored
+    ys=await ev("d=>state.days[d].steps",y)
+    code,r=post(tok,{'date':y,'steps':99999,'sleepMin':350,'stepsToday':3000})
+    ok('stepsToday: accepted and files two days (yesterday sleep, today steps)',code==200 and r['days']==2,(code,r))
+    code,r=post(tok,{'date':y,'steps':99999,'stepsToday':'5,200'});await ev("LD.sync()");await p.wait_for_timeout(600)
+    x=await ev("d=>[state.days[d].steps,state.days[y0].steps]".replace('y0',"'"+y+"'"),t)
+    ok('stepsToday: 3000 then 5200 leaves today at 5200, yesterday steps untouched by the rolling 24 h number',code==200 and x==[5200,ys],(code,x,ys))
+    post(tok,{'date':y,'stepsToday':4000});await ev("LD.sync()");await p.wait_for_timeout(600)
+    ok('stepsToday: a lower later value (4000) does not reduce today',await ev("d=>state.days[d].steps",t)==5200)
 
     # ---------- his own weight is not replaced; a device weight is
     await ev("d=>{dbSetDay(d,{weight:71.2})}",d4);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)

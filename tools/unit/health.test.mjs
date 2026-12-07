@@ -64,3 +64,22 @@ test('restHR takes the first sample from arrays or strings',()=>{
   assert.equal(one({date:'2026-12-01',restHR:'52, 54, 55'}).restHR,52);
   assert.equal(one({date:'2026-12-01',restHR:'52,54,55'}).restHR,52);
 });
+test('stepsToday becomes today\'s entry; yesterday keeps sleep only',()=>{
+  const r=plain(H.normalize({date:'2026-12-01',steps:8123,sleepMin:354,stepsToday:4512},NOW));
+  assert.deepEqual(r.days,[{date:'2026-12-01',sleepMin:354},{date:'2026-12-02',steps:4512}]);
+});
+test('stepsToday accepts strings, drops a day left with only a date',()=>{
+  assert.deepEqual(plain(H.normalize({date:'2026-12-01',steps:'8,123',stepsToday:'4,512'},NOW).days),[{date:'2026-12-02',steps:4512}]);
+  assert.deepEqual(plain(H.normalize({days:[{date:'2026-12-01',steps:9,sleepMin:300,'steps today':'0'}]},NOW).days),[{date:'2026-12-01',sleepMin:300},{date:'2026-12-02',steps:0}]);
+});
+test('stepsToday merges when the day is already today',()=>{
+  const r=plain(H.normalize({date:'2026-12-02',steps:9999,sleepMin:400,stepsToday:3000},NOW));
+  assert.deepEqual(r.days,[{date:'2026-12-02',sleepMin:400,steps:3000}]);
+});
+test('unusable stepsToday is ignored and steps stay',()=>{
+  assert.deepEqual(plain(H.normalize({date:'2026-12-01',steps:8123,stepsToday:'abc'},NOW).days),[{date:'2026-12-01',steps:8123}]);
+  assert.deepEqual(plain(H.normalize({date:'2026-12-01',steps:8123,stepsToday:200000},NOW).days),[{date:'2026-12-01',steps:8123}]);
+});
+test('absent stepsToday leaves the day unchanged',()=>{
+  assert.deepEqual(plain(H.normalize({date:'2026-12-01',steps:8123,sleepMin:354},NOW).days),[{date:'2026-12-01',steps:8123,sleepMin:354}]);
+});

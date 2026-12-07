@@ -39,9 +39,10 @@ begin
     fitkeys := coalesce(case when found then cur.flat->('fit' || chr(9) || 'keys') end, '[]'::jsonb);
     if jsonb_typeof(fitkeys) is distinct from 'array' then fitkeys := '[]'::jsonb; end if;
     -- The Shortcut runs whenever he opens an app, so the same date can arrive many times a day with rolling 24-hour
-    -- numbers. The first sync for a date keeps steps, resting HR and active energy; sleep keeps the longest night seen.
+    -- numbers. Steps keep the highest count seen for a date (today's count only grows; the Shortcut sends today's steps so far, 7 Dec 2026).
+    -- The first sync for a date keeps resting HR and active energy; sleep keeps the longest night seen.
     if found then
-      if fitkeys ? 'steps' and cur.flat->>'steps' is not null then data := data - 'steps'; end if;
+      if fitkeys ? 'steps' and data ? 'steps' and coalesce((cur.flat->>'steps')::numeric, 0) >= (data->>'steps')::numeric then data := data - 'steps'; end if;
       if fitkeys ? 'restHR' and cur.flat->>'restHR' is not null then data := data - 'restHR'; end if;
       if fitkeys ? 'activeKcal' and cur.flat->>'activeKcal' is not null then data := data - 'activeKcal'; end if;
       if fitkeys ? 'sleepMin' and data ? 'sleepMin' and coalesce((cur.flat->>'sleepMin')::numeric, 0) >= (data->>'sleepMin')::numeric then data := data - 'sleepMin'; end if;
