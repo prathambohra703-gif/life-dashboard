@@ -138,8 +138,8 @@ async def main():
     # ---------- 12 wording and dead code
     await ev("state.view='fuel';render()");await p.wait_for_timeout(200)
     fuel=await ev("document.body.innerText")
-    ok('wording: Fuel shows no "Max"',not re.search(r'\bMax\b',fuel) and 'Estimate' in fuel,[l for l in fuel.splitlines() if 'Max' in l][:3])
-    ok('wording: no "Max" in user-facing strings of the page',not re.search(r"Max(?!\w)|Max['’]s|Max is|with Max",html.replace('imgMax','')))
+    ok('wording: Fuel has the Max card and no old estimator wording',re.search(r'\bMax\b',fuel) and 'Ask Max' in fuel and not re.search(r'Estimate|Quick add|food table',fuel),[l for l in fuel.splitlines() if 'Estimate' in l][:3])
+    ok('wording: the old Claude-permission wording is gone from the page',not re.search(r"Max['’]s estimate|with Max|Max is calculating|Max works out",html.replace('imgMax','')))
     ok('dead code: quotes, theme switch and legs routine removed',await ev("typeof QUOTES==='undefined'&&typeof setTheme==='undefined'&&!MOB.legs&&document.documentElement.dataset.theme==='dark'"))
     ok('page: no errors so far',not p.errs,p.errs[:3])
     await c.close()

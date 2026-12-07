@@ -1,4 +1,4 @@
-"""Task B2: Body section (Train and Fuel): heroes, set count, session done, week strip, rule-based meal estimator."""
+"""Task B2: Body section (Train and Fuel): heroes, set count, session done, week strip, Max meal agent and usual meals."""
 import sys,os,asyncio
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
@@ -114,65 +114,85 @@ async def main():
     ok('train: swap card keeps 44 px controls at 390',not await ev("()=>Array.from(document.querySelectorAll('#app button')).filter(e=>e.getBoundingClientRect().width&&e.getBoundingClientRect().height<43.5).map(e=>e.innerText)"))
     await ev("()=>{state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));state.date=todayStr();render()}")
 
-    # ---------- Fuel
-    await ev("()=>{state.view='fuel';state.est={busy:false,items:null,text:'',msg:'',summary:''};render()}");await p.wait_for_timeout(300)
+    # ---------- Fuel (Max + usual meals)
+    await ev("()=>{state.view='fuel';state.date=todayStr();render()}");await p.wait_for_timeout(300)
     ok('fuel: hero first with table scene, segment under it',await ev("()=>{const a=document.querySelector('#app');return a.firstElementChild.classList.contains('sec-hero')&&a.firstElementChild.dataset.scene==='table'&&document.querySelectorAll('.subnav,.seg').length===1}"))
     pr0=await ev("()=>parseInt(document.querySelector('.sec-hero__num').textContent)")
     ok('fuel: hero number is protein so far',pr0==round_(await ev("()=>totals(state.date).p")),pr0)
-    ok('fuel: no Max or permission wording',await ev("()=>!/\\bMax\\b|permission/i.test(document.querySelector('#app').innerText)"))
-    ok('fuel: no AI button without the optional AI',await ev("()=>!state.sampleFn&&!document.querySelector('[data-act=bmai]')"))
-    txt="2 roti, dal 1 katori, paneer 100 g"
-    await p.fill('#bmtext',txt);await p.click('form[data-form=bmest] button[type=submit]');await p.wait_for_timeout(300)
-    items=await ev("()=>state.est.items")
-    ref=await ev(REFV,['Roti / chapati plain','Dal tadka','Paneer full-fat'])
-    exp=[(ref[0][3]*2,ref[0][4]*2),(ref[1][3],ref[1][4]),(ref[2][3],ref[2][4])]
-    ok('estimator: 3 matched rows',items and len(items)==3 and all(i['basis']=='ref' for i in items),items)
-    close=lambda a,e:abs(a-e)<=.15*e
-    ok('estimator: kcal and protein within 15% of REF-scaled values',items and all(close(i['kcal'],e[0]) and close(i['p'],e[1]) for i,e in zip(items,exp)),(items,exp))
-    ok('estimator: result form shows editable rows',await ev("()=>document.querySelectorAll('form[data-form=bmsave] .pend').length")==3)
-    items2=await ev("t=>bodyEstimate(t)","2 veg puffs, 1 samosa and a chai with sugar")
-    ok('estimator: chai with sugar matches the chai row',len(items2)==3 and items2[2]['name']=='Chai with milk and sugar' and items2[0]['name']=='Veg puff bakery' and items2[0]['kcal']==566,items2)
-    items3=await ev("t=>bodyEstimate(t)","half samosa, 200 ml milk, zorblax flurbo")
-    ok('estimator: half, ml and an unknown item',items3[0]['kcal']>100 and items3[0]['kcal']<150 and items3[1]['basis']=='ref' and items3[2]['basis']=='none' and items3[2]['kcal']=='',items3)
-    # quantity maths: bare counts, grams, household units, fractions
-    E=lambda t:ev("t=>bodyEstimate(t)",t)
-    a7=(await E("7 peeled almonds"))[0]
-    ok('qty: "7 peeled almonds" is about 7 almonds, not 7 servings of 10',a7['name']=='Almonds' and 45<=a7['kcal']<=55 and 1.5<=a7['p']<=2.2 and a7['qty'].startswith('7 pieces') and '×' not in a7['qty'],a7)
-    a10=(await E("10 almonds"))[0]
-    ok('qty: "10 almonds" is one table serving (73 kcal)',a10['kcal']==73,a10)
-    a50=(await E("50 g almonds"))[0]
-    ok('qty: "50 g almonds" scales by weight',270<=a50['kcal']<=310 and a50['qty']=='50 g',a50)
-    ok('qty: "50g badam" and "50 grams almonds" parse the same',(await E("50g badam"))[0]['kcal']==a50['kcal'] and (await E("50 grams almonds"))[0]['kcal']==a50['kcal'])
-    e1=(await E("1 egg"))[0];e2=(await E("2 eggs"))[0]
-    ok('qty: "2 eggs" is twice "1 egg"',e1['name']=='Egg boiled' and abs(e2['kcal']-2*e1['kcal'])<=1 and 70<=e1['kcal']<=90,(e1,e2))
-    rd=await E("2 roti and 1 bowl dal")
-    ok('qty: "2 roti and 1 bowl dal"',len(rd)==2 and rd[0]['name']=='Roti / chapati plain' and abs(rd[0]['kcal']-236)<=2 and rd[1]['name']=='Dal tadka' and 200<=rd[1]['kcal']<=240,rd)
-    hb=(await E("half banana"))[0]
-    ok('qty: "half banana" is half a banana',hb['name']=='Banana' and 48<=hb['kcal']<=58,hb)
-    rc=(await E("1.5 cup rice"))[0]
-    ok('qty: "1.5 cup rice" converts cups to the katori serving',rc['name']=='Steamed rice cooked' and 280<=rc['kcal']<=340 and '1.5 cup' in rc['qty'],rc)
-    sm=(await E("a samosa"))[0]
-    ok('qty: "a samosa" is one samosa',sm['name']=='Samosa fried medium' and sm['kcal']==263,sm)
-    ok('qty: ml, glass and tbsp',(await E("200 ml milk"))[0]['kcal']==118 and (await E("1 glass milk"))[0]['kcal']==147 and (await E("2 tbsp peanut butter"))[0]['kcal']==200)
-    ok('qty: pieces of a counted serving (6 pani puri = one serving, 3 dhokla = 1.5)',(await E("6 pani puri"))[0]['kcal']==179 and abs((await E("3 dhokla"))[0]['kcal']-197)<=2)
-    ok('qty: size words scale a medium fruit',(await E("large apple"))[0]['kcal']>(await E("1 apple"))[0]['kcal']>(await E("small apple"))[0]['kcal'])
-    ok('qty: fractions and words (1/2 cup, two slices)',(await E("1/2 cup curd"))[0]['kcal']<65 and (await E("two slices bread"))[0]['kcal']==150)
-    # unknown row in the UI plus save
-    await p.fill('#bmtext',txt+", zorblax flurbo");await p.click('form[data-form=bmest] button[type=submit]');await p.wait_for_timeout(300)
-    ok('estimator: unknown item is an unmatched row with empty numbers',await ev("()=>{const r=state.est.items[3];return r&&r.basis==='none'&&r.kcal===''&&document.querySelector('input[name=k3]').value===''}"))
-    d=await ev("()=>state.date");before=await ev("d=>entriesOn(d,'meal').length",d)
-    await p.click('form[data-form=bmsave] button[type=submit]');await p.wait_for_timeout(400)
-    after=await ev("d=>entriesOn(d,'meal').length",d)
-    ok('save: 3 matched rows saved to the viewed date, empty row skipped',after-before==3,(before,after))
-    pr1=await ev("()=>parseInt(document.querySelector('.sec-hero__num').textContent)")
-    ok('fuel: hero protein updates after saving',pr1>pr0,(pr0,pr1))
-    # other viewed date
-    await ev("()=>{state.date=addDays(todayStr(),-2);render()}");await p.wait_for_timeout(300)
-    await p.fill('#bmtext',"1 banana");await p.click('form[data-form=bmest] button[type=submit]');await p.wait_for_timeout(300)
-    await p.click('form[data-form=bmsave] button[type=submit]');await p.wait_for_timeout(400)
-    ok('save: writes to the viewed (not today) date',await ev("()=>entriesOn(addDays(todayStr(),-2),'meal').some(e=>/banana/i.test(e.name))"))
-    await ev("()=>{state.date=todayStr();render()}");await p.wait_for_timeout(300)
-    ok('fuel: sections present',await ev("()=>{const t=document.querySelector('#app').innerText;return ['Log a meal','Meals','Water','My usual meals','Quick add','Enter numbers yourself'].every(s=>t.includes(s))}"))
+    ok('fuel: old estimator, food chips and manual card are gone',await ev("()=>{const t=document.querySelector('#app').innerText;return !/Quick add|Enter numbers yourself|from table|Not in the food table|reference portions/i.test(t)&&!document.querySelector('[data-form=bmest],[data-act=food],[data-form=meal]')&&typeof bodyEstimate==='undefined'}"))
+    ok('fuel: Max card first in the left column, usual meals directly under it',await ev("()=>{const c=document.querySelector('#app .grid.w2 .col');const s=c.querySelectorAll('section.card');return /^Max/.test(s[0].querySelector('h2').innerText)&&/your meal agent/.test(s[0].innerText)&&/^My usual meals/.test(s[1].querySelector('h2').innerText)}"))
+    ok('fuel: not signed in, Ask Max says to sign in and saves nothing',await ev("()=>{document.getElementById('mxtext').value='2 roti';document.getElementById('mxtext').dispatchEvent(new Event('input',{bubbles:true}));return true}") and await p.click('form[data-form=mxask] button[type=submit]') is None and await ev("()=>/Sign in/.test(document.querySelector('[data-max]').innerText)&&!state.mx.items"))
+    # sign in with a user of its own, then Max is live
+    st=await ev("u=>LD.signIn(u,'pk','max@example.com','pw')",MOCK)
+    await ev("async()=>{state.sampleFn=await claude.use('sample');state.mx.msg='';render()}");await p.wait_for_timeout(300)
+    ok('max: helper is active once signed in (no extra switch)',await ev("()=>!!state.sampleFn&&LD.kvGet('aiOn')===undefined"))
+    d=await ev("()=>state.date");n0=await ev("d=>entriesOn(d,'meal').length",d)
+    await p.fill('#mxtext',"2 rotis, dal, paneer sabzi");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.items||state.mx.msg");await p.wait_for_timeout(200)
+    ok('max: Ask Max shows 3 editable rows, total and note',await ev("()=>document.querySelectorAll('form[data-form=mxlog] .pend').length")==3 and 'Mess sabzi' in await ev("()=>document.querySelector('[data-max]').innerText") and '620 kcal' in await ev("()=>document.getElementById('mxtot').textContent"))
+    pr=mock_get_last()
+    ok('max: prompt carries today, vegetarian context and the reply schema',all(x in pr for x in ['vegetarian','2026-11-12','2 rotis, dal, paneer sabzi','save_name','question']),pr[:200])
+    ok('max: nothing saved until he taps',await ev("d=>entriesOn(d,'meal').length",d)==n0)
+    await p.fill('input[name=k0]','250');await p.wait_for_timeout(100)
+    ok('max: editing a number updates the total live',"660 kcal" in await ev("()=>document.getElementById('mxtot').textContent"))
+    ok('max: controls are 44 px and no overflow',not await ev("()=>Array.from(document.querySelectorAll('#app input:not([type=hidden]):not([type=range]),#app button,#app summary')).filter(e=>e.getBoundingClientRect().width&&e.getBoundingClientRect().height<43.5).map(e=>e.outerHTML.slice(0,80))") and await ev("()=>document.documentElement.scrollWidth")==390)
+    await p.click('form[data-form=mxlog] button[type=submit]:has-text("Log to")');await p.wait_for_timeout(400)
+    got=await ev("d=>entriesOn(d,'meal').slice(-3).map(e=>[e.name,e.kcal,e.portion])",d)
+    ok('max: Log saves the edited value to the viewed date',await ev("d=>entriesOn(d,'meal').length",d)==n0+3 and ['Roti',250,'2 rotis (about 55 g atta)'] in got,got)
+    ok('max: card resets after logging',await ev("()=>!state.mx.items&&document.getElementById('mxtext').value===''"))
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('max: Undo removes the logged items',await ev("d=>entriesOn(d,'meal').length",d)==n0)
+    # log + save as usual
+    tpl0=await ev("()=>(C().mealTpl||[]).length")
+    await p.fill('#mxtext',"2 rotis, dal, paneer sabzi");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.items");await p.wait_for_timeout(200)
+    await p.click('[data-act=mxsaveopen]');await p.wait_for_timeout(200)
+    ok('max: Log + save as usual asks for a name, defaulting to Max\'s suggestion',await ev("()=>document.querySelector('input[name=sname]').value")=='Roti dal paneer')
+    await p.fill('input[name=sname]','Mess lunch');await p.click('form[data-form=mxlog] button[data-save]');await p.wait_for_timeout(400)
+    tp=await ev("()=>(C().mealTpl||[]).find(t=>t.name==='Mess lunch')")
+    ok('max: a usual meal with the 3 items was created and the meals were logged',tp and len(tp['items'])==3 and tp['items'][0]['kcal']==300-90 and await ev("d=>entriesOn(d,'meal').length",d)==n0+3 and await ev("()=>(C().mealTpl||[]).length")==tpl0+1,tp)
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('max: Undo removes the meals and the new usual meal',await ev("d=>entriesOn(d,'meal').length",d)==n0 and await ev("()=>(C().mealTpl||[]).length")==tpl0)
+    # question chips
+    await p.fill('#mxtext',"QUESTION_TEST rice and dal");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.question");await p.wait_for_timeout(200)
+    ok('max: a clarifying question shows up to 4 option chips',await ev("()=>document.querySelectorAll('[data-act=mxopt]').length")==3 and 'How big was the plate' in await ev("()=>document.querySelector('[data-max]').innerText"))
+    await p.click('[data-act=mxopt]:has-text("Full plate")');await p.wait_for_function("()=>state.mx.items");await p.wait_for_timeout(200)
+    ok('max: tapping a chip re-asks with the answer; the box keeps the original text','Full plate' in mock_get_last() and await ev("()=>document.getElementById('mxtext').value")=='QUESTION_TEST rice and dal' and await ev("()=>state.mx.items[0].kcal")==300)
+    await p.click('[data-act=mxclear]');await p.wait_for_timeout(200)
+    ok('max: Clear empties the card',await ev("()=>!state.mx.items&&!state.mx.question&&document.getElementById('mxtext').value===''"))
+    # not food, busy, switched off
+    await p.fill('#mxtext',"NOT_FOOD_TEST hello");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.msg");
+    ok('max: not-food reply shows Max\'s note and no rows',await ev("()=>/does not sound like food/.test(document.querySelector('[data-max]').innerText)&&!state.mx.items"))
+    mock('/__max',{'busy':True});await p.fill('#mxtext',"roti");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.msg");
+    ok('max: free limit shows the busy line',await ev("()=>/busy \\(free limit reached\\)/.test(state.mx.msg)"))
+    mock('/__max',{'busy':False,'off':True});await p.fill('#mxtext',"roti");await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>state.mx.msg");
+    ok('max: 503 shows the switched-off message',await ev("()=>/Max isn't switched on yet\\. Add the free Gemini key in Supabase/.test(document.querySelector('[data-max]').innerText)"))
+    mock('/__max',{'off':False})
+    # validation of replies
+    v=await ev("()=>{const f=window.bodyMax.clean;return f?f({items:[{name:'',kcal:10},{name:'A',kcal:9999},{name:'B',kcal:-5},{name:'C',kcal:123,p:-1,c:'x',f:4.44}],note:'n'}):null}")
+    ok('max: reply validation drops bad items and zeroes bad macros',v and len(v['items'])==1 and v['items'][0]['name']=='C' and v['items'][0]['p']==0 and v['items'][0]['f']==4.4,v)
+    # usual meals: one tap, undo, edit, delete, star
+    await ev("()=>{state.mx=window.bodyMax.fresh();saveCfg({mealTpl:[{id:'tA',name:'Usual breakfast',items:[{name:'Oats',portion:'1 bowl',kcal:300,p:12,c:50,f:6},{name:'Milk',portion:'1 glass',kcal:150,p:8,c:12,f:8}]}]});render()}");await p.wait_for_timeout(300)
+    ok('usual: shown as a row with name, kcal and protein and a Log button',await ev("()=>{const r=document.querySelector('[data-usual] .li');return /Usual breakfast/.test(r.innerText)&&/450 kcal · P 20/.test(r.innerText)&&!!r.querySelector('[data-act=tpluse]')}"))
+    await p.click('[data-usual] [data-act=tpluse]');await p.wait_for_timeout(400)
+    ok('usual: one tap logs every item to the viewed date',await ev("d=>entriesOn(d,'meal').length",d)==n0+2)
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('usual: Undo removes them',await ev("d=>entriesOn(d,'meal').length",d)==n0)
+    await p.click('[data-usual] [data-act=mxtpledit]');await p.wait_for_timeout(300)
+    await p.fill('#layer input[name=name]','Usual brekkie');await p.fill('#layer [data-tplrow] input[name=k]','320')
+    await p.locator('#layer [data-tplrow]').nth(1).locator('[data-act=mxtplrow]').click()
+    await p.click('#layer form[data-form=mxtpledit] button[type=submit]');await p.wait_for_timeout(300)
+    t=await ev("()=>C().mealTpl.find(x=>x.id==='tA')")
+    ok('usual: Edit renames, changes a number and removes an item (same id)',t['name']=='Usual brekkie' and len(t['items'])==1 and t['items'][0]['kcal']==320,t)
+    await p.click('[data-usual] [data-act=tpldel]');await p.wait_for_timeout(300)
+    ok('usual: delete removes it, Undo brings it back',await ev("()=>(C().mealTpl||[]).length")==0)
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('usual: Undo restores the deleted usual meal',await ev("()=>(C().mealTpl||[]).some(x=>x.id==='tA')"))
+    await ev("d=>{addEntry({type:'meal',name:'Poha',portion:'1 plate',kcal:250,p:6,c:45,f:5,date:d});render()}",d);await p.wait_for_timeout(300)
+    ok('star: each meal row has a Save as usual meal button',await ev("()=>!!document.querySelector('[data-act=mxstar][aria-label=\"Save as usual meal\"]')"))
+    await p.locator('[data-act=mxstar]').last.click();await p.wait_for_timeout(300)
+    ok('star: saves that single meal as a usual meal',await ev("()=>(C().mealTpl||[]).some(x=>x.name==='Poha'&&x.items.length===1&&x.items[0].kcal===250)"))
+    ok('star: Undo removes it again',await p.click('#toast [data-act=toastundo]') is None and await ev("()=>!(C().mealTpl||[]).some(x=>x.name==='Poha')"))
+    ok('usual: Save today\'s meals form is still there',await ev("()=>!!document.querySelector('[data-usual] form[data-form=tplsave]')"))
+    ok('fuel: sections present',await ev("()=>{const t=document.querySelector('#app').innerText;return ['Max','Meals','Water','My usual meals'].every(s=>t.includes(s))}"))
     ok('fuel: no control under 44 px',not await ev("()=>Array.from(document.querySelectorAll('#app input:not([type=hidden]):not([type=range]),#app button,#app summary')).filter(e=>e.getBoundingClientRect().width&&e.getBoundingClientRect().height<43.5).length"))
     ok('fuel: no horizontal overflow at 390',await ev("()=>document.documentElement.scrollWidth")==390)
     # segment switches
@@ -183,4 +203,6 @@ async def main():
     finish()
 
 def round_(x): return int(x+.5)
+def mock_get_last():
+    return (mock('/__max',{}) or {}).get('last',{}).get('prompt','')
 asyncio.run(main())

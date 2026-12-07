@@ -52,7 +52,7 @@ function cloudSheet(msg){
   sheet('<h2>Cloud sync</h2><div class="stack"><p class="muted" style="font-size:13px;margin:0">Signed in as <b>'+esc(st.email)+'</b>. '+(st.pending?'<b style="color:var(--warn)">'+st.pending+' change'+(st.pending===1?'':'s')+' waiting to sync.</b>':'Everything is synced.')+' Last sync: '+esc(last)+'.</p>'+
     (st.err?'<p style="color:var(--bad);font-size:13px;margin:0">'+esc(st.err)+'</p>':'')+
     '<button class="btn pri" data-x="syncnow">Sync now</button><button class="btn" data-x="resync">Download everything again</button>'+
-    '<label class="chip" style="align-self:flex-start"><input type="checkbox" data-xchange="aion"'+(LD.kvGet('aiOn')?' checked':'')+'>Use Claude for free-text logging and meal estimates (needs the optional AI function and key)</label>'+
+    '<p class="faint" style="font-size:12px;margin:0">Max (meal agent) runs on your Supabase "max" function.</p>'+
     '<button class="btn" data-x="signout">Sign out on this device</button><button class="btn" data-act="sheetclose">Close</button></div>');
 }
 
@@ -834,7 +834,6 @@ document.addEventListener('change',ev=>{
   if(k==='strength'){lookSave({strength:+t.value});lookApply();WALL.name='';wallApply();return}
   if(k==='hero'){const f=t.files&&t.files[0];if(f)heroSet(t.dataset.k,f);return}
   if(k==='fcourse'){state.focusCourse=t.value;render();return}
-  if(k==='aion'){LD.kvSet('aiOn',t.checked?1:undefined);toast('Reopen the app to apply',{noUndo:true});return}
 });
 document.addEventListener('submit',async ev=>{
   const f=ev.target.closest('[data-xform]');if(!f)return;ev.preventDefault();
@@ -1265,6 +1264,17 @@ function wlPlan(it,src,date){
   const dset=(field,v,okv,msg)=>{const e=nd();if(e)return E(e);if(!okv(v))return E(msg);return D(cx=>wlDay(cx,date,{[field]:v}))};
   const dinc=(field,v,msg)=>{const e=nd();if(e)return E(e);if(!(v>=1&&v<=1440))return E(msg);return D(cx=>wlInc(cx,sk,date,{[field]:(+day(date)[field]||0)+v}))};
   if(k==='water'){const e=nd(),ml=wlNum(it.ml);if(e)return E(e);if(!(ml>=20&&ml<=6000))return E('how many ml?');return D(cx=>wlEnt(cx,id,{type:'water',ml:Math.round(ml),date}))}
+  if(k==='meal'&&it.usual!=null&&it.kcal==null){
+    /* "had my usual breakfast": log that usual meal's own items; never invent numbers */
+    const e=nd(),q=String(it.usual).trim().toLowerCase();if(e)return E(e);
+    const tp=q?(C().mealTpl||[]).find(z=>String(z.name).trim().toLowerCase()===q):null;
+    if(!tp||!(tp.items||[]).length)return E('No usual meal named '+String(it.usual).trim().slice(0,60));
+    return D(cx=>tp.items.forEach((i,n)=>{
+      const doc={type:'meal',name:String(i.name||tp.name).slice(0,120),kcal:Math.round(+i.kcal||0),p:+i.p||0,c:+i.c||0,f:+i.f||0,date};
+      if(i.portion)doc.portion=String(i.portion).slice(0,80);
+      wlEnt(cx,wlId(src+'|u'+n),doc);
+    }));
+  }
   if(k==='meal'){
     const e=nd(),nm=String(it.name||'').trim().slice(0,120),kc=wlNum(it.kcal);if(e)return E(e);
     if(!nm)return E('what was the meal?');if(!(kc>=0&&kc<=6000))return E('how many kcal?');
@@ -1460,6 +1470,7 @@ function wlSetsText(a){
 function wlLabel(it){
   const k=it.kind,n=v=>wlNum(v);
   if(k==='water')return 'Water '+n(it.ml)+' ml';
+  if(k==='meal'&&it.usual!=null&&it.kcal==null)return 'Usual: '+wlUp(it.usual);
   if(k==='meal')return wlUp(it.name)+' · '+Math.round(n(it.kcal)||0)+' kcal';
   if(k==='sets')return wlUp(it.exercise)+' '+wlSetsText(it.sets);
   if(k==='cardio')return 'Cardio '+n(it.min)+' min';

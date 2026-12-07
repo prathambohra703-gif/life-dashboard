@@ -249,7 +249,20 @@ async def main():
     await p.click('#wispr .wi-li:has-text("Run 35:30") [data-x=wundo]');await p.wait_for_timeout(500)
     s=await ev(A)
     ok('activity: Undo removes the entry and un-ticks the session',len(s['e'])==0 and s['gym'] is False,s)
-    ok('no page errors (activity)',not p.errs,p.errs);await c.close()
+    ok('no page errors (activity)',not p.errs,p.errs)
+    # ---------- usual meals by name
+    await ev("()=>{saveCfg({mealTpl:[{id:'tpl1',name:'Usual breakfast',items:[{name:'Oats',portion:'1 bowl',kcal:300,p:12,c:50,f:6},{name:'Milk',portion:'1 glass',kcal:150,p:8,c:12,f:8}]}]})}")
+    await ev("it=>LD.write('proposals','2026-12-01-u',{at:Date.now(),date:'2026-12-01',auto:true,run:'14:00',items:it})",
+        [{'src':'u1#0','kind':'meal','usual':'  usual BREAKFAST ','date':'2026-12-01'},{'src':'u1#1','kind':'meal','usual':'Usual dinner','date':'2026-12-01'}])
+    await p.wait_for_timeout(1200)
+    U="()=>state.entries.filter(x=>x.type==='meal'&&x.date==='2026-12-01').map(x=>[x.name,x.kcal,x.p,x.portion])"
+    u=await ev(U)
+    ok('usual: case-insensitive name logs the template items with its own numbers',sorted(u)==[['Milk',150,8,'1 glass'],['Oats',300,12,'1 bowl']],u)
+    ok('usual: unknown name saves nothing and waits as a question',await ev("()=>wlQuestions().some(q=>/No usual meal named Usual dinner/.test(q.bad||''))") and len(u)==2)
+    await ev("()=>{wlRun()}");await p.wait_for_timeout(600)
+    ok('usual: applying again does not double-log (same src)',len(await ev(U))==2)
+    ok('no page errors (usual)',not p.errs,p.errs)
+    await c.close()
     await b.close();await _h.close()
     finish()
 asyncio.run(main())

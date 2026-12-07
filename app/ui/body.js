@@ -1,6 +1,6 @@
 /* Body section: Train and Fuel. Hero, segment, then standard and quiet cards. See DESIGN.md.
    Train composes the existing card markup from the old vTrain (sets, rest timer, notes, PRs, library).
-   Fuel adds a rule-based meal estimator (works offline) next to the optional AI path. */
+   Fuel is Max, an AI meal agent (Gemini through the Supabase "max" function), plus one-tap usual meals. */
 (function(){
   if(typeof vTrain!=='function'||typeof vFuel!=='function'||typeof secHero!=='function')return;
   const oldTrain=vTrain,oldWrap=(typeof xWrap==='function')?xWrap:null;
@@ -243,162 +243,103 @@
       '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prCard())+quiet(libCard2())+'</div></div>';
   }
 
-  /* ---------- rule-based meal estimator ---------- */
-  const STOP=new Set(['with','and','of','the','a','an','in','plain','no','to','on','some','my','x']);
-  const UNITS=new Set(['katori','bowl','cup','glass','plate','piece','pc','slice','scoop','serving','tbsp','tsp','spoon','portion','pack','can','roll','large','small','medium','big','full','half']);
-  const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:.5,quarter:.25,couple:2};
-  const DEFAULTS={dal:'Dal tadka',rice:'Steamed rice cooked',curd:'Curd full-fat',dahi:'Curd full-fat',paneer:'Paneer full-fat',milk:'Milk toned 3%',tea:'Chai with milk and sugar',chai:'Chai with milk and sugar',coffee:'Cappuccino',dosa:'Dosa plain',sabzi:'',whey:'Whey protein scoop'};
-  const sing=w=>{
-    if(w.length>4&&/ies$/.test(w))return w.slice(0,-3)+'y';
-    if(w.length>4&&/(ses|xes|ches|shes)$/.test(w))return w.slice(0,-2);
-    if(w.length>3&&/s$/.test(w)&&!/ss$/.test(w))return w.slice(0,-1);
-    return w;
-  };
-  const toks=(s,keepUnits)=>String(s).toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean).map(sing).filter(w=>!STOP.has(w)&&(keepUnits||!UNITS.has(w)));
-  let CAND=null;
-  function cands(){
-    if(CAND)return CAND;
-    CAND=[];
-    REF.forEach((r,i)=>{
-      [[r[0],true]].concat(String(r[1]||'').split(',').map(a=>[a.trim(),false])).forEach(([nm,isName])=>{
-        if(!nm)return;
-        const full=new Set(toks(nm,true)),core=new Set(toks(nm,false));
-        if(full.size)CAND.push({i,isName,full,core,str:nm.toLowerCase()});
-      });
+  /* ---------- Max: the meal agent (Gemini via the Supabase "max" function). Nothing is saved without a tap. ---------- */
+  const mxNew=()=>({busy:false,text:'',items:null,note:'',saveName:'',question:null,msg:'',asked:'',answers:[],saveOpen:false});
+  state.mx=state.mx||mxNew();
+  const mxNum=v=>{const x=typeof v==='number'?v:parseFloat(v);return isFinite(x)?x:NaN};
+  const mxR=(v,k)=>Math.round(v*k)/k;
+  function maxPrompt2(text,answers,nph){
+    const now=new Date(),d=state.date,usual=(C().mealTpl||[]),seen={},recent=[];
+    state.entries.filter(e=>e.type==='meal'&&e.name).sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(e=>{
+      const k=String(e.name).toLowerCase();if(seen[k]||recent.length>=30)return;seen[k]=1;
+      recent.push(e.name+(e.portion?' ('+e.portion+')':'')+': '+Math.round(e.kcal||0)+' kcal, P '+mxR(+e.p||0,10)+', C '+mxR(+e.c||0,10)+', F '+mxR(+e.f||0,10));
     });
-    return CAND;
+    const ut=usual.map(t=>t.name+' = '+t.items.map(i=>i.name+(i.portion?' ('+i.portion+')':'')+' '+Math.round(+i.kcal||0)+' kcal P'+mxR(+i.p||0,10)+' C'+mxR(+i.c||0,10)+' F'+mxR(+i.f||0,10)).join('; '));
+    return 'You are Max, a meal-logging agent inside a personal tracker. The user is Pratham, an Indian vegetarian (dairy yes, no eggs) who eats college hostel mess food and home food. Work out what he ate and give realistic numbers per Indian portion: 1 roti is about 25 to 30 g atta, 1 katori is about 150 ml, mess sabzi has oil. Today is '+todayStr()+(d!==todayStr()?' and he is logging for '+d:'')+', the time is '+pad(now.getHours())+':'+pad(now.getMinutes())+'.\n\n'+
+      'His usual meals (when he says "my usual breakfast" or similar, use exactly these items and numbers):\n'+(ut.length?ut.join('\n'):'(none saved yet)')+'\n\n'+
+      'His recently logged meals with his own per-portion numbers (reuse these numbers when he eats the same thing again):\n'+(recent.length?recent.join('\n'):'(none yet)')+'\n\n'+
+      (nph?'He attached '+nph+' photo'+(nph===1?'':'s')+' of the plate. Use them together with the text.\n\n':'')+
+      'What he says he ate: '+(text||'(see the photo)')+'\n'+(answers&&answers.length?'Earlier clarification: '+answers.map(a=>'You asked "'+a.q+'" and he answered "'+a.a+'".').join(' ')+'\n':'')+'\n'+
+      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","kcal":0,"p":0,"c":0,"f":0}],"note":"one short line","save_name":"suggested usual-meal name or empty","question":null}\n'+
+      'Rules: one item per food or drink. "portion" says the portion you assumed, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. Ask a question ONLY if a portion is truly unknowable and would change the calories by more than 30 percent; then set "question":{"text":"short question","options":["up to 4 short answers"]}, otherwise estimate the typical portion and state the assumption in "portion". Never refuse. If the text is not about food, return "items":[] and say so in "note".';
   }
-  function bestRef(seg){
-    const out={};
-    [true,false].forEach(keep=>{
-      if(out.row)return;
-      const S=new Set(toks(seg,keep));if(!S.size)return;
-      let best=null;
-      cands().forEach(c=>{
-        const C=keep?c.full:c.core;if(!C.size)return;
-        let inter=0;S.forEach(w=>{if(C.has(w))inter++});
-        const sAll=inter===S.size,cAll=inter===C.size;
-        if(!sAll&&!cAll)return;
-        const sc=inter*10-(C.size-inter)*3-(S.size-inter)*3+(sAll&&cAll?30:0)+(c.isName?1:0);
-        if(!best||sc>best.sc||(sc===best.sc&&c.i<best.c.i))best={c,sc};
-      });
-      const key=[...S].join(' '),ov=DEFAULTS[key];
-      if(ov&&(!best||best.sc<40)){const r=REF.findIndex(x=>x[0]===ov);if(r>=0)best={c:{i:r},sc:99}}
-      if(best)out.row=REF[best.c.i];
+  function mxClean(r){
+    const arr=Array.isArray(r&&r.items)?r.items:[],items=[];
+    arr.forEach(it=>{
+      const name=String(it&&it.name||'').trim().slice(0,120),k=mxNum(it&&it.kcal);
+      if(!name||!(k>=0&&k<=3000))return;
+      const g=v=>{const x=mxNum(v);return x>=0&&x<=1000?mxR(x,10):0};
+      items.push({name,portion:String(it.portion||'').trim().slice(0,80),kcal:Math.round(k),p:g(it.p),c:g(it.c),f:g(it.f)});
     });
-    return out.row||null;
-  }
-  function refAmount(row){const m=String(row[2]).match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);return m?+m[1]:0}
-  function refIsMl(row){const m=String(row[2]).match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);return !!m&&m[2].toLowerCase()==='ml'}
-  function numTok(w){
-    if(/^\d+\/\d+$/.test(w)){const p=w.split('/');return +p[0]/+p[1]}
-    if(/^\d+(\.\d+)?$/.test(w))return +w;
-    return NUMW[w]!=null?NUMW[w]:null;
-  }
-  /* words after a number that name a measure; counts of things (pieces, biscuits, puris...) all become 'piece' */
-  const UMAP={piece:'piece',pc:'piece',pcs:'piece',no:'piece',nos:'piece',biscuit:'piece',puri:'piece',roll:'piece',cube:'piece',can:'piece',pack:'piece',bar:'piece',
-    katori:'katori',bowl:'bowl',cup:'cup',glass:'glass',plate:'plate',slice:'slice',scoop:'scoop',tbsp:'tbsp',tablespoon:'tbsp',tsp:'tsp',teaspoon:'tsp',spoon:'tsp',serving:'serving',portion:'serving'};
-  const MEASURE=new Set(['katori','bowl','cup','glass','plate','slice','scoop','tbsp','tsp','g','ml','kg','l']);
-  const unitOf=w=>{w=String(w||'');return UMAP[w]||UMAP[sing(w)]||null};
-  /* "2 roti" / "roti x2" / "paneer 100 g" / "dal 1 katori" / "half a samosa" / "1.5 cups rice" -> {text, n, grams, unit} */
-  function parseSeg(raw){
-    let s=' '+String(raw).toLowerCase().replace(/[()]/g,' ').replace(/(\d)\s*[x×](?=\s|$)/g,'$1 ').replace(/(^|\s)[x×]\s*(\d)/g,'$1$2')
-      .replace(/(\d+)\s*½/g,(m,a)=>(+a+.5)+' ').replace(/½/g,' 0.5 ').replace(/(\d+)\s+(\d+)\/(\d+)/g,(m,a,b,c)=>(+a+b/c)+' ')+' ',grams=null,n=null,unit=null;
-    s=s.replace(/(\d+(?:\.\d+)?)\s*(kg|gms?|grams?|g|ml|millilit(?:re|er)s?|litres?|liters?|l)(?![a-z])/,(m,v,u)=>{v=+v;if(/^(kg|l|lit)/.test(u))v*=1000;grams=v;return ' '});
-    const re=/(?:^|\s)(\d+\/\d+|\d+(?:\.\d+)?|half|quarter|an?|one|two|three|four|five|six|seven|eight|nine|ten|couple)(?=\s|$)/;
-    let m=s.match(re);
-    if(m){
-      /* "a" and "an" only count as one when they open the item */
-      if((m[1]==='a'||m[1]==='an')&&s.trim().indexOf(m[1]+' ')!==0)m=null;
+    let q=null;
+    if(r&&r.question&&typeof r.question==='object'){
+      const t=String(r.question.text||'').trim().slice(0,200),o=(Array.isArray(r.question.options)?r.question.options:[]).map(x=>String(x||'').trim().slice(0,60)).filter(Boolean).slice(0,4);
+      if(t&&o.length)q={text:t,options:o};
     }
-    if(m){n=numTok(m[1]);
-      const tail=s.slice(m.index+m[0].length).trim().split(/\s+/)[0];
-      if(grams==null)unit=unitOf(tail);
-      s=s.replace(m[0],' ');
-      /* "half a samosa": drop the filler article after half or quarter */
-      if(n!=null&&n<1)s=s.replace(/(^|\s)(a|an|of)(?=\s)/,' ');
-    }
-    return {text:s.replace(/\s+/g,' ').trim(),n:n,grams:grams,unit:unit,size:/(^|\s)(large|big)(?=\s|$)/.test(s)?1.25:/(^|\s)small(?=\s|$)/.test(s)?.75:1};
+    return {items,note:String(r&&r.note||'').trim().slice(0,240),saveName:String(r&&r.save_name||'').trim().slice(0,60),question:q};
   }
-  /* What the serving text says: how many of each unit one serving holds, and what a bare count means */
-  function servingInfo(row){
-    const sv=String(row[2]),lead=sv.match(/^(\d+(?:\.\d+)?)\s*([a-z]*)/i),U={},info={units:U,count:null,word:'pieces',amt:refAmount(row),ml:refIsMl(row),medium:/^1 medium\b/i.test(sv)};
-    if(lead){
-      const N=+lead[1],w=lead[2].toLowerCase(),u=unitOf(w);
-      if(MEASURE.has(w)||(u&&u!=='piece'&&u!=='serving')){if(u&&u!=='serving')U[u]=N}
-      else{info.count=N;U.piece=N;if(u==='piece'||(w.length>3&&/s$/.test(w)&&u==null))info.word=w}
-    }
-    const re=/(\d+(?:\.\d+)?)\s*(pieces?|pcs|katori|bowl|cups?|glass|plate|slice|scoop|tbsp|tsp|puris?|biscuits?|rolls?)s?\b/gi;let m;
-    while((m=re.exec(sv))){const u=unitOf(m[2].toLowerCase());if(u&&U[u]==null)U[u]=+m[1]}
-    return info;
+  function mxErr(err){
+    const s=err&&err.status,m=String(err&&err.message||'');
+    if(s===503)return "Max isn't switched on yet. Add the free Gemini key in Supabase (see setup).";
+    if(s===429)return 'Max is busy (free limit reached). Try again in a minute.';
+    if(s===401||/not signed in/i.test(m))return 'Sign in to cloud sync (Settings) to use Max.';
+    if(err instanceof TypeError||/failed to fetch|network/i.test(m))return 'Max needs the internet. Try again when you are online.';
+    return 'Max could not answer that. Try again, or add a little more detail.';
   }
-  const UG=(u,ml)=>({katori:150,bowl:ml?250:200,cup:ml?240:160,glass:250,tbsp:15,tsp:5,scoop:30,plate:250,slice:30})[u]||0;
-  const fmtN=v=>String(rnd(v,100));
-  const plural=(w,n)=>n===1?w.replace(/s$/,''):(/s$/.test(w)?w:w+'s');
-  /* turn what was typed into a share of the table serving: {k, qty, note} */
-  function scaleFor(row,q){
-    const si=servingInfo(row),sv=String(row[2]),amt=si.amt,gl=si.ml?'ml':'g',gtxt=k=>amt>0?' (about '+Math.round(k*amt)+' '+gl+')':'';
-    const one={k:1,qty:sv,note:''};
-    if(q.grams!=null){
-      if(amt>0)return {k:q.grams/amt,qty:Math.round(q.grams)+' '+gl,note:''};
-      return {k:1,qty:sv,note:'Table portion has no weight, so 1 portion is shown. Adjust the numbers.'};
-    }
-    if(q.n==null&&q.size!==1&&si.medium)q.n=1;   // "large apple" means one large apple
-    if(q.n==null){one.note='No quantity given, so 1 portion is shown.';return one}
-    const n=q.n,sizeK=si.medium?q.size:1;let k=n,r;
-    if(q.unit==='piece'){
-      const pc=si.count!=null?si.count:si.units.piece;
-      if(pc!=null){k=n/pc*sizeK;r={k:k,qty:fmtN(n)+' '+plural(si.word,n)+gtxt(k),note:''}}
-      else return {k:1,qty:sv,note:'The table portion is not counted in pieces, so 1 portion is shown. Adjust the numbers.'};
-    }else if(q.unit){
-      if(si.units[q.unit]!=null){k=n/si.units[q.unit];r={k:k,qty:fmtN(n)+' '+q.unit+(n===1||q.unit==='tbsp'||q.unit==='tsp'?'':'s')+gtxt(k),note:''}}
-      else if(UG(q.unit,si.ml)&&amt>0){k=n*UG(q.unit,si.ml)/amt;r={k:k,qty:fmtN(n)+' '+q.unit+(n===1||q.unit==='tbsp'||q.unit==='tsp'?'':'s')+gtxt(k),note:''}}
-      else{k=n;r={k:k,qty:(n===1?'':fmtN(n)+' × ')+sv,note:''}}
-    }else{
-      /* a bare number: pieces when the serving is "N pieces", else whole servings */
-      if(si.count!=null&&si.count>1){k=n/si.count;r={k:k,qty:fmtN(n)+' '+plural(si.word,n)+gtxt(k),note:''}}
-      else{k=n*sizeK;r={k:k,qty:(k===1?'':fmtN(k)+' × ')+sv,note:''}}
-    }
-    return r;
+  window.bodyMax={clean:mxClean,fresh:mxNew,prompt:maxPrompt2};   // read-only helpers for checks
+  async function askMax(text,answers){
+    const e=state.mx;if(e.busy)return;
+    const ph=state.photos.files.slice();
+    if(!String(text).trim()&&!ph.length){e.msg='Tell Max what you ate first.';render();return}
+    if(!state.sampleFn){e.msg='Sign in to cloud sync (Settings) to use Max.';render();return}
+    e.busy=true;e.msg='';e.items=null;e.question=null;e.note='';e.saveOpen=false;e.text=text;e.asked=text;e.answers=answers||[];render();
+    try{
+      const r=await state.sampleFn.json(maxPrompt2(text,e.answers,ph.length),ph.length?{images:ph}:{});
+      const c=mxClean(r);
+      if(c.question&&!c.items.length){e.question=c.question}
+      else if(!c.items.length){e.msg=c.note||'Max did not find any food in that. Try describing the meal.'}
+      else{e.items=c.items;e.note=c.note;e.saveName=c.saveName||c.items[0].name}
+    }catch(err){e.msg=mxErr(err)}
+    e.busy=false;render();
   }
-  const tidy=s=>s.charAt(0).toUpperCase()+s.slice(1);
-  const rnd=(v,k)=>Math.round(v*k)/k;
-  function estimateRule(text){
-    const prot=String(text||'').replace(/\n/g,', ');
-    let src=prot;
-    cands().forEach(c=>{if(/ and /.test(c.str)&&src.toLowerCase().indexOf(c.str)>=0){src=src.replace(new RegExp(c.str.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig'),c.str.replace(/ and /g,' _and_ '))}});
-    const parts=src.split(/\s*(?:,|;|\+|&|\band\b)\s*/i).map(x=>x.replace(/_and_/g,'and').trim()).filter(Boolean);
-    return parts.map(p=>{
-      const q=parseSeg(p),row=q.text?bestRef(q.text):null;
-      if(!row)return {name:tidy(p.replace(/\s+/g,' ')),qty:'',kcal:'',p:'',c:'',f:'',basis:'none',note:'Not in the food table. Fill in what you know.'};
-      const sc=scaleFor(row,q),k=sc.k,qty=sc.qty,note=sc.note;
-      return {name:row[0],qty:qty,kcal:Math.round(row[3]*k),p:rnd(row[4]*k,10),c:rnd(row[5]*k,10),f:rnd(row[6]*k,10),basis:'ref',note:note};
-    });
-  }
-  window.bodyEstimate=estimateRule;   // read-only helper, handy for checks
-
-  /* ---------- Fuel ---------- */
-  const sig=v=>v===''||v==null?'':v;
-  function mealCard(){
-    const e=state.est,ai=!!state.sampleFn;
-    let o='<section class="card"><h2>Log a meal<small>check each line, then save</small></h2>';
-    o+='<form class="stack" data-form="bmest"><label class="fld"><span>What did you eat, with quantities</span><textarea id="bmtext" name="text" placeholder="2 veg puffs, 1 samosa and a chai with sugar" style="min-height:76px"'+(e.busy?' disabled':'')+'>'+esc(e.text||'')+'</textarea></label>'+(ai?photoUi():'')+
-      '<div class="row wrap"><button class="btn pri" type="submit"'+(e.busy?' disabled':'')+'>Estimate</button>'+(ai?'<button class="btn" type="button" data-act="bmai"'+(e.busy?' disabled':'')+'>'+(e.busy?'Estimating…':'Estimate with AI')+'</button>':'')+(e.items?'<button class="btn ghost" type="button" data-act="estclear">Clear</button>':'')+'</div></form>';
-    if(e.msg){const m=/permission|declined|granted/i.test(e.msg)?'The AI estimate is not available right now. Use Estimate, or enter numbers yourself below.':e.msg;o+='<p style="color:var(--warn);font-size:13px;margin:12px 0 0">'+esc(m)+'</p>'}
+  const mxTot=its=>its.reduce((a,i)=>({k:a.k+(mxNum(i.kcal)||0),p:a.p+(mxNum(i.p)||0),c:a.c+(mxNum(i.c)||0),f:a.f+(mxNum(i.f)||0)}),{k:0,p:0,c:0,f:0});
+  const mxTotTxt=t=>Math.round(t.k)+' kcal · P '+Math.round(t.p)+' · C '+Math.round(t.c)+' · F '+Math.round(t.f);
+  function maxCard(){
+    const e=state.mx,ai=!!state.sampleFn;
+    let o='<section class="card" data-max><h2>Max<small>your meal agent</small></h2>';
+    o+='<form class="stack" data-form="mxask"><label class="fld"><textarea id="mxtext" name="text" aria-label="Tell Max what you ate" placeholder="Tell Max what you ate: 2 rotis, dal, paneer sabzi, a glass of lassi" style="min-height:76px"'+(e.busy?' disabled':'')+'>'+esc(e.text||'')+'</textarea></label>'+(ai?photoUi():'')+
+      '<div class="row wrap"><button class="btn pri" type="submit"'+(e.busy?' disabled':'')+'>'+(e.busy?'Max is thinking…':'Ask Max')+'</button>'+((e.items||e.question||e.msg)&&!e.busy?'<button class="btn ghost" type="button" data-act="mxclear">Clear</button>':'')+'</div></form>';
+    if(e.msg)o+='<p role="status" style="color:var(--warn);font-size:13px;margin:12px 0 0">'+esc(e.msg)+'</p>';
+    if(e.question){
+      o+='<div class="sep"></div><p style="margin:0 0 8px"><b>'+esc(e.question.text)+'</b></p><div class="chips">'+e.question.options.map((x,i)=>'<button class="chip" type="button" data-act="mxopt" data-i="'+i+'">'+esc(x)+'</button>').join('')+'</div>';
+    }
     if(e.items){
-      const num=x=>+x||0,tot=e.items.reduce((a,i)=>({k:a.k+num(i.kcal),p:a.p+num(i.p),c:a.c+num(i.c),f:a.f+num(i.f)}),{k:0,p:0,c:0,f:0});
-      const miss=e.items.filter(i=>i.basis==='none').length;
-      o+='<div class="sep"></div><div class="row sp wrap"><span class="lbl">Estimate</span><span class="mono" style="font-size:13px">'+Math.round(tot.k)+' kcal · P '+Math.round(tot.p)+' · C '+Math.round(tot.c)+' · F '+Math.round(tot.f)+'</span></div>'+
-        (e.summary?'<p class="muted" style="font-size:13px;margin:8px 0 0">'+esc(e.summary)+'</p>':'')+
-        '<form data-form="bmsave" class="stack" style="margin-top:12px">'+e.items.map((i,n)=>{
-          const unk=i.basis==='none';
-          return '<div class="pend"><div class="row sp">'+(unk?'<input type="text" name="n'+n+'" value="'+esc(i.name)+'" aria-label="Item name" style="flex:1;min-width:0">':'<b>'+esc(i.name)+'</b><input type="hidden" name="n'+n+'" value="'+esc(i.name)+'">')+'<span class="pill'+(i.basis==='ref'?' good':unk?' warn':'')+'">'+(i.basis==='ref'?'from table':unk?'fill in':'estimated')+'</span></div>'+
-            ((i.qty||i.note)?'<span class="muted" style="font-size:12px">'+esc(i.qty)+(i.qty&&i.note?' · ':'')+esc(i.note||'')+'</span>':'')+'<input type="hidden" name="q'+n+'" value="'+esc(i.qty)+'">'+
-            '<div class="fgrid" style="grid-template-columns:repeat(4,1fr)"><label class="fld"><span>kcal</span><input type="number" name="k'+n+'" value="'+sig(i.kcal)+'" inputmode="numeric"></label><label class="fld"><span>P g</span><input type="number" step="0.1" name="p'+n+'" value="'+sig(i.p)+'" inputmode="decimal"></label><label class="fld"><span>C g</span><input type="number" step="0.1" name="c'+n+'" value="'+sig(i.c)+'" inputmode="decimal"></label><label class="fld"><span>F g</span><input type="number" step="0.1" name="f'+n+'" value="'+sig(i.f)+'" inputmode="decimal"></label></div></div>';
-        }).join('')+
-        '<div class="row"><button class="btn pri" type="submit">Save to '+esc(dlabel(state.date))+'</button><span class="muted" style="font-size:12px">Edit any number first if you know better.'+(miss?' Lines left empty are not saved.':'')+'</span></div></form>';
+      const t=mxTot(e.items),num=(nm,v,step,lab)=>'<label class="fld"><span>'+lab+'</span><input type="number" step="'+step+'" min="0" name="'+nm+'" value="'+esc(v)+'" inputmode="decimal"></label>';
+      o+='<div class="sep"></div><div class="row sp wrap"><span class="lbl">Max says</span><span class="mono" id="mxtot" style="font-size:13px">'+mxTotTxt(t)+'</span></div>'+(e.note?'<p class="muted" style="font-size:13px;margin:8px 0 0">'+esc(e.note)+'</p>':'')+
+        '<form data-form="mxlog" class="stack" style="margin-top:12px">'+e.items.map((i,n)=>'<div class="pend" data-mxrow="'+n+'"><input type="text" name="n'+n+'" value="'+esc(i.name)+'" aria-label="Item name"><input type="text" name="q'+n+'" value="'+esc(i.portion)+'" aria-label="Portion" placeholder="Portion"><div class="fgrid" style="grid-template-columns:repeat(4,1fr)">'+num('k'+n,i.kcal,1,'kcal')+num('p'+n,i.p,0.1,'P g')+num('c'+n,i.c,0.1,'C g')+num('f'+n,i.f,0.1,'F g')+'</div></div>').join('')+
+        (e.saveOpen?'<label class="fld"><span>Name for your usual meal</span><input type="text" name="sname" value="'+esc(e.saveName)+'" maxlength="60"></label><div class="row wrap"><button class="btn pri" type="submit" data-save="1">Log + save</button><button class="btn ghost" type="button" data-act="mxsavecancel">Back</button></div>'
+          :'<div class="row wrap"><button class="btn pri" type="submit">Log to '+esc(dlabel(state.date))+'</button><button class="btn" type="button" data-act="mxsaveopen">Log + save as usual</button></div>')+'</form>';
     }
     return o+'</section>';
+  }
+
+  /* ---------- My usual meals: big one-tap rows ---------- */
+  const tplSum=t=>({k:sum(t.items,i=>+i.kcal||0),p:sum(t.items,i=>+i.p||0)});
+  function usualCard(){
+    const L=C().mealTpl||[],d=state.date,meals=entriesOn(d,'meal');
+    return '<section class="card" data-usual><h2>My usual meals<small>one tap to log</small></h2>'+
+      (L.length?'<div class="list">'+L.map(t=>{const s=tplSum(t);return '<div class="li"><div class="m"><b>'+esc(t.name)+'</b><span>'+Math.round(s.k)+' kcal · P '+Math.round(s.p)+'</span></div><button class="btn pri" data-act="tpluse" data-id="'+esc(t.id)+'" aria-label="Log '+esc(t.name)+'">Log</button><button class="btn sm ghost" data-act="mxtpledit" data-id="'+esc(t.id)+'">Edit</button><button class="x" data-act="tpldel" data-id="'+esc(t.id)+'" aria-label="Delete usual meal">×</button></div>'}).join('')+'</div>':emptyState('Ask Max, then tap Log + save as usual. Or tap ★ on a meal you logged.'))+
+      (meals.length?'<form class="row" data-form="tplsave" style="margin-top:12px"><input type="text" name="name" placeholder="Name, e.g. Usual breakfast" required aria-label="Name for your usual meal"><button class="btn" type="submit">Save</button></form><p class="faint" style="font-size:12px;margin:6px 0 0">Saves the '+meals.length+' meal'+(meals.length===1?'':'s')+' logged on '+dlabel(d)+' as one usual meal.</p>':'')+'</section>';
+  }
+  function tplEditSheet(id){
+    const t=(C().mealTpl||[]).find(z=>z.id===id);if(!t)return;
+    const row=i=>'<div class="pend" data-tplrow><input type="text" name="n" value="'+esc(i.name)+'" aria-label="Item name"><input type="text" name="q" value="'+esc(i.portion||'')+'" aria-label="Portion" placeholder="Portion"><div class="fgrid" style="grid-template-columns:repeat(4,1fr)"><label class="fld"><span>kcal</span><input type="number" min="0" name="k" value="'+esc(+i.kcal||0)+'" inputmode="numeric"></label><label class="fld"><span>P g</span><input type="number" step="0.1" min="0" name="p" value="'+esc(+i.p||0)+'" inputmode="decimal"></label><label class="fld"><span>C g</span><input type="number" step="0.1" min="0" name="c" value="'+esc(+i.c||0)+'" inputmode="decimal"></label><label class="fld"><span>F g</span><input type="number" step="0.1" min="0" name="f" value="'+esc(+i.f||0)+'" inputmode="decimal"></label></div><button type="button" class="btn sm ghost" data-act="mxtplrow">Remove this item</button></div>';
+    sheet('<h2>Edit usual meal</h2><form class="stack" data-form="mxtpledit" data-id="'+esc(id)+'"><label class="fld"><span>Name</span><input type="text" name="name" value="'+esc(t.name)+'" required maxlength="60"></label>'+t.items.map(row).join('')+'<div class="row wrap"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+
+  /* ---------- Fuel ---------- */
+  function mealRow2(e){
+    return '<div class="li"><div class="m"><b>'+esc(e.name)+'</b><span>'+(e.portion?esc(e.portion)+' · ':'')+Math.round(e.kcal||0)+' kcal · P '+Math.round(e.p||0)+' · C '+Math.round(e.c||0)+' · F '+Math.round(e.f||0)+'</span></div><button class="btn sm ghost" data-act="entedit" data-id="'+e.id+'">Edit</button><button class="btn sm ghost" data-act="mxstar" data-id="'+e.id+'" aria-label="Save as usual meal" title="Save as usual meal">★</button><button class="x" data-act="entdel" data-id="'+e.id+'" aria-label="Delete">×</button></div>';
   }
   function newFuel(){
     const d=state.date,T=C().targets,tot=totals(d),meals=entriesOn(d,'meal').sort((a,b)=>a.ts-b.ts);
@@ -411,48 +352,75 @@
       sub:(left>=0?Math.round(left)+' kcal left '+(isT?'today':'that day')+'.':Math.round(-left)+' kcal over '+(isT?'today':'that day')+'.')+' Spread protein over four meals of 30 to 40 g.',chips:chips});
     const mac=(label,v,t,nm,kn)=>{const un=nm>0&&kn===0,pt=nm>0&&kn>0&&kn<nm;return {label:label,value:un?'not logged':(pt?'at least ':'')+Math.round(v),sub:'of '+t+(label==='Calories'?' kcal':' g')}};
     const stats=statRow([{label:'Calories',value:String(Math.round(tot.kcal)),sub:'of '+T.kcal+' kcal'},mac('Carbs',tot.c,T.carbs,tot.nM,tot.cK),mac('Fat',tot.f,T.fat,tot.nM,tot.fK)]);
-    const mealsCard='<section class="card"><h2>Meals<small>'+meals.length+' logged</small></h2>'+(meals.length?'<div class="list">'+meals.map(mealRow).join('')+'</div>':emptyState('Nothing logged for '+dlabel(d)+' yet. Describe a meal above and tap Estimate.'))+'</section>';
+    const mealsCard='<section class="card"><h2>Meals<small>'+meals.length+' logged</small></h2>'+(meals.length?'<div class="list">'+meals.map(mealRow2).join('')+'</div>':emptyState('Nothing logged for '+dlabel(d)+' yet. Tell Max what you ate, or tap Log on a usual meal.'))+'</section>';
     const water='<section class="card"><h2>Water<small>'+(tot.water/1000).toFixed(2)+' of '+(T.waterMl/1000)+' L</small></h2>'+slideTile({icon:IC2.water,label:'Today',key:'water',val:Math.max(0,tot.water),min:0,max:5000,step:50,fmt:v=>v.toLocaleString('en-IN')+' ml',target:T.waterMl,targetTxt:(T.waterMl/1000)+' L goal',btns:[-50,50,250]})+'</section>';
     const prog=!!(window.PROGRAM&&PROGRAM.on(d));
     const warn=prog?PROGRAM.fuelWarn(d):'',planMeals=prog?PROGRAM.mealsCard(d):'';
-    const quick='<section class="card"><h2>Quick add<small>reference portions</small></h2>'+foodChips()+'</section>';
-    const manual='<section class="card quiet"><details><summary style="cursor:pointer;font-weight:600">Enter numbers yourself</summary><form class="stack" data-form="meal" style="margin-top:12px"><label class="fld"><span>Name</span><input type="text" name="name" placeholder="Paneer bhurji" required></label><div class="fgrid"><label class="fld"><span>kcal</span><input type="number" name="kcal" inputmode="numeric" required></label><label class="fld"><span>Protein g</span><input type="number" name="p" inputmode="decimal"></label><label class="fld"><span>Carbs g</span><input type="number" name="c" inputmode="decimal"></label><label class="fld"><span>Fat g</span><input type="number" name="f" inputmode="decimal"></label></div><div><button class="btn pri" type="submit">Add meal</button></div></form></details></section>';
-    return hero+seg('fuel')+dateNav()+warn+stats+'<div class="grid w2"><div class="col">'+mealCard()+mealsCard+'</div><div class="col">'+water+planMeals+quiet(tplCard())+quick+manual+'</div></div>';
+    return hero+seg('fuel')+dateNav()+warn+stats+'<div class="grid w2"><div class="col">'+maxCard()+usualCard()+'</div><div class="col">'+mealsCard+water+planMeals+'</div></div>';
   }
 
   /* ---------- events (own data-form / data-act names; the base handlers ignore them) ---------- */
+  function mxRead(f){
+    const e=state.mx;if(!e.items)return;
+    e.items=e.items.map((it,n)=>{const g=k=>{const el=f.elements[k+n];return el?el.value:''};return {name:g('n'),portion:g('q'),kcal:g('k'),p:g('p'),c:g('c'),f:g('f')}});
+    if(f.elements.sname)e.saveName=f.elements.sname.value;
+  }
+  const mxStop=ev=>{ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation()};
   document.addEventListener('submit',ev=>{
-    const f=ev.target.closest&&ev.target.closest('[data-form="bmest"],[data-form="bmsave"]');if(!f)return;
-    ev.preventDefault();
-    const fd=new FormData(f),d=state.date;
-    if(f.dataset.form==='bmest'){
-      const text=String(fd.get('text')||'').trim();
-      state.est={busy:false,items:null,text:text,msg:'',summary:''};
-      if(!text){state.est.msg='Type what you ate first.';render();return}
-      const items=estimateRule(text);
-      state.est.items=items;
-      const hit=items.filter(i=>i.basis==='ref').length;
-      state.est.summary=hit?hit+' of '+items.length+' matched the food table.':'Nothing matched the food table, so fill the numbers in yourself.';
-      render();return;
+    const f=ev.target.closest&&ev.target.closest('[data-form="mxask"],[data-form="mxlog"],[data-form="mxtpledit"]');if(!f)return;
+    mxStop(ev);
+    const k=f.dataset.form,e=state.mx;
+    if(k==='mxask'){askMax(String(new FormData(f).get('text')||'').trim(),[]);return}
+    if(k==='mxtpledit'){
+      const L=C().mealTpl||[],t=L.find(z=>z.id===f.dataset.id);if(!t)return closeSheet();
+      const nm=String(f.elements.name.value||'').trim();if(!nm)return;
+      const items=[];f.querySelectorAll('[data-tplrow]').forEach(r=>{
+        const g=n=>r.querySelector('[name='+n+']').value,k2=mxNum(g('k')),name=g('n').trim();if(!name||!(k2>=0))return;
+        const x=n=>{const v=mxNum(g(n));return v>=0?v:0};
+        items.push({name,portion:g('q').trim(),kcal:Math.round(k2),p:x('p'),c:x('c'),f:x('f')});
+      });
+      if(!items.length){toast('Keep at least one item, or delete the usual meal.',{noUndo:true});return}
+      saveCfg({mealTpl:L.map(z=>z.id===t.id?{...z,name:nm,items}:z)});closeSheet();toast('Saved '+nm,{noUndo:true});render();return;
     }
-    const its=state.est.items||[];let saved=0;
-    its.forEach((it,n)=>{
-      const raw=k=>String(fd.get(k+n)||'').trim();
-      if(!raw('k')&&!raw('p')&&!raw('c')&&!raw('f'))return;
-      const e={type:'meal',name:raw('n')||it.name,portion:raw('q'),kcal:+raw('k')||0,p:+raw('p')||0,date:d};
-      if(it.basis!=='none'||raw('c'))e.c=+raw('c')||0;
-      if(it.basis!=='none'||raw('f'))e.f=+raw('f')||0;
-      addEntry(e);saved++;
-    });
-    if(!saved){state.est.msg='Fill in at least one number before saving.';render();return}
-    clearPhotos();state.est={busy:false,items:null,text:'',msg:'',summary:''};toast(saved===1?'Meal saved':saved+' items saved');render();
+    mxRead(f);
+    const rows=e.items.filter(i=>String(i.name).trim()&&mxNum(i.kcal)>=0&&mxNum(i.kcal)<=3000);
+    if(!rows.length){e.msg='Fill in a name and kcal for at least one item.';render();return}
+    const save=!!(ev.submitter&&ev.submitter.dataset.save),d=state.date,ids=[];
+    const items=rows.map(i=>{const g=v=>{const x=mxNum(v);return x>=0?x:0};return {name:String(i.name).trim(),portion:String(i.portion||'').trim(),kcal:Math.round(mxNum(i.kcal)),p:g(i.p),c:g(i.c),f:g(i.f)}});
+    items.forEach(i=>ids.push(addEntry({type:'meal',...i,date:d})));
+    let tid=null;
+    if(save){
+      const nm=String(e.saveName||'').trim()||items[0].name;tid=uid();
+      saveCfg({mealTpl:[...(C().mealTpl||[]),{id:tid,name:nm,items:items.map(x=>({...x}))}]});
+    }
+    clearPhotos();state.mx=mxNew();
+    toast((save?'Logged and saved as usual':(items.length===1?'Meal logged':items.length+' items logged')),{undo:()=>{ids.forEach(id=>delEntry(id));if(tid)saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==tid)})}});
+    render();
   },true);
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest&&ev.target.closest('[data-act="bmai"]');if(!t)return;
-    ev.preventDefault();ev.stopPropagation();
-    const ta=document.getElementById('bmtext');estimateMeal(ta?ta.value:String(state.est.text||''));
+    const t=ev.target.closest&&ev.target.closest('[data-act="mxopt"],[data-act="mxclear"],[data-act="mxsaveopen"],[data-act="mxsavecancel"],[data-act="mxstar"],[data-act="mxtpledit"],[data-act="mxtplrow"],[data-act="tpldel"]');if(!t)return;
+    const a=t.dataset.act,e=state.mx;
+    if(a==='mxopt'){mxStop(ev);const q=e.question;if(!q)return;const ans=(e.answers||[]).concat([{q:q.text,a:q.options[+t.dataset.i]||''}]);askMax(e.asked||e.text,ans);return}
+    if(a==='mxclear'){mxStop(ev);clearPhotos();state.mx=mxNew();render();return}
+    if(a==='mxsaveopen'||a==='mxsavecancel'){mxStop(ev);const f=t.closest('form');if(f)mxRead(f);e.saveOpen=a==='mxsaveopen';render();return}
+    if(a==='mxstar'){
+      mxStop(ev);const m=state.entries.find(x=>x.id===t.dataset.id);if(!m)return;
+      const id=uid();saveCfg({mealTpl:[...(C().mealTpl||[]),{id,name:m.name,items:[{name:m.name,portion:m.portion||'',kcal:+m.kcal||0,p:+m.p||0,c:+m.c||0,f:+m.f||0}]}]});
+      toast('Saved '+m.name+' as a usual meal',{undo:()=>saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==id)})});render();return;
+    }
+    if(a==='mxtpledit'){mxStop(ev);tplEditSheet(t.dataset.id);return}
+    if(a==='mxtplrow'){mxStop(ev);const r=t.closest('[data-tplrow]');if(r)r.remove();return}
+    if(a==='tpldel'){
+      mxStop(ev);const old=C().mealTpl||[],tp=old.find(z=>z.id===t.dataset.id);if(!tp)return;
+      saveCfg({mealTpl:old.filter(z=>z.id!==tp.id)});toast('Deleted '+tp.name,{undo:()=>saveCfg({mealTpl:old})});render();
+    }
   },true);
-  document.addEventListener('input',ev=>{const t=ev.target;if(t&&t.id==='bmtext')state.est.text=t.value});
+  document.addEventListener('input',ev=>{
+    const t=ev.target;if(!t)return;
+    if(t.id==='mxtext'){state.mx.text=t.value;return}
+    const f=t.closest&&t.closest('[data-form="mxlog"]');
+    if(f){mxRead(f);const el=document.getElementById('mxtot');if(el)el.textContent=mxTotTxt(mxTot(state.mx.items))}
+  });
 
   /* the remove-set cross on a logged set gets a 44 px hit area without growing the chip */
   try{const st=document.createElement('style');st.textContent='.setchip{align-items:center}.setchip button[data-act="setdel"]{min-width:44px;min-height:44px;margin:-14px -10px -14px 0}.exrow,.ex{min-width:0}.bd-libbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:var(--s2) 0;background:none;border:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}.bd-libbtn .muted{font-size:12px}.bd-lib .cue{margin:0 0 var(--s2)}';document.head.appendChild(st)}catch(e){}

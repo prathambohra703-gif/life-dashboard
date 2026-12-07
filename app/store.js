@@ -238,14 +238,14 @@ function importPayload(j,opt){
 }
 function sortKeys(v){if(Array.isArray(v))return v.map(sortKeys);if(isObj(v)){const o={};Object.keys(v).sort().forEach(k=>{const x=sortKeys(v[k]);if(!(isObj(x)&&!Object.keys(x).length))o[k]=x});return o}return v}
 
-/* ---------- optional AI helper: only active when the cloud has an "ai" function with a key ---------- */
+/* ---------- Max helper: active whenever cloud sync is signed in; talks to the "max" function (Gemini key held server-side) ---------- */
 function makeSample(){
-  const c=cloud();if(!c||!c.refresh||!kv.aiOn)return null;
+  const c=cloud();if(!c||!c.refresh)return null;
   const toB64=async b=>(await b64(b)).split(',')[1];
   return {
     json:async(prompt,opts)=>{
       const images=[];for(const b of ((opts&&opts.images)||[]))images.push({type:b.type||'image/jpeg',data:await toB64(b)});
-      const j=await api('/functions/v1/ai',{prompt,images,tier:(opts&&opts.modelTier)||'default'},await token());
+      const j=await api('/functions/v1/max',{prompt,images},await token());
       return j.result;
     },
     limits:async()=>({images:{maxCount:4}})
