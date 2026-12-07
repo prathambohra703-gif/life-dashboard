@@ -14,25 +14,136 @@
   }
   const quiet=h=>String(h||'').replace('<section class="card">','<section class="card quiet">');
 
-  /* ---------- Exercise library: a sheet, not an inline list ---------- */
+  /* ---------- Exercise library: a sheet that also logs lifts (add to a day, or swap a planned lift) ---------- */
   function libCard2(){
     return '<section class="card"><h2>Exercise library<small>'+CUE_LIST.length+' lifts with form cues</small></h2><button class="btn sm" data-act="bodylib">Browse the library</button></section>';
   }
-  function libSheet(){
-    sheet('<h2>Exercise library</h2><p class="muted" style="font-size:13px;margin:0 0 var(--s3)">'+CUE_LIST.length+' lifts. Tap a lift for its form cues.</p><div class="list bd-lib">'+CUE_LIST.map(r=>{
-      const id=slug(r[0]),c=CUES[id];
-      return '<div class="li" style="display:block"><button class="bd-libbtn" data-act="bodycue" data-id="'+esc(id)+'" aria-expanded="false"><b>'+esc(r[0])+'</b><span class="muted">'+esc(r[1])+'</span></button>'+
-        (c?'<div class="cue" data-cue="'+esc(id)+'" hidden><ol>'+c.c.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p><b>Avoid:</b> '+esc(c.x)+'</p></div>':'')+'</div>';
-    }).join('')+'</div><div class="row" style="margin-top:var(--s3)"><button class="btn" data-act="sheetclose">Close</button></div>');
+  const exDay=d=>Array.isArray(day(d).extraEx)?day(d).extraEx:[];
+  const exClean=s=>String(s||'').trim().replace(/\s+/g,' ').slice(0,60);
+  const exUp=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  const EX_STOP=['barbell','dumbbell','the','with','seated','standing','machine','cable','and','bar'];
+  const exWords=s=>String(s||'').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>=3&&EX_STOP.indexOf(w)<0);
+  /* which library lift is the planned one? exact slug first, then the most shared words in the name */
+  function exMatch(name){
+    const id=slug(name),hit=CUE_LIST.find(r=>slug(r[0])===id);if(hit)return hit;
+    const w=exWords(name);let best=null,bs=0;
+    CUE_LIST.forEach(r=>{const rw=exWords(r[0]),sc=w.filter(x=>rw.indexOf(x)>=0).length;if(sc>bs){bs=sc;best=r}});
+    return best;
+  }
+  const exMuscle=r=>exWords(r[1]).filter(w=>w.length>=4);
+  /* every name we can show for a lift id: the library, names he typed himself, any planned or extra lift */
+  function exName(id){
+    if(CUES[id])return CUES[id].n;
+    const m=(C().exNames||{})[id];if(m)return m;
+    for(const k of Object.keys(state.days)){const x=((state.days[k]||{}).extraEx||[]).find(z=>z&&z.id===id);if(x&&x.n)return x.n}
+    let nm='';Object.keys(PLAN).forEach(k=>((PLAN[k]&&PLAN[k].ex)||[]).forEach(e=>{if(!nm&&slug(e.n)===id)nm=e.n}));
+    return nm;
+  }
+  state.lib=state.lib||{mode:'add',d:'',planned:''};
+  function libSheet(mode,planned){
+    const d=state.date,lib=state.lib={mode:mode==='swap'?'swap':'add',d:d,planned:planned||''};
+    const pe=lib.mode==='swap'?actPlan(d).ex.find(e=>slug(e.n)===planned):null;
+    let rows=CUE_LIST.slice();
+    if(pe){
+      const m=exMatch(pe.n),mw=m?exMuscle(m):[];
+      rows=rows.filter(r=>r!==m&&slug(r[0])!==slug(pe.n));
+      if(mw.length){const sh=r=>exMuscle(r).some(w=>mw.indexOf(w)>=0);rows=rows.filter(sh).concat(rows.filter(r=>!sh(r)))}
+    }
+    const label=lib.mode==='swap'?'Use instead':(d===todayStr()?'Add to today':'Add to '+dlabel(d));
+    sheet('<h2>'+(pe?'Swap '+esc(pe.n):'Exercise library')+'</h2><p class="muted" style="font-size:13px;margin:0 0 var(--s3)">'+(pe?'Same muscles first. Tap a lift for its form cues, or use one instead.':CUE_LIST.length+' lifts. Tap a lift for its form cues, or add it to '+(d===todayStr()?'today':esc(dlabel(d)))+'.')+'</p>'+
+      '<label class="fld"><span>Search</span><input type="search" id="liblq" placeholder="Name or muscle, e.g. rows or chest" autocomplete="off" aria-label="Search the library"></label>'+
+      '<div class="list bd-lib">'+rows.map(r=>{
+        const id=slug(r[0]),c=CUES[id];
+        return '<div class="li bd-li" data-s="'+esc((r[0]+' '+r[1]).toLowerCase())+'"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="bd-libbtn" data-act="bodycue" data-id="'+esc(id)+'" aria-expanded="false" style="flex:1;min-width:0"><b>'+esc(r[0])+'</b><span class="muted">'+esc(r[1])+'</span></button><button class="btn sm" data-act="exuse" data-n="'+esc(r[0])+'" aria-label="'+esc(label+': '+r[0])+'">'+esc(label)+'</button></div>'+
+          (c?'<div class="cue" data-cue="'+esc(id)+'" hidden><ol>'+c.c.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p><b>Avoid:</b> '+esc(c.x)+'</p></div>':'')+'</div>';
+      }).join('')+'</div><p class="muted" id="libnone" style="font-size:13px;margin:var(--s2) 0" hidden>No lift matches. Add your own below.</p>'+
+      '<form class="stack" data-form="exown" style="margin-top:var(--s3)" novalidate><label class="fld"><span>Your own exercise</span><input type="text" name="own" maxlength="60" placeholder="A lift that is not in the library" autocomplete="off"></label><div class="row wrap"><button class="btn pri" type="submit">'+(lib.mode==='swap'?'Use instead':'Add')+'</button><button class="btn" type="button" data-act="sheetclose">Close</button></div></form>');
+  }
+  /* put a lift on a day (extra) or in place of a planned one; one undo restores the old list */
+  function exAdd(d,name,replaces){
+    name=exClean(name);const id=slug(name);
+    if(!id){toast('Type the exercise name first',{noUndo:true});return false}
+    const lib=CUE_LIST.find(r=>slug(r[0])===id);if(lib)name=lib[0];
+    const prev=exDay(d).slice(),pl=actPlan(d).ex||[];
+    const taken=pl.some(e=>slug(e.n)===id&&!prev.some(x=>x.replaces===slug(e.n)))||prev.some(x=>x.id===id);
+    if(taken){toast(name+' is already on the list for '+(d===todayStr()?'today':dlabel(d)),{noUndo:true});return false}
+    if(!lib&&!CUES[id]&&(C().exNames||{})[id]!==name)saveCfg({exNames:{...(C().exNames||{}),[id]:name}});
+    dbSetDay(d,{extraEx:prev.concat([{id,n:name,replaces:replaces||''}])});
+    state.exOpen[id]=true;
+    toast(replaces?'Swapped for '+name:'Added '+name,{undo:()=>dbSetDay(d,{extraEx:prev})});
+    return true;
   }
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest&&ev.target.closest('[data-act="bodylib"],[data-act="bodycue"]');if(!t)return;
+    const t=ev.target.closest&&ev.target.closest('[data-act="bodylib"],[data-act="exadd"],[data-act="exswap"],[data-act="exuse"],[data-act="exunswap"],[data-act="exremove"],[data-act="bodycue"]');if(!t)return;
     ev.preventDefault();ev.stopPropagation();
-    if(t.dataset.act==='bodylib'){libSheet();return}
-    const box=document.querySelector('#layer [data-cue="'+t.dataset.id+'"]');if(!box)return;
-    const open=box.hidden;box.hidden=!open;t.setAttribute('aria-expanded',String(open));
+    const a=t.dataset.act,d=state.date;
+    if(a==='bodylib'||a==='exadd'){libSheet('add');return}
+    if(a==='exswap'){libSheet('swap',t.dataset.id);return}
+    if(a==='exuse'){const L=state.lib;if(exAdd(L.d||d,t.dataset.n,L.mode==='swap'?L.planned:''))closeSheet();return}
+    if(a==='exunswap'||a==='exremove'){
+      const prev=exDay(d).slice(),x=prev.find(z=>a==='exremove'?z.id===t.dataset.id:z.replaces===t.dataset.id);if(!x)return;
+      const sets=((day(d).lifts||{})[x.id]||[]).slice(),rest=prev.filter(z=>z!==x);
+      if(a==='exunswap'){
+        /* sets already logged on the replacement stay visible: it becomes an added exercise */
+        const next=sets.length?prev.map(z=>z===x?{...z,replaces:''}:z):rest;
+        dbSetDay(d,{extraEx:next});
+        toast(sets.length?'Swap undone. '+x.n+' stays as an added exercise with your '+sets.length+' set'+(sets.length===1?'':'s')+'.':'Swap undone',{undo:()=>dbSetDay(d,{extraEx:prev})});
+      }else{
+        dbSetDay(d,sets.length?{extraEx:rest,lifts:{[x.id]:[]}}:{extraEx:rest});
+        toast('Removed '+x.n,{undo:()=>dbSetDay(d,sets.length?{extraEx:prev,lifts:{[x.id]:sets}}:{extraEx:prev})});
+      }
+      return;
+    }
+    if(a==='bodycue'){
+      const box=document.querySelector('#layer [data-cue="'+t.dataset.id+'"]');if(!box)return;
+      const open=box.hidden;box.hidden=!open;t.setAttribute('aria-expanded',String(open));
+    }
+  },true);
+  document.addEventListener('input',ev=>{
+    const t=ev.target;if(!t||t.id!=='liblq')return;
+    const q=t.value.trim().toLowerCase();let n=0;
+    document.querySelectorAll('#layer .bd-li').forEach(r=>{const ok=!q||r.dataset.s.indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++});
+    const no=document.getElementById('libnone');if(no)no.hidden=n>0;
+  });
+  document.addEventListener('submit',ev=>{
+    const f=ev.target.closest&&ev.target.closest('form[data-form="exown"]');if(!f)return;
+    ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();
+    const L=state.lib||{};if(exAdd(L.d||state.date,f.elements.own.value,L.mode==='swap'?L.planned:''))closeSheet();
   },true);
 
+  /* the Exercises card: swapped and extra lifts are fed through the same renderer as planned ones (see withExtras),
+     then this adds Swap / Remove / Undo swap and the Add button around them */
+  function exDecorate(card,d,plan0){
+    if(!card)return '';
+    const list=exDay(d),pids=(plan0.ex||[]).map(e=>slug(e.n));
+    const info={};
+    (plan0.ex||[]).forEach(e=>{const p=slug(e.n),r=list.find(x=>x.replaces===p);if(r)info[r.id]={k:'repl',p:p,pn:e.n,n:r.n};else info[p]={k:'plan',p:p}});
+    list.forEach(x=>{if(!info[x.id])info[x.id]={k:'extra'}});
+    const idOf=el=>{const b=el.matches('[data-act="exopen"]')?el:el.querySelector('[data-act="exopen"]');return b?b.dataset.id:''};
+    Array.from(card.querySelectorAll('.exrow,.ex')).forEach(el=>{
+      const id=idOf(el),i=info[id];if(!i)return;
+      const hide=el.classList.contains('ex')?el.querySelector('[data-act="exopen"][data-v="0"]'):null;
+      if(hide&&i.k==='plan')hide.insertAdjacentHTML('beforebegin','<button class="btn sm ghost" data-act="exswap" data-id="'+esc(id)+'" aria-label="Swap '+esc((plan0.ex.find(e=>slug(e.n)===id)||{}).n||id)+'">Swap</button>');
+      if(hide&&i.k==='extra')hide.insertAdjacentHTML('beforebegin','<button class="btn sm ghost" data-act="exremove" data-id="'+esc(id)+'" aria-label="Remove '+esc(exName(id)||id)+'">Remove</button>');
+      if(i.k==='repl')el.insertAdjacentHTML('beforebegin','<div class="swapnote"><span>'+esc(i.pn)+' → swapped for '+esc(i.n)+'</span><button class="btn sm ghost" data-act="exunswap" data-id="'+esc(i.p)+'">Undo swap</button></div>');
+    });
+    card.insertAdjacentHTML('beforeend','<div class="row wrap" style="margin-top:12px"><button class="btn" data-act="exadd">+ Add exercise</button></div>');
+    return card.outerHTML;
+  }
+  /* render with today's swaps and extras laid into PLAN for the duration of the call (PLAN itself is never changed for good) */
+  function withExtras(d,fn){
+    const run=()=>{
+      const key=DOW[parse(d).getDay()],orig=PLAN[key],list=exDay(d),oex=orig.ex||[];
+      if(!list.length)return fn(orig);
+      const ex=oex.map(e=>{const r=list.find(x=>x.replaces===slug(e.n));return r?{...e,n:r.n}:e});
+      list.filter(x=>!x.replaces||!oex.some(e=>slug(e.n)===x.replaces)).forEach(x=>ex.push({n:x.n,s:3,r:'8–12',rest:90,rir:'1–2'}));
+      PLAN[key]={...orig,ex};
+      try{return fn(orig)}finally{PLAN[key]=orig}
+    };
+    return (window.PROGRAM&&PROGRAM.withDate)?PROGRAM.withDate(d,run):run();
+  }
+  /* PR card: show the proper exercise name for lifts that are not in the library */
+  const prNamed=h=>String(h).replace(/<b>([a-z0-9-]+)<\/b>/g,(m,id)=>{const n=exName(id);return n?'<b>'+esc(n)+'</b>':m});
 
   /* ---------- Fitbit numbers (synced by the iPhone Shortcut): sleep line, Recovery card ---------- */
   const fitHM=m=>{m=Math.round(+m||0);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m'};
@@ -210,7 +321,8 @@
   },true);
 
   /* ---------- Train ---------- */
-  function newTrain(){
+  function newTrain(){return withExtras(state.date,newTrain0)}
+  function newTrain0(plan0){
     const d=state.date,cfg=C(),prog=!!(window.PROGRAM&&PROGRAM.on(d)),wk=prog?PROGRAM.week(d):clamp(weekIndex(d),1,cfg.planWeeks),dowN=parse(d).getDay(),plan=PLAN[DOW[dowN]],dd=day(d);
     const t=document.createElement('template');t.innerHTML=oldTrain();
     const root=t.content,html=el=>el?el.outerHTML:'';
@@ -227,20 +339,20 @@
     if(d!==todayStr())chips.push(dlabel(d));
     if(gymDone&&!rest)chips.push({text:'Session done',tone:'good'});
     const hero=secHero({scene:'gym',eyebrow:'Train · '+(prog?(wk===PROGRAM.maintWeek?'Maintenance week':'Week '+wk+(wk<=PROGRAM.weeks?' of '+PROGRAM.weeks:'')):'Week '+wk+' of '+cfg.planWeeks),title:rest?'Rest day':plan.name,
-      number:(!rest&&planned>0)?String(logged):'',unit:(!rest&&planned>0)?'of '+planned+' sets':'',sub:sub,chips:chips,
+      number:planned>0?String(logged):'',unit:planned>0?'of '+planned+' sets':'',sub:sub,chips:chips,
       actions:rest?[]:['<button class="btn '+(gymDone?'':'pri')+'" data-act="habit" data-key="gym">'+(gymDone?'Session marked done':'Mark session done')+'</button>']});
     /* deload card is a plain card here: the hero above is the only hero */
     const notes=Array.from(root.querySelectorAll('section.card')).filter(s=>{const h=s.querySelector('h2');return h&&/^(Deload week|Stalled for)/.test(h.textContent.trim())})
       .map(s=>html(s).replace('class="card hero"','class="card"')).join('');
     const week=html(root.querySelector('.week'));
     const restBar=html(root.querySelector('.restbar'));
-    const ex=html(part(root,'section.card','Exercises'));
+    const ex=exDecorate(part(root,'section.card','Exercises'),d,plan0);
     let cardio=html(part(root,'section.card','Cardio log'));
     if(cardio&&plan.cardio)cardio=cardio.replace('</h2>','</h2><p style="margin:0 0 12px;font-size:14px">'+esc(plan.cardio)+'</p>');
     const at=actTotals(d);
     if(cardio&&at.n)cardio=cardio.replace('</h2>','</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Plus '+at.min+' min from activities'+(at.kcal?' (about '+Math.round(at.kcal)+' kcal)':'')+'. Cardio total '+((+dd.cardioMin||0)+at.min)+' min.</p>');
     return hero+seg('train')+dateNav()+swapCard(d,plan,rest)+notes+recoveryCard(d)+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
-      '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prCard())+quiet(libCard2())+'</div></div>';
+      '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prNamed(prCard()))+quiet(libCard2())+'</div></div>';
   }
 
   /* ---------- Max: the meal agent (Gemini via the Supabase "max" function). Nothing is saved without a tap. ---------- */
@@ -254,14 +366,14 @@
       const k=String(e.name).toLowerCase();if(seen[k]||recent.length>=30)return;seen[k]=1;
       recent.push(e.name+(e.portion?' ('+e.portion+')':'')+': '+Math.round(e.kcal||0)+' kcal, P '+mxR(+e.p||0,10)+', C '+mxR(+e.c||0,10)+', F '+mxR(+e.f||0,10));
     });
-    const ut=usual.map(t=>t.name+' = '+t.items.map(i=>i.name+(i.portion?' ('+i.portion+')':'')+' '+Math.round(+i.kcal||0)+' kcal P'+mxR(+i.p||0,10)+' C'+mxR(+i.c||0,10)+' F'+mxR(+i.f||0,10)).join('; '));
+    const ut=usual.map(t=>t.name+' (total '+Math.round(sum(t.items,i=>+i.kcal||0))+' kcal, P '+mxR(sum(t.items,i=>+i.p||0),10)+', C '+mxR(sum(t.items,i=>+i.c||0),10)+', F '+mxR(sum(t.items,i=>+i.f||0),10)+') = '+t.items.map(i=>i.name+(i.portion?' ('+i.portion+')':'')+' '+Math.round(+i.kcal||0)+' kcal P'+mxR(+i.p||0,10)+' C'+mxR(+i.c||0,10)+' F'+mxR(+i.f||0,10)).join('; '));
     return 'You are Max, a meal-logging agent inside a personal tracker. The user is Pratham, an Indian vegetarian (dairy yes, no eggs) who eats college hostel mess food and home food. Work out what he ate and give realistic numbers per Indian portion: 1 roti is about 25 to 30 g atta, 1 katori is about 150 ml, mess sabzi has oil. Today is '+todayStr()+(d!==todayStr()?' and he is logging for '+d:'')+', the time is '+pad(now.getHours())+':'+pad(now.getMinutes())+'.\n\n'+
       'His usual meals (when he says "my usual breakfast" or similar, use exactly these items and numbers):\n'+(ut.length?ut.join('\n'):'(none saved yet)')+'\n\n'+
       'His recently logged meals with his own per-portion numbers (reuse these numbers when he eats the same thing again):\n'+(recent.length?recent.join('\n'):'(none yet)')+'\n\n'+
       (nph?'He attached '+nph+' photo'+(nph===1?'':'s')+' of the plate. Use them together with the text.\n\n':'')+
       'What he says he ate: '+(text||'(see the photo)')+'\n'+(answers&&answers.length?'Earlier clarification: '+answers.map(a=>'You asked "'+a.q+'" and he answered "'+a.a+'".').join(' ')+'\n':'')+'\n'+
       'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","kcal":0,"p":0,"c":0,"f":0}],"note":"one short line","save_name":"suggested usual-meal name or empty","question":null}\n'+
-      'Rules: one item per food or drink. "portion" says the portion you assumed, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. Ask a question ONLY if a portion is truly unknowable and would change the calories by more than 30 percent; then set "question":{"text":"short question","options":["up to 4 short answers"]}, otherwise estimate the typical portion and state the assumption in "portion". Never refuse. If the text is not about food, return "items":[] and say so in "note".';
+      'Rules: one item per food or drink. If he names one of his usual meals (for example "overnight oats"), return it as ONE item with that usual meal\'s exact name, portion "usual" and its total kcal, p, c and f (shown in brackets above), not its separate ingredients. "portion" says the portion you assumed, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. Ask a question ONLY if a portion is truly unknowable and would change the calories by more than 30 percent; then set "question":{"text":"short question","options":["up to 4 short answers"]}, otherwise estimate the typical portion and state the assumption in "portion". Never refuse. If the text is not about food, return "items":[] and say so in "note".';
   }
   function mxClean(r){
     const arr=Array.isArray(r&&r.items)?r.items:[],items=[];
@@ -323,18 +435,96 @@
     return o+'</section>';
   }
 
-  /* ---------- My usual meals: big one-tap rows ---------- */
-  const tplSum=t=>({k:sum(t.items,i=>+i.kcal||0),p:sum(t.items,i=>+i.p||0)});
+  /* ---------- My usual meals: big one-tap rows. A usual meal is logged as ONE meal entry. ---------- */
+  const tplSum=t=>({k:sum(t.items,i=>+i.kcal||0),p:sum(t.items,i=>+i.p||0),c:sum(t.items,i=>+i.c||0),f:sum(t.items,i=>+i.f||0)});
+  const r1=v=>Math.round(v*10)/10;
+  function tplEntry(t,d){
+    const s=tplSum(t),its=t.items||[];
+    return {type:'meal',name:t.name,portion:its.map(i=>i.name+(i.portion?' ('+i.portion+')':'')).join(' · ').slice(0,160),kcal:Math.round(s.k),p:r1(s.p),c:r1(s.c),f:r1(s.f),tpl:t.id,date:d};
+  }
   function usualCard(){
     const L=C().mealTpl||[],d=state.date,meals=entriesOn(d,'meal');
     return '<section class="card" data-usual><h2>My usual meals<small>one tap to log</small></h2>'+
-      (L.length?'<div class="list">'+L.map(t=>{const s=tplSum(t);return '<div class="li"><div class="m"><b>'+esc(t.name)+'</b><span>'+Math.round(s.k)+' kcal · P '+Math.round(s.p)+'</span></div><button class="btn pri" data-act="tpluse" data-id="'+esc(t.id)+'" aria-label="Log '+esc(t.name)+'">Log</button><button class="btn sm ghost" data-act="mxtpledit" data-id="'+esc(t.id)+'">Edit</button><button class="x" data-act="tpldel" data-id="'+esc(t.id)+'" aria-label="Delete usual meal">×</button></div>'}).join('')+'</div>':emptyState('Ask Max, then tap Log + save as usual. Or tap ★ on a meal you logged.'))+
+      (L.length?'<div class="list">'+L.map(t=>{const s=tplSum(t);return '<div class="li"><div class="m"><b>'+esc(t.name)+'</b><span>'+Math.round(s.k)+' kcal · P '+Math.round(s.p)+' · C '+Math.round(s.c)+' · F '+Math.round(s.f)+'</span></div><button class="btn pri" data-act="mxtpluse" data-id="'+esc(t.id)+'" aria-label="Log '+esc(t.name)+'">Log</button><button class="btn sm ghost" data-act="mxtpledit" data-id="'+esc(t.id)+'">Edit</button><button class="x" data-act="tpldel" data-id="'+esc(t.id)+'" aria-label="Delete usual meal">×</button></div>'}).join('')+'</div>':emptyState('Add one below, or ask Max and tap Log + save as usual. A usual meal logs as one meal.'))+
+      '<div class="row wrap" style="margin-top:12px"><button class="btn" data-act="mxnuopen">+ New usual meal</button></div>'+
       (meals.length?'<form class="row" data-form="tplsave" style="margin-top:12px"><input type="text" name="name" placeholder="Name, e.g. Usual breakfast" required aria-label="Name for your usual meal"><button class="btn" type="submit">Save</button></form><p class="faint" style="font-size:12px;margin:6px 0 0">Saves the '+meals.length+' meal'+(meals.length===1?'':'s')+' logged on '+dlabel(d)+' as one usual meal.</p>':'')+'</section>';
   }
+  /* one ingredient row, shared by the Edit sheet and the New usual meal sheet */
+  const tplV=v=>v==null||v===''?'':esc(v);
+  function tplRow(i){
+    i=i||{};
+    return '<div class="pend" data-tplrow><div class="row" style="flex-wrap:nowrap;align-items:center"><input type="text" name="n" value="'+tplV(i.name)+'" aria-label="Item name" placeholder="Ingredient" style="flex:1;min-width:0"><button type="button" class="x" data-act="mxtplrow" aria-label="Remove this item">×</button></div><input type="text" name="q" value="'+tplV(i.portion)+'" aria-label="Portion" placeholder="Portion"><div class="fgrid" style="grid-template-columns:repeat(4,1fr)"><label class="fld"><span>kcal</span><input type="number" min="0" name="k" value="'+tplV(i.kcal)+'" inputmode="numeric"></label><label class="fld"><span>P g</span><input type="number" step="0.1" min="0" name="p" value="'+tplV(i.p)+'" inputmode="decimal"></label><label class="fld"><span>C g</span><input type="number" step="0.1" min="0" name="c" value="'+tplV(i.c)+'" inputmode="decimal"></label><label class="fld"><span>F g</span><input type="number" step="0.1" min="0" name="f" value="'+tplV(i.f)+'" inputmode="decimal"></label></div></div>';
+  }
+  const tplRowsOf=f=>Array.from(f.querySelectorAll('[data-tplrow]')).map(r=>{const g=n=>r.querySelector('[name='+n+']').value;return {name:g('n'),portion:g('q'),kcal:g('k'),p:g('p'),c:g('c'),f:g('f')}});
+  const tplTotHtml=f=>'<p class="mono tpltot" data-tpltot aria-live="polite">Total '+mxTotTxt(mxTot(tplRowsOf(f)))+'</p>';
+  function tplTotUpdate(f){const el=f&&f.querySelector('[data-tpltot]');if(el)el.textContent='Total '+mxTotTxt(mxTot(tplRowsOf(f)))}
   function tplEditSheet(id){
     const t=(C().mealTpl||[]).find(z=>z.id===id);if(!t)return;
-    const row=i=>'<div class="pend" data-tplrow><input type="text" name="n" value="'+esc(i.name)+'" aria-label="Item name"><input type="text" name="q" value="'+esc(i.portion||'')+'" aria-label="Portion" placeholder="Portion"><div class="fgrid" style="grid-template-columns:repeat(4,1fr)"><label class="fld"><span>kcal</span><input type="number" min="0" name="k" value="'+esc(+i.kcal||0)+'" inputmode="numeric"></label><label class="fld"><span>P g</span><input type="number" step="0.1" min="0" name="p" value="'+esc(+i.p||0)+'" inputmode="decimal"></label><label class="fld"><span>C g</span><input type="number" step="0.1" min="0" name="c" value="'+esc(+i.c||0)+'" inputmode="decimal"></label><label class="fld"><span>F g</span><input type="number" step="0.1" min="0" name="f" value="'+esc(+i.f||0)+'" inputmode="decimal"></label></div><button type="button" class="btn sm ghost" data-act="mxtplrow">Remove this item</button></div>';
-    sheet('<h2>Edit usual meal</h2><form class="stack" data-form="mxtpledit" data-id="'+esc(id)+'"><label class="fld"><span>Name</span><input type="text" name="name" value="'+esc(t.name)+'" required maxlength="60"></label>'+t.items.map(row).join('')+'<div class="row wrap"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+    sheet('<h2>Edit usual meal</h2><form class="stack" data-form="mxtpledit" data-id="'+esc(id)+'"><label class="fld"><span>Name</span><input type="text" name="name" value="'+esc(t.name)+'" required maxlength="60"></label>'+t.items.map(tplRow).join('')+'<p class="mono tpltot" data-tpltot aria-live="polite"></p><div class="row wrap"><button class="btn" type="button" data-act="mxtpladd">+ Ingredient</button></div><div class="row wrap"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+    tplTotUpdate(document.querySelector('#layer form[data-form="mxtpledit"]'));
+  }
+
+  /* New usual meal: type the ingredients, let Max work out the numbers, fix any row, save. State survives re-renders. */
+  const nuNew=()=>({name:'',text:'',rows:[{}],busy:false,msg:'',note:''});
+  state.nu=state.nu||nuNew();
+  function nuRead(){
+    const f=document.querySelector('#layer form[data-form="nusave"]'),n=state.nu;if(!f)return;
+    n.name=f.elements.name.value;n.text=f.elements.text.value;n.rows=tplRowsOf(f);
+  }
+  function nuSheet(){
+    if(!state.nu)state.nu=nuNew();
+    const n=state.nu,ai=!!state.sampleFn;
+    sheet('<h2>New usual meal</h2><form class="stack" data-form="nusave" novalidate>'+
+      '<label class="fld"><span>Name</span><input type="text" name="name" maxlength="60" placeholder="Overnight oats" value="'+esc(n.name)+'" autocomplete="off"></label>'+
+      '<label class="fld"><span>What goes in it, with amounts</span><textarea name="text" placeholder="½ scoop whey, 45 g oats, 1 tbsp seed mix, 150 ml milk" style="min-height:76px">'+esc(n.text)+'</textarea></label>'+
+      '<div class="row wrap"><button class="btn" type="button" data-act="mxnuask"'+(n.busy?' disabled':'')+'>'+(n.busy?'Max is working it out…':'Work it out with Max')+'</button></div>'+
+      '<p role="status" data-numsg style="color:var(--warn);font-size:13px;margin:0"'+(n.msg?'':' hidden')+'>'+esc(n.msg)+'</p>'+
+      (n.note?'<p class="muted" style="font-size:13px;margin:0">'+esc(n.note)+'</p>':'')+
+      (ai?'':'<p class="muted" style="font-size:12px;margin:0">Max is off while you are signed out. Fill the rows by hand.</p>')+
+      '<div class="lbl">Ingredients</div>'+n.rows.map(tplRow).join('')+
+      '<div class="row wrap"><button class="btn" type="button" data-act="mxtpladd">+ Ingredient</button></div>'+
+      '<p class="mono tpltot" data-tpltot aria-live="polite"></p>'+
+      '<div class="row wrap"><button class="btn pri" type="submit">Save</button><button class="btn" type="submit" data-log="1">Save and log to '+esc(dlabel(state.date))+'</button><button class="btn ghost" type="button" data-act="sheetclose">Cancel</button></div></form>');
+    tplTotUpdate(document.querySelector('#layer form[data-form="nusave"]'));
+  }
+  function nuMsg(m){state.nu.msg=m;const el=document.querySelector('#layer [data-numsg]');if(el){el.textContent=m;el.hidden=!m}}
+  function recipePrompt(name,text){
+    return 'You are Max, a nutrition agent inside a personal tracker. The user is Pratham, an Indian vegetarian (dairy yes, no eggs). Give realistic numbers for the exact amounts he states, using Indian household measures: 1 tbsp is about 15 ml, 1 katori is about 150 ml, 1 roti is about 25 to 30 g atta, a protein powder scoop is about 30 g.\n\n'+
+      'These are the ingredients of ONE recipe called "'+name+'", which he will save as a usual meal: '+text+'\n\n'+
+      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","kcal":0,"p":0,"c":0,"f":0}],"note":"one short line"}\n'+
+      'Rules: one item per ingredient, in the order he gave them. "portion" is the amount he gave, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. If an amount is missing, assume the typical amount and say so in "portion". Never refuse. If the text is not food, return "items":[] and say so in "note".';
+  }
+  async function nuAsk(){
+    const n=state.nu;nuRead();if(n.busy)return;
+    if(!n.name.trim()){nuMsg('Give the meal a name first.');return}
+    if(!n.text.trim()){nuMsg('Say what goes in it, with amounts.');return}
+    if(!state.sampleFn){nuMsg('Sign in to cloud sync (Settings) to use Max, or fill the rows by hand.');return}
+    n.busy=true;n.msg='';n.note='';nuSheet();
+    try{
+      const c=mxClean(await state.sampleFn.json(recipePrompt(n.name.trim(),n.text.trim()),{}));
+      if(!c.items.length)n.msg=c.note||'Max did not find any food in that. Try listing the ingredients with amounts.';
+      else{n.rows=c.items;n.note=c.note}
+    }catch(err){n.msg=mxErr(err)}
+    n.busy=false;
+    if(document.querySelector('#layer form[data-form="nusave"]'))nuSheet();
+  }
+  function nuSave(f,submitter){
+    nuRead();const n=state.nu,items=[];
+    if(!n.name.trim()){nuMsg('Give the meal a name.');return}
+    for(const r of n.rows){
+      if(!String(r.name).trim()&&String(r.kcal).trim()==='')continue;
+      const k=mxNum(r.kcal);
+      if(!String(r.name).trim()||!(k>=0&&k<=3000)){nuMsg('Each ingredient needs a name and kcal between 0 and 3000.');return}
+      const x=v=>{const q=mxNum(v);return q>=0?q:0};
+      items.push({name:String(r.name).trim(),portion:String(r.portion||'').trim(),kcal:Math.round(k),p:x(r.p),c:x(r.c),f:x(r.f)});
+    }
+    if(!items.length){nuMsg('Add at least one ingredient with a name and kcal.');return}
+    const t={id:uid(),name:n.name.trim(),items},log=!!(submitter&&submitter.dataset.log);let eid=null;
+    saveCfg({mealTpl:[...(C().mealTpl||[]),t]});
+    if(log)eid=addEntry(tplEntry(t,state.date));
+    state.nu=nuNew();closeSheet();
+    toast(log?'Saved and logged '+t.name:'Saved '+t.name,{undo:()=>{if(eid)delEntry(eid);saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==t.id)})}});
+    render();
   }
 
   /* ---------- Fuel ---------- */
@@ -367,9 +557,10 @@
   }
   const mxStop=ev=>{ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation()};
   document.addEventListener('submit',ev=>{
-    const f=ev.target.closest&&ev.target.closest('[data-form="mxask"],[data-form="mxlog"],[data-form="mxtpledit"]');if(!f)return;
+    const f=ev.target.closest&&ev.target.closest('[data-form="mxask"],[data-form="mxlog"],[data-form="mxtpledit"],[data-form="nusave"]');if(!f)return;
     mxStop(ev);
     const k=f.dataset.form,e=state.mx;
+    if(k==='nusave'){nuSave(f,ev.submitter);return}
     if(k==='mxask'){askMax(String(new FormData(f).get('text')||'').trim(),[]);return}
     if(k==='mxtpledit'){
       const L=C().mealTpl||[],t=L.find(z=>z.id===f.dataset.id);if(!t)return closeSheet();
@@ -398,7 +589,7 @@
     render();
   },true);
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest&&ev.target.closest('[data-act="mxopt"],[data-act="mxclear"],[data-act="mxsaveopen"],[data-act="mxsavecancel"],[data-act="mxstar"],[data-act="mxtpledit"],[data-act="mxtplrow"],[data-act="tpldel"]');if(!t)return;
+    const t=ev.target.closest&&ev.target.closest('[data-act="mxopt"],[data-act="mxclear"],[data-act="mxsaveopen"],[data-act="mxsavecancel"],[data-act="mxstar"],[data-act="mxtpledit"],[data-act="mxtplrow"],[data-act="mxtpladd"],[data-act="mxtpluse"],[data-act="mxnuopen"],[data-act="mxnuask"],[data-act="tpldel"]');if(!t)return;
     const a=t.dataset.act,e=state.mx;
     if(a==='mxopt'){mxStop(ev);const q=e.question;if(!q)return;const ans=(e.answers||[]).concat([{q:q.text,a:q.options[+t.dataset.i]||''}]);askMax(e.asked||e.text,ans);return}
     if(a==='mxclear'){mxStop(ev);clearPhotos();state.mx=mxNew();render();return}
@@ -409,7 +600,19 @@
       toast('Saved '+m.name+' as a usual meal',{undo:()=>saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==id)})});render();return;
     }
     if(a==='mxtpledit'){mxStop(ev);tplEditSheet(t.dataset.id);return}
-    if(a==='mxtplrow'){mxStop(ev);const r=t.closest('[data-tplrow]');if(r)r.remove();return}
+    if(a==='mxtplrow'){mxStop(ev);const r=t.closest('[data-tplrow]'),f=t.closest('form');if(r)r.remove();tplTotUpdate(f);if(f&&f.dataset.form==='nusave')nuRead();return}
+    if(a==='mxtpladd'){
+      mxStop(ev);const f=t.closest('form'),tot=f&&f.querySelector('[data-tpltot]');if(!tot)return;
+      tot.insertAdjacentHTML('beforebegin',tplRow({}));
+      const rs=f.querySelectorAll('[data-tplrow]'),inp=rs[rs.length-1].querySelector('input[name=n]');
+      if(f.dataset.form==='nusave')nuRead();tplTotUpdate(f);try{inp.focus()}catch(x){}return;
+    }
+    if(a==='mxtpluse'){
+      mxStop(ev);const tp=(C().mealTpl||[]).find(z=>z.id===t.dataset.id);if(!tp)return;
+      const id=addEntry(tplEntry(tp,state.date));toast('Logged '+tp.name,{undo:()=>delEntry(id)});return;
+    }
+    if(a==='mxnuopen'){mxStop(ev);nuSheet();return}
+    if(a==='mxnuask'){mxStop(ev);nuAsk();return}
     if(a==='tpldel'){
       mxStop(ev);const old=C().mealTpl||[],tp=old.find(z=>z.id===t.dataset.id);if(!tp)return;
       saveCfg({mealTpl:old.filter(z=>z.id!==tp.id)});toast('Deleted '+tp.name,{undo:()=>saveCfg({mealTpl:old})});render();
@@ -418,12 +621,14 @@
   document.addEventListener('input',ev=>{
     const t=ev.target;if(!t)return;
     if(t.id==='mxtext'){state.mx.text=t.value;return}
+    const nf=t.closest&&t.closest('[data-form="nusave"],[data-form="mxtpledit"]');
+    if(nf){if(nf.dataset.form==='nusave')nuRead();tplTotUpdate(nf);return}
     const f=t.closest&&t.closest('[data-form="mxlog"]');
     if(f){mxRead(f);const el=document.getElementById('mxtot');if(el)el.textContent=mxTotTxt(mxTot(state.mx.items))}
   });
 
   /* the remove-set cross on a logged set gets a 44 px hit area without growing the chip */
-  try{const st=document.createElement('style');st.textContent='.setchip{align-items:center}.setchip button[data-act="setdel"]{min-width:44px;min-height:44px;margin:-14px -10px -14px 0}.exrow,.ex{min-width:0}.bd-libbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:var(--s2) 0;background:none;border:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}.bd-libbtn .muted{font-size:12px}.bd-lib .cue{margin:0 0 var(--s2)}';document.head.appendChild(st)}catch(e){}
+  try{const st=document.createElement('style');st.textContent='.setchip{align-items:center}.setchip button[data-act="setdel"]{min-width:44px;min-height:44px;margin:-14px -10px -14px 0}.exrow,.ex{min-width:0}.bd-libbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:var(--s2) 0;background:none;border:0;color:var(--fg);font:inherit;text-align:left;cursor:pointer}.bd-libbtn .muted{font-size:12px}.bd-lib .cue{margin:0 0 var(--s2)}.bd-li{display:block}.swapnote{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap;padding:var(--s1) 0;font-size:13px;color:var(--mute)}.swapnote span{min-width:0;overflow-wrap:anywhere}.tpltot{font-size:13px;margin:0}';document.head.appendChild(st)}catch(e){}
 
   /* ---------- install ---------- */
   vTrain=function(){return newTrain()};

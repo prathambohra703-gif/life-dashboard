@@ -255,12 +255,12 @@ async def main():
     await ev("it=>LD.write('proposals','2026-12-01-u',{at:Date.now(),date:'2026-12-01',auto:true,run:'14:00',items:it})",
         [{'src':'u1#0','kind':'meal','usual':'  usual BREAKFAST ','date':'2026-12-01'},{'src':'u1#1','kind':'meal','usual':'Usual dinner','date':'2026-12-01'}])
     await p.wait_for_timeout(1200)
-    U="()=>state.entries.filter(x=>x.type==='meal'&&x.date==='2026-12-01').map(x=>[x.name,x.kcal,x.p,x.portion])"
+    U="()=>state.entries.filter(x=>x.type==='meal'&&x.date==='2026-12-01').map(x=>[x.name,x.kcal,x.p,x.portion,x.kcal===450?x.c:0,x.tpl])"
     u=await ev(U)
-    ok('usual: case-insensitive name logs the template items with its own numbers',sorted(u)==[['Milk',150,8,'1 glass'],['Oats',300,12,'1 bowl']],u)
-    ok('usual: unknown name saves nothing and waits as a question',await ev("()=>wlQuestions().some(q=>/No usual meal named Usual dinner/.test(q.bad||''))") and len(u)==2)
+    ok('usual: case-insensitive name logs ONE combined entry with summed numbers',u==[['Usual breakfast',450,20,'Oats (1 bowl) \u00b7 Milk (1 glass)',62,'tpl1']],u)
+    ok('usual: unknown name saves nothing and waits as a question',await ev("()=>wlQuestions().some(q=>/No usual meal named Usual dinner/.test(q.bad||''))") and len(u)==1)
     await ev("()=>{wlRun()}");await p.wait_for_timeout(600)
-    ok('usual: applying again does not double-log (same src)',len(await ev(U))==2)
+    ok('usual: applying again does not double-log (same src)',len(await ev(U))==1)
     ok('no page errors (usual)',not p.errs,p.errs)
     await c.close()
     await b.close();await _h.close()

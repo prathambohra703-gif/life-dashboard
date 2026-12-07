@@ -1265,15 +1265,16 @@ function wlPlan(it,src,date){
   const dinc=(field,v,msg)=>{const e=nd();if(e)return E(e);if(!(v>=1&&v<=1440))return E(msg);return D(cx=>wlInc(cx,sk,date,{[field]:(+day(date)[field]||0)+v}))};
   if(k==='water'){const e=nd(),ml=wlNum(it.ml);if(e)return E(e);if(!(ml>=20&&ml<=6000))return E('how many ml?');return D(cx=>wlEnt(cx,id,{type:'water',ml:Math.round(ml),date}))}
   if(k==='meal'&&it.usual!=null&&it.kcal==null){
-    /* "had my usual breakfast": log that usual meal's own items; never invent numbers */
+    /* "had my usual breakfast": log that usual meal as ONE entry with its own summed numbers; never invent numbers */
     const e=nd(),q=String(it.usual).trim().toLowerCase();if(e)return E(e);
     const tp=q?(C().mealTpl||[]).find(z=>String(z.name).trim().toLowerCase()===q):null;
     if(!tp||!(tp.items||[]).length)return E('No usual meal named '+String(it.usual).trim().slice(0,60));
-    return D(cx=>tp.items.forEach((i,n)=>{
-      const doc={type:'meal',name:String(i.name||tp.name).slice(0,120),kcal:Math.round(+i.kcal||0),p:+i.p||0,c:+i.c||0,f:+i.f||0,date};
-      if(i.portion)doc.portion=String(i.portion).slice(0,80);
-      wlEnt(cx,wlId(src+'|u'+n),doc);
-    }));
+    return D(cx=>{
+      /* one combined entry, the same shape as the Log button on the usual-meal card */
+      const its=tp.items,sm=f=>its.reduce((a,i)=>a+(+i[f]||0),0),r1=v=>Math.round(v*10)/10;
+      const por=its.map(i=>String(i.name||'').trim()+(i.portion?' ('+String(i.portion).trim()+')':'')).join(' \u00b7 ').slice(0,160);
+      wlEnt(cx,wlId(src+'|u0'),{type:'meal',name:String(tp.name).slice(0,120),portion:por,kcal:Math.round(sm('kcal')),p:r1(sm('p')),c:r1(sm('c')),f:r1(sm('f')),tpl:tp.id,date});
+    });
   }
   if(k==='meal'){
     const e=nd(),nm=String(it.name||'').trim().slice(0,120),kc=wlNum(it.kcal);if(e)return E(e);
