@@ -34,7 +34,7 @@ async def main():
     ok('published schedule has next.from == 2026-11-30',sch.get('next',{}).get('from')=='2026-11-30',sch.get('next'))
     nt={i['k']:i['time'] for i in sch['next']['items']}
     ok('next carries the programme times (mob 06:10, gym 06:15, creatine 08:15, bed 22:15)',nt=={'mob':'06:10','creatine':'08:15','gym':'06:15','bed':'22:15'},nt)
-    ok('next: water 09:00 to 22:00 only when behind, protein 20:30, targets 3000 ml and 150 g',sch['next']['water']['start']=='09:00' and sch['next']['water']['end']=='22:00' and sch['next']['water']['onlyBehind'] and sch['next']['protein']['time']=='20:30' and sch['next']['water']['target']==3000 and sch['next']['protein']['target']==150,sch['next'])
+    ok('next: water 09:00 to 22:00 only when behind, protein 17:30, targets 3000 ml and 150 g',sch['next']['water']['start']=='09:00' and sch['next']['water']['end']=='22:00' and sch['next']['water']['onlyBehind'] and sch['next']['protein']['time']=='17:30' and sch['next']['water']['target']==3000 and sch['next']['protein']['target']==150,sch['next'])
     ok('next: gymByDow is the programme table',sch['next']['gymByDow']['Thu']=='Legs + abs' and sch['next']['gymByDow']['Sun']=='Rest',sch['next']['gymByDow'])
     await p.wait_for_timeout(300)
     pub=await p.evaluate("LD.get('meta','reminders')")
@@ -122,14 +122,17 @@ async def main():
     prev={'2026-11-23':71.6,'2026-11-25':71.4,'2026-11-27':71.2,'2026-11-29':71.0}
     cur={'2026-11-30':70.7,'2026-12-02':70.5,'2026-12-04':70.4,'2026-12-06':70.2}
     await weights(p,{**prev,**cur});t=await text(p)
-    ok('Sun 6 Dec: losing about 0.8 kg/week in week 1 (water): change nothing',('Change nothing' in t) and ('Week 1' in t or 'Losing' in t),t[t.find('Check-in'):t.find('Check-in')+250])
+    # Round 4: the Sunday verdict puts protein first, so the weight advice is read from PROGRAM.checkin (also shown on Progress > Body)
+    m=(await p.evaluate("PROGRAM.checkin(todayStr())"))['msg']
+    ok('Sun 6 Dec: losing about 0.8 kg/week in week 1 (water): change nothing',m.startswith('Change nothing') and 'Week 1' in m,m)
     ci=await p.evaluate("PROGRAM.checkin(todayStr())");ok('7-day averages computed',abs(ci['avg']-70.45)<0.01 and abs(ci['prev']-71.3)<0.01,ci)
     # slow loss -> check logging
     await weights(p,{'2026-11-23':71.0,'2026-11-25':71.0,'2026-11-27':71.0,'2026-11-29':71.0,'2026-11-30':70.9,'2026-12-02':70.9,'2026-12-04':70.9,'2026-12-06':70.9});t=await text(p)
-    ok('Slow loss: check logging, add 2,000 steps',('Check logging, then add 2,000 steps a day' in t) and ('100–150 kcal' in t),t[t.find('Check-in'):t.find('Check-in')+300])
+    m=(await p.evaluate("PROGRAM.checkin(todayStr())"))['msg']
+    ok('Slow loss: check logging, add 2,000 steps',('Check logging, then add 2,000 steps a day' in m) and ('100–150 kcal' in m),m)
     # flat weight, waist down -> recomposition
     await p.evaluate("()=>{dbSetDay('2026-11-29',{waist:90});dbSetDay('2026-12-06',{waist:88.5});render()}");await p.wait_for_timeout(250)
-    ok('Flat weight with waist down: recomposition is working',('Recomposition is working, keep going' in await text(p)))
+    ok('Flat weight with waist down: recomposition is working',(await p.evaluate("PROGRAM.checkin(todayStr())"))['msg']=='Recomposition is working, keep going')
     # fast loss in week 2
     await weights(p,{'2026-11-30':71.0,'2026-12-01':71.0,'2026-12-03':71.0,'2026-12-04':71.0,'2026-12-07':70.2,'2026-12-09':70.1,'2026-12-11':70.0,'2026-12-13':69.9})
     r=await p.evaluate("PROGRAM.checkin('2026-12-13')")

@@ -69,11 +69,9 @@ async def main():
 
     # ---------- display: ring, sleep line, Recovery card
     await ev("()=>{state.date=todayStr();state.view='today';render()}");await p.wait_for_timeout(400)
-    ring=await ev("(document.querySelector('[data-td=ring][data-k=steps]')||{}).innerText||''")
-    ok('today: the steps ring uses the synced steps (4.5k)','4.5k' in ring,ring)
-    ok('today: four rings',await ev("document.querySelectorAll('[data-td=ring]').length")==4)
-    sl=await ev("(document.querySelector('[data-td=sleepline]')||{}).innerText||''")
-    ok('today: "Sleep 7 h 30 m" line under the strip (last night, filed under yesterday)',sl=='Sleep 7 h 30 m',sl)
+    pill=await ev("(document.querySelector('[data-td=steps]')||{}).innerText||''")
+    ok('today: the hero steps pill uses the synced steps (4.5k steps)',pill=='4.5k steps',pill)
+    ok('today: no rings any more (sleep lives on Body > Recovery)',await ev("!document.querySelector('[data-td=ring],[data-td=sleepline]')"))
     await ev("()=>{state.date=todayStr();state.view='train';render()}");await p.wait_for_timeout(400)
     rc=(await ev("(document.querySelector('[data-bd=recovery]')||{}).innerText||''")).lower()
     ok('body: Recovery card shows sleep last night, average, resting HR, active energy',all(x in rc for x in ['recovery','7 h 30 m','resting heart rate','57 bpm','active energy','210 kcal','7-day sleep average','bpm on the week before']),rc)

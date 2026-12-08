@@ -23,18 +23,85 @@ function xWrap(v,html){
   return html;
 }
 
-/* ---------- sync status, told honestly ---------- */
-setSync=function(s){
-  if(s)state.sync=s;const el=$('#sync');if(!el||!window.LD)return;
+/* ---------- sync status and the health dot, told honestly ----------
+   All fine: a small green dot, no text. A feed is late: amber pill with one short reason.
+   Sync failure and "On this device only" keep their words. Tap: the Status sheet. */
+const HD_FIX={
+  sync:'Open Cloud settings and tap Sync now. If it still fails, sign in again.',
+  steps:'Run the health shortcut on your iPhone once. Check its morning automation is still on.',
+  paper:'Check the Morning paper task on claude.ai (Scheduled). It runs at 5:45 AM.',
+  wispr:'Check the Wispr logger task on claude.ai (Scheduled) and the Drive inbox script.',
+  backup:'Open script.google.com and run the backup once to see the error.',
+  health:'The daily check runs in your database at 7:07 AM. Ask Claude to re-run the health SQL.'};
+/* each feed: {key,label,st:'ok'|'late'|'off',at,text,fix}. A feed that has never written anything is 'off' and never turns the dot amber. */
+function healthFeeds(now){
+  now=now||Date.now();const out=[],H=36e5,get=id=>{try{return window.LD&&LD.get('meta',id)}catch(e){return null}};
+  /* short "when" for the pill: today, yesterday, or N days ago (the Status sheet shows the exact time) */
+  const dk=t=>Date.parse(new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})),ago=at=>{const n=Math.round((dk(now)-dk(at))/864e5);return n<=0?'today':n===1?'yesterday':n+' days ago'},cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n-1).trimEnd()+'…':s};
+  const feed=(key,label,at,late,text)=>out.push({key,label,st:!at?'off':late?'late':'ok',at:at||0,text:at&&late?text:'',fix:HD_FIX[key]});
+  /* steps: the iPhone shortcut's last post */
+  const fb=get('agent-fitbit'),fa=fb&&+fb.at||0;feed('steps','Steps (Fitbit)',fa,now-fa>36*H,'Steps last synced '+ago(fa));
+  /* morning paper: from 07:30 India time today's paper must be in, with news */
+  const ist=RemCore.nowIn('Asia/Kolkata',new Date(now)),pp=get('paper-'+ist.ymd);
+  let anyP=!!pp;if(!anyP)try{anyP=LD.list('meta').some(r=>/^paper-\d{4}-\d{2}-\d{2}$/.test(r.id))}catch(e){}
+  if(!anyP)out.push({key:'paper',label:'Morning paper',st:'off',at:0,text:'',fix:HD_FIX.paper});
+  else{const pa=pp?(+pp.at||Date.parse(ist.ymd+'T05:45:00+05:30')):0,after=ist.min>=7*60+30,noNews=pp&&!(Array.isArray(pp.news)&&pp.news.length);
+    const late=after&&(!pp||noNews);
+    out.push({key:'paper',label:'Morning paper',st:late?'late':'ok',at:pa,text:late?(pp?'Paper came with no news':'No morning paper today'):'',fix:HD_FIX.paper})}
+  /* voice-note logger: newest Wispr file (same rule as the Agents list) */
+  let wa=0;try{wa=Math.max(0,...XS.props.filter(p=>wlIsAuto(p)||/^\d{4}-\d{2}-\d{2}/.test(p.id||'')).map(p=>+p.at||0))}catch(e){}
+  feed('wispr','Voice-note logger',wa,now-wa>36*H,'Voice notes quiet since '+ago(wa));
+  const bk=get('backup'),ba=bk&&+bk.at||0;feed('backup','Daily backup',ba,now-ba>30*H,'Backup last ran '+ago(ba));
+  /* the checker itself: watched so a dead cron job cannot hide */
+  const hc=get('agent-health'),ha=hc&&+hc.at||0,stale=now-ha>26*H,bad=hc&&hc.ok===false;
+  const f={key:'health',label:'Health check',st:!ha?'off':(stale||bad)?'late':'ok',at:ha,text:!ha?'':stale?'Health check stopped '+ago(ha):bad?cut(hc.summary||'Health check found a problem',40):'',fix:HD_FIX.health,
+    items:hc&&Array.isArray(hc.items)?hc.items.filter(x=>x&&x.title):[]};
+  out.push(f);
+  return out;
+}
+window.HEALTH={feeds:healthFeeds};
+(function(){try{const st=document.createElement('style');st.id='hdot-css';st.textContent=
+  '#sync.pill.hdot{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center;background:transparent;border-color:transparent;box-shadow:none}'+
+  '#sync.pill.hdot>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'+
+  '#sync.pill.hdot .dot{width:10px;height:10px;margin:0}#sync.pill:not(.hdot){padding-inline:10px 12px;gap:6px;font-size:12px}#sync.pill{position:relative}.top-r{gap:6px}#sync.pill:not(.hdot)::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}'+
+  '#sync.pill.hdot.good .dot{background:var(--good)}#sync.pill.hdot.acc .dot{background:var(--accent)}'+
+  '#sync.pill{max-width:min(calc(100vw - 196px),340px)}#sync.pill>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'+
+  '.st-li{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s3) 0;border-top:1px solid var(--hair)}.st-list>.st-li:first-child{border-top:0}'+
+  '.st-li .m{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}.st-li .m b{font-weight:600}'+
+  '.st-li .m span{font-size:12px;color:var(--mute);overflow-wrap:anywhere}.st-li .st-fix{color:var(--fg);font-size:13px}'+
+  '.st-li .st-it{font-size:12px;color:var(--warn)}.st-li .ag-pill{flex:none;margin-top:2px}.ag-pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}';
+  document.head.appendChild(st)}catch(e){}})();
+function syncState(){
+  if(!window.LD)return null;
   const st=LD.status(),n=st.pending;
   const m={local:['On this device only','warn'],synced:['Synced','good'],pending:[n+' waiting to sync','warn'],syncing:['Syncing','acc'],
-    offline:['Offline'+(n?' · '+n+' saved here':''),'warn'],error:['Sync problem · tap','bad']}[LD.failed?'error':st.mode];
-  el.className='pill '+m[1];el.innerHTML='<i class="dot"></i><span>'+m[0]+'</span>';el.style.cursor='pointer';
-  el.setAttribute('role','button');el.setAttribute('aria-label','Sync status: '+m[0]+'. Open cloud settings');
+    offline:['Offline'+(n?' · '+n+' saved here':''),'warn'],error:['Sync problem · tap','bad']}[LD.failed?'error':st.mode]||['Synced','good'];
+  return {mode:LD.failed?'error':st.mode,text:m[0],tone:m[1],st};
+}
+setSync=function(s){
+  if(s)state.sync=s;const el=$('#sync');if(!el||!window.LD)return;
+  const sy=syncState();let text=sy.text,tone=sy.tone,dot=false,lab;
+  if(sy.mode==='synced'||sy.mode==='syncing'){
+    let late=[];try{late=healthFeeds().filter(f=>f.st==='late')}catch(e){}
+    if(late.length){text=late.length===1?late[0].text:late.length+' things need a look';tone='warn';lab='Status: '+text+'. Open status'}
+    else{dot=true;lab='All synced and running. Open status'}
+  }else lab='Sync status: '+text+'. Open '+(sy.mode==='local'?'cloud settings':'status');
+  el.className='pill '+tone+(dot?' hdot':'');el.innerHTML='<i class="dot"></i><span>'+esc(text)+'</span>';el.style.cursor='pointer';
+  el.setAttribute('role','button');el.setAttribute('aria-label',dot?'All synced and running. Open status':lab);el.dataset.health=dot?'ok':tone==='warn'&&(sy.mode==='synced'||sy.mode==='syncing')?'late':sy.mode;
 };
 unsynced=function(){return window.LD?LD.status().pending:0};
 LD.onStatus(()=>setSync());
-$('#sync').addEventListener('click',()=>cloudSheet());
+setInterval(()=>{try{setSync()}catch(e){}},10*60e3);
+$('#sync').addEventListener('click',()=>{const sy=syncState();if(!sy||sy.mode==='local')return cloudSheet();statusSheet()});
+function statusSheet(){
+  const now=Date.now(),sy=syncState()||{mode:'local',st:{}};
+  const PL={ok:['Fine','ok'],late:['Late','warn'],off:['Not set up','none']};
+  const syncOk=sy.mode==='synced'||sy.mode==='syncing';
+  const row=(key,label,st,at,extra,fix)=>'<div class="st-li" data-feed="'+key+'"><span class="m"><b>'+esc(label)+'</b><span>'+(at?esc(agoText(at,now)):st==='off'?'No record yet':'Not seen yet')+'</span>'+(extra||'')+(st==='late'?'<span class="st-fix">'+esc(fix)+'</span>':'')+'</span><span class="ag-pill '+PL[st][1]+'">'+PL[st][0]+'</span></div>';
+  const rows=[row('sync','Cloud sync',sy.mode==='local'?'off':syncOk?'ok':'late',sy.st&&sy.st.last?+new Date(sy.st.last):0,syncOk?'':'<span class="st-it">'+esc(sy.text)+'</span>',HD_FIX.sync)];
+  healthFeeds(now).forEach(f=>rows.push(row(f.key,f.label,f.st,f.at,(f.st==='late'&&f.text?'<span class="st-it">'+esc(f.text)+'</span>':'')+(f.items&&f.items.length?f.items.slice(0,4).map(x=>'<span class="st-it">'+esc(x.title)+(x.why?': '+esc(x.why):'')+'</span>').join(''):''),f.fix)));
+  sheet('<h2>Status<small>what is running, and when it last worked</small></h2><div class="st-list">'+rows.join('')+'</div><div class="row"><button class="btn" data-x="stcloud">Cloud settings</button><button class="btn" data-x="agents">All agents</button><button class="btn" data-act="sheetclose">Close</button></div>');
+}
 
 function cloudSheet(msg){
   const st=LD.status(),c=LD.cloud()||{};
@@ -191,7 +258,7 @@ function propText(it){
 }
 function propOpenList(){const open=[];XS.props.forEach(p=>{if(wlIsAuto(p))return;(p.items||[]).forEach((it,i)=>{if(!it.status)open.push({p,it,i})})});return open}
 function propRows(){
-  return propOpenList().map(({p,it,i})=>{const a='data-id="'+esc(p.id)+'" data-i="'+i+'"';return '<div class="li pr-li nd-row"><div class="m"><b>'+esc(propText(it))+'</b><span>'+esc(propLabel(it))+(it.why?' · '+esc(it.why):'')+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="propok" '+a+'>Approve</button><button class="btn sm" data-x="propedit" '+a+'>Edit</button><button class="btn sm ghost" data-x="propno" '+a+'>Dismiss</button></div></div>'});
+  return propOpenList().map(({p,it,i})=>{const a='data-id="'+esc(p.id)+'" data-i="'+i+'"';return '<div class="li pr-li nd-row"'+(wlIsMoney(it)?' data-money="1"':'')+'><div class="m"><b>'+esc(propText(it))+'</b><span>'+esc(propLabel(it))+(it.why?' · '+esc(it.why):'')+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="propok" '+a+'>Approve</button><button class="btn sm" data-x="propedit" '+a+'>Edit</button><button class="btn sm ghost" data-x="propno" '+a+'>Dismiss</button></div></div>'});
 }
 const propBulk=()=>propOpenList().length>1?'<div class="pr-bulk"><button class="btn sm" data-x="propall">Approve all suggestions</button><button class="btn sm ghost" data-x="propnoall">Dismiss all</button></div>':'';
 /* write status changes for several items of one proposal at once: patches = {index: patchObject | null (reset to open)} */
@@ -340,13 +407,11 @@ function wizAll(){
 const AGENTS=[
   {key:'nightly',name:'Wispr logger',what:'Reads your Wispr notes twice a day, saves the clear items and leaves questions on Today. Runs about 2 PM and 12:30 AM.',hrs:36},
   {key:'paper',name:'Morning paper',what:'Builds your one-page Daily Brief with news, markets, calendar and a quote. Runs at 5:45 AM.',hrs:36,meta:'agent-paper'},
-  {key:'backup',name:'Daily backup',what:'Saves a copy of all your records. Runs about 4:30 AM.',hrs:36},
+  {key:'backup',name:'Daily backup',what:'Saves a copy of all your records. Runs about 4:30 AM.',hrs:30},
   {key:'calendar',name:'Calendar feed',what:'Publishes your dates to the calendar link when they change.',hrs:0},
-  {key:'health',name:'Health check',what:'Checks sync, backups and the other agents.',hrs:36,meta:'agent-health'},
-  {key:'sunday',name:'Sunday review prep',what:'Prepares your weekly review.',hrs:240,meta:'agent-sunday'},
-  {key:'monthend',name:'Month-end report',what:'Writes the month-end summary.',hrs:840,meta:'agent-monthend'},
+  {key:'health',name:'Health check',what:'Checks sync, backups, the morning paper and the other agents. Runs at 7:07 AM.',hrs:26,meta:'agent-health'},
+  /* retired Dec 2026 (their old records stay): Sunday review prep (now done on Today), Month-end report (now the Money card), Journal scout */
   {key:'cfa',name:'CFA coach',what:'Plans and checks your CFA study.',hrs:240,meta:'agent-cfa'},
-  {key:'journal',name:'Journal scout',what:'Looks for journal and writing opportunities.',hrs:840,meta:'agent-journal'},
   {key:'scribe',name:'Semester Scribe',what:'Turns lectures into notes and Revise items. Runs at 9:30 PM.',hrs:36,meta:'agent-scribe'},
   {key:'lawfeed',name:'Law scout',what:'Reads Bar & Bench through your law school login on your Mac and saves the day\'s legal stories for the morning paper. Runs after the Outlook check.',hrs:36,meta:'agent-lawfeed'},
   {key:'outlook',name:'Outlook check',what:'Reads your university mail in Chrome on your Mac and suggests deadlines and tasks. Runs at 9:15 PM.',hrs:36,meta:'agent-outlook'},
@@ -376,7 +441,8 @@ function agoText(at,now){
   return new Date(at).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Asia/Kolkata'})+', '+tm;
 }
 function agentProblem(){try{return agentRows().some(r=>r.st==='bad')}catch(e){return false}}
-function agentDot(){const b=xq('[data-act=settings]');if(!b)return;const on=agentProblem();b.classList.toggle('agdot',on);b.setAttribute('aria-label',on?'Menu and settings. An agent has a problem.':'Menu and settings')}
+/* problems now show on the top-bar status dot (setSync), not as a dot on the menu gear */
+function agentDot(){const b=xq('[data-act=settings]');if(b&&b.classList.contains('agdot')){b.classList.remove('agdot');b.setAttribute('aria-label','Menu and settings')}setSync()}
 function agentSheet(){
   const now=Date.now(),open=XS.agentOpen||'';
   sheet('<h2>Agent status<small>what ran, and whether it worked</small></h2><div class="list ag-list">'+agentRows(now).map(r=>{
@@ -527,7 +593,7 @@ function remBuild1(prog){
       {k:'creatine',title:'Creatine '+T.creatineG+' g',body:'Take it now, then tick it.',habit:'creatine',...r.items.creatine},
       {k:'gym',title:'Gym',body:'About an hour. Log your sets as you go.',habit:'gym',...r.items.gym},
       {k:'bed',title:'Bedtime',body:'In bed by '+cfg.bed+'. Tap “In bed now” as you go.',...r.items.bed}],
-    water:{...r.water,target:T.waterMl},protein:{...r.protein,target:T.protein},deadlines:{...r.deadlines,list:dl}};
+    water:{...r.water,target:T.waterMl},protein:{...r.protein,target:T.protein,wake:cfg.wake,bed:cfg.bed},deadlines:{...r.deadlines,list:dl}};
 }
 let remLast='';
 function remPublish(){
@@ -544,7 +610,7 @@ async function remTick(){
   let sent={};try{sent=JSON.parse(localStorage.getItem('ld.rem.sent')||'{}')}catch(e){}
   const reg=await navigator.serviceWorker.getRegistration();
   for(const n of due){if(sent[n.key])continue;sent[n.key]=Date.now();
-    try{if(reg)await reg.showNotification(n.title,{body:n.body,tag:n.tag,icon:'icons/icon-192.png',badge:'icons/badge.png'});else new Notification(n.title,{body:n.body,tag:n.tag})}catch(e){}}
+    try{if(reg)await reg.showNotification(n.title,{body:n.body,tag:n.tag,icon:'icons/icon-192.png',badge:'icons/badge.png',data:{url:n.url||'./'}});else new Notification(n.title,{body:n.body,tag:n.tag})}catch(e){}}
   const cut=Date.now()-3*864e5;Object.keys(sent).forEach(k=>{if(sent[k]<cut)delete sent[k]});
   try{localStorage.setItem('ld.rem.sent',JSON.stringify(sent))}catch(e){}
 }
@@ -814,6 +880,7 @@ document.addEventListener('click',async ev=>{
   if(a==='propall'){propAll();return}
   if(a==='propnoall'){propNoAll();return}
   if(a==='agents'){XS.agentOpen='';agentSheet();return}
+  if(a==='stcloud'){cloudSheet();return}
   if(a==='agentrow'){XS.agentOpen=XS.agentOpen===t.dataset.k?'':t.dataset.k;agentSheet();return}
   if(a==='cutcont'||a==='cutmaint'){saveCfg({program:{...(C().program||{}),after:a==='cutcont'?'cut':'maint'}});toast(a==='cutcont'?'Staying at 2,050 kcal':'Targets set to maintenance, 2,500 kcal',{noUndo:true});return}
   if(a==='propno'){propSet(t.dataset.id,+t.dataset.i,'dismissed');return}
@@ -1072,6 +1139,13 @@ function xHabitLabel(k){
 }
 function xDeep(){
   const h=new URLSearchParams(location.hash.replace(/^#/,'')),q=new URLSearchParams(location.search);
+  const go=h.get('go')||q.get('go');
+  /* #go=sunday (the Sunday review push) or #go=today: open Today on today's date; on a Sunday that is the Sunday review */
+  if(go==='sunday'||go==='today'){
+    h.delete('go');q.delete('go');
+    try{history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+(h.toString()?'#'+h:''))}catch(e){}
+    state.view='today';state.date=todayStr();try{closeSheet&&closeSheet()}catch(e){}render();try{scrollTo(0,0)}catch(e){}
+  }
   const log=h.get('log')!=null?h.get('log'):q.get('log'),tick=h.get('tick')!=null?h.get('tick'):q.get('tick');
   if(log==null&&tick==null)return;
   ['log','tick'].forEach(k=>q.delete(k));
@@ -1522,12 +1596,21 @@ function wisprLine(){
 /* what waits on him: money to approve, things that could not be saved, questions (one row each) */
 function wlConfirmRows(){
   const t=todayStr(),when=q=>q.date&&q.date!==t?' · '+wlDShort(q.date):'';
-  return wlQuestions().map(q=>{
+  /* money first (it always needs his approval), in the order it arrived */
+  const qs=wlQuestions(),mq=qs.filter(q=>q.money).concat(qs.filter(q=>!q.money));
+  return mq.map(q=>{const h=wlConfirmRow(q,when);return q.money?h.replace(/^<div class="([^"]*)"/,'<div class="$1" data-money="1"'):h});
+}
+function wlConfirmRow(q,when){
     if(q.bad)return '<div class="li pr-li wi-q nd-row"><div class="m"><b>Couldn’t save: ‘'+esc(wlLabel(q.it))+'’</b><span>'+esc(q.bad)+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
     if(q.ask)return '<div class="li pr-li wi-q nd-row"><div class="m"><b>'+esc(q.ask.question)+'</b></div><div class="pr-acts">'+q.ask.options.map((o,j)=>'<button class="btn sm'+(o&&o.item?'':' ghost')+'" data-x="wopt" data-k="'+esc(q.k)+'" data-o="'+j+'">'+esc(o&&o.label||'Option')+'</button>').join('')+'</div></div>';
     return '<div class="li pr-li wi-q nd-row"><div class="m"><b>'+esc(wlLabel(q.it))+'</b><span>'+esc((WL_KIND[q.it.kind]||'Money')+when(q))+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wapprove" data-k="'+esc(q.k)+'">Approve</button><button class="btn sm" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
-  });
 }
+/* Needs you ordering for Today: money approvals first, then the rest, in their own order. Three show; the rest sit behind "Show all".
+   rows are HTML strings; a money row carries data-money="1". Used by app/ui/today.js needsCard when present. */
+window.NEEDS={cap:3,isMoney:h=>/^<div[^>]*\sdata-money="1"/.test(String(h||'')),
+  order:R=>{const m=[],o=[];(R||[]).forEach(h=>(window.NEEDS.isMoney(h)?m:o).push(h));return m.concat(o)}};
+/* Today's Needs you card calls NEEDS_ORDER if present */
+window.NEEDS_ORDER=R=>window.NEEDS.order(R);
 function wlUndoRec(k,rec){
   (rec.refs||[]).forEach(r=>{
     if(r.col==='entries'){if(state.entries.some(e=>e.id===r.id))delEntry(r.id);else wDel('entries',r.id)}
@@ -1705,6 +1788,22 @@ function tkPublishList(){
 }
 const _remBuild1=remBuild1;
 remBuild1=function(prog){const s=_remBuild1(prog);s.tasks=tkPublishList();return s};
+/* Sunday review push: every Sunday at 8 PM India time, "Your week in review is ready". Tapping it opens Today in Sunday mode (#go=sunday).
+   Published as one-off tasks for the next 4 Sundays, so the cloud function sends it even when the app is closed.
+   A Sunday whose "Next week's single focus" is already set gets no push (the review is done). */
+const SUNREV_AT='20:00';
+function sunrevTasks(){
+  const nw=RemCore.nowIn('Asia/Kolkata'),dow=new Date(nw.ymd+'T00:00:00Z').getUTCDay(),out=[];
+  let d=RemCore.addDays(nw.ymd,(7-dow)%7);
+  for(let i=0;i<4;i++,d=RemCore.addDays(d,7)){
+    let f='';try{f=String((day(d)||{}).focus||'').trim()}catch(e){}
+    if(f)continue;
+    out.push({id:'sunrev-'+d,t:'Your week in review is ready',fire:d+'T'+SUNREV_AT,repeat:'none',due:'',time:'',head:'Your week in review is ready',body:'Open Today for your Sunday review.',url:'./#go=sunday'});
+  }
+  return out;
+}
+const _remBuild1b=remBuild1;
+remBuild1=function(prog){const s=_remBuild1b(prog),tk=(s.tasks||[]).filter(x=>!/^sunrev-/.test(x.id||''));s.tasks=tk.concat(sunrevTasks());return s};
 /* normalise the optional date and reminder fields from the Wispr logger, suggestions and the form */
 function tkFields(o){
   const due=validYmd(o.due)?o.due:'',time=due&&tkTm(o.time)?o.time:'';

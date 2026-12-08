@@ -47,6 +47,11 @@
     '@media(min-width:860px){.rv-add.one{flex-direction:row}.rv-add.one .btn{width:auto}}'+
     '.rv-q{text-align:center;padding:var(--s4) 0}.rv-q h3{margin:0 0 var(--s3);font-size:22px;overflow-wrap:anywhere}.rv-q .btn{min-height:44px}'+
     '.rv-q .row{justify-content:center;gap:var(--s3);margin-top:var(--s4)}';
+  css.textContent+=
+    '.st-sp{width:44px;flex:none}.st-ms{margin:0 0 var(--s2) var(--s3);padding:var(--s2) var(--s3);border-left:2px solid var(--hair2);display:flex;flex-direction:column;gap:2px}'+
+    '.st-msr{display:flex;align-items:center;gap:var(--s2);min-height:44px}.st-msr.dn .st-msl{text-decoration:line-through;color:var(--faint)}'+
+    '.st-msl{font-weight:600;min-width:62px}.st-msd{margin-left:auto;font-size:14px;color:var(--mute);min-height:44px;box-sizing:border-box}span.st-msd{line-height:44px}input.st-msd{flex:1;min-width:0;max-width:170px;color:var(--fg)}'+
+    '.st-mst,.st-msr .x{min-width:44px;min-height:44px}.st-ms>.btn{min-height:44px;align-self:flex-start}.st-msr .btn{min-height:44px}';
   document.head.appendChild(css);
 
   function t0(){return todayStr()}
@@ -117,20 +122,144 @@
       (pc?'<details class="st-disc" id="st-60"'+(state.studyPlanOpen?' open':'')+'><summary>Next 60 days</summary>'+pc+'</details>':'')+'</div>';
   }
 
+
+  /* ===== Exam runway: milestones for papers, finished exams, and the helpers the Today builder reads ===== */
+  var MSK=[['outline','Outline'],['draft','Draft'],['final','Final']];
+  function isExamKind(a){return a&&(a.k==='Exam'||a.k==='Test')}
+  function isPaper(a){
+    if(!a)return false;
+    if(a.k==='Submission')return true;
+    return (a.k==='Task'||a.k==='Presentation')&&/\b(paper|essay|dissertation|thesis|memo|article|draft|report)\b/i.test(a.t||'');
+  }
+  function aOf(a){return (a&&a.id&&state.acad&&state.acad[a.id])||{}}
+  function msOf(a){var o=aOf(a);return {ms:o.ms||null,done:o.msDone||{}}}
+  /* a finished exam: ticked done, or its date passed by a day (unless he marked it not done). Records are never rewritten. */
+  function isFinished(a,today){
+    if(!a)return false;
+    if(a.done)return true;
+    if(!isExamKind(a)||!a.d)return false;
+    if(aOf(a).notDone)return false;
+    return diff(a.d,today||t0())<=-1;
+  }
+  window.STUDY_isFinished=isFinished;
+  /* Outline at 40 % of the time left, Draft at 75 %, Final = due date */
+  function msDefaults(due,today){
+    var n=diff(due,today);if(!due||n<3)return null;
+    return {outline:addDays(today,Math.round(n*0.4)),draft:addDays(today,Math.round(n*0.75))};
+  }
+  function msTopicsLeft(c){
+    var ts=((C().revise||{})[c]||{}).topics||[];
+    return {total:ts.length,left:ts.filter(function(x){var cf=+x.conf||0;return cf<3&&(!x.done||cf===1)}).length};
+  }
+  function plural(n,w){return n+' '+w+(n===1?'':'s')}
+  function inDays(n){return n===0?'today':n===1?'tomorrow':'in '+n+' days'}
+  window.STUDY_RUNWAY={next:function(d){
+    d=d||t0();
+    var best=null,L=acadList(),i,a,n,ex,pm;
+    for(i=0;i<L.length;i++){
+      a=L[i];if(!a.d||a.done)continue;n=diff(a.d,d);
+      if(n<0)continue;
+      if(isExamKind(a)&&n<=14&&!isFinished(a,d)){
+        if(!best||n<best.daysLeft){
+          var tp=msTopicsLeft(a.c),txt=cshort(a.c)+(n===0?' today':' in '+plural(n,'day'))+': ';
+          if(!tp.total)txt+='revise today';
+          else if(!tp.left)txt+='all topics confident';
+          else txt+=plural(Math.ceil(tp.left/Math.max(1,n)),'topic')+' today';
+          best={title:cshort(a.c),daysLeft:n,kind:a.k,todayText:txt};
+        }
+      }
+    }
+    for(i=0;i<L.length;i++){
+      a=L[i];if(!a.d||a.done||!isPaper(a))continue;
+      pm=msOf(a);if(!pm.ms)continue;
+      var cand=[];
+      MSK.forEach(function(k){
+        var date=k[0]==='final'?a.d:pm.ms[k[0]];if(!date||pm.done[k[0]])return;
+        var m=diff(date,d);if(m>=0&&m<=7)cand.push({m:m,l:k[1].toLowerCase()});
+      });
+      cand.sort(function(x,y){return x.m-y.m});
+      if(cand.length&&(!best||cand[0].m<best.daysLeft)){
+        best={title:a.t,daysLeft:cand[0].m,kind:a.k,todayText:a.t+': '+cand[0].l+' due '+inDays(cand[0].m).replace('in 1 days','in 1 day')};
+      }
+    }
+    return best;
+  }};
+
+  function msBlock(a,t){
+    var pm=msOf(a);
+    if(!isPaper(a)||a.done||(a.d&&diff(a.d,t)<0&&!pm.ms))return '';
+    if(!pm.ms){
+      if(!a.d)return '';
+      return '<div class="st-ms"><button class="btn sm ghost" data-act="msadd" data-id="'+esc(a.id)+'">Add outline, draft and final dates</button></div>';
+    }
+    var rows=MSK.map(function(k){
+      var key=k[0],date=key==='final'?a.d:pm.ms[key],dn=key==='final'?!!a.done:!!pm.done[key];
+      if(key!=='final'&&!date)return '<div class="st-msr" data-ms="'+key+'"><span class="st-sp"></span><span class="st-msl">'+k[1]+'</span><button class="btn sm ghost" data-act="msset" data-id="'+esc(a.id)+'" data-k="'+key+'">Set a date</button></div>';
+      return '<div class="st-msr'+(dn?' dn':'')+'" data-ms="'+key+'"><button class="x st-mst" data-act="msdone" data-id="'+esc(a.id)+'" data-k="'+key+'" aria-label="Tick off '+k[1]+'" style="color:'+(dn?'var(--good)':'var(--mute)')+'">'+(dn?'●':'○')+'</button><span class="st-msl">'+k[1]+'</span>'+
+        (key==='final'?'<span class="st-msd">'+(date?dlabel(date):'')+'</span><span class="st-sp"></span>':'<input type="date" class="st-msd" value="'+esc(date||'')+'" data-msd="'+key+'" data-id="'+esc(a.id)+'" aria-label="'+k[1]+' date"><button class="x" data-act="msclear" data-id="'+esc(a.id)+'" data-k="'+key+'" aria-label="Clear '+k[1]+' date">×</button>')+'</div>';
+    }).join('');
+    return '<div class="st-ms" data-for="'+esc(a.id)+'">'+rows+'</div>';
+  }
+  function msSave(id,ms,done,msg){
+    var o=state.acad[id]||{},prev={ms:o.ms||null,msDone:o.msDone||null};
+    setAcad(id,{ms:ms,msDone:done});
+    if(msg)toast(msg,{undo:function(){setAcad(id,{ms:prev.ms,msDone:prev.msDone})}});
+  }
+  function msFind(id){var L=acadList();for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i];return null}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-act^="ms"],[data-act="stnotdone"]');if(!b)return;
+    var a=b.dataset.act,id=b.dataset.id,k=b.dataset.k,it=msFind(id),o=state.acad[id]||{},t=t0();
+    if(!it)return;
+    if(a==='stnotdone'){setAcad(id,{notDone:true});toast('Marked not done',{undo:function(){setAcad(id,{notDone:false})}});return}
+    var ms=Object.assign({},o.ms||{}),dn=Object.assign({},o.msDone||{});
+    if(a==='msadd'){
+      var df=msDefaults(it.d,t);
+      if(!df){toast('Too close to the due date to split. Set dates by hand if you want them.');ms={};}else ms=df;
+      msSave(id,ms,dn,df?'Outline and draft dates added':null);
+      if(df)return;
+    }else if(a==='msset'){ms[k]=addDays(t,Math.max(1,Math.round(Math.max(1,diff(it.d,t))*(k==='outline'?0.4:0.75))));msSave(id,ms,dn,null)}
+    else if(a==='msclear'){delete ms[k];delete dn[k];msSave(id,ms,dn,'Cleared the '+k+' date')}
+    else if(a==='msdone'){
+      if(k==='final'){setAcad(id,{done:!it.done});toast(it.done?'Marked not done':'Paper marked done',{undo:function(){setAcad(id,{done:!!it.done})}});return}
+      if(dn[k])delete dn[k];else dn[k]=true;
+      var prevDn=o.msDone||null,prevMs=o.ms||null;
+      setAcad(id,{ms:ms,msDone:dn});
+      toast(dn[k]?(k==='outline'?'Outline':'Draft')+' ticked off':'Un-ticked',{undo:function(){setAcad(id,{ms:prevMs,msDone:prevDn})}});
+    }
+  });
+  document.addEventListener('change',function(e){
+    var i=e.target;if(!i||!i.dataset||!i.dataset.msd)return;
+    var id=i.dataset.id,o=state.acad[id]||{},ms=Object.assign({},o.ms||{});
+    if(i.value)ms[i.dataset.msd]=i.value;else delete ms[i.dataset.msd];
+    msSave(id,ms,o.msDone||{},null);
+  });
+  /* adding a deadline here carries a kind; a paper gets suggested milestones he can edit or clear */
+  document.addEventListener('submit',function(e){
+    var f=e.target.closest&&e.target.closest('form[data-form="acad"]');if(!f||!f.querySelector('select[name=k]'))return;
+    e.preventDefault();e.stopPropagation();
+    var fd=new FormData(f),title=String(fd.get('t')||'').trim(),date=String(fd.get('date')||'')||null,kind=String(fd.get('k')||'Task');
+    if(!title)return;
+    var id='c-'+uid(),rec={custom:true,c:String(fd.get('c')),t:title,date:date,k:kind};
+    var df=kind==='Submission'&&date?msDefaults(date,t0()):null;
+    if(df){rec.ms=df}
+    setAcad(id,rec);f.reset();
+    toast(df?'Added. Outline and draft dates are suggested; change or clear them under the paper.':'Added',{undo:function(){delAcad(id)}});
+  },true);
+
   function deadlines(){
     var all=acadList(),f=state.course||'all',t=t0();
     var list=all.filter(function(a){return f==='all'||a.c===f});
     var dated=list.filter(function(a){return a.d}).sort(function(a,b){return a.d<b.d?-1:1}),undated=list.filter(function(a){return !a.d});
-    var row=function(a){var n=a.d?diff(a.d,t):null,cls=a.done?'done':n==null?'':n<0?'':n<=1?'now':n<=4?'soon':'';
+    var row=function(a){var n=a.d?diff(a.d,t):null,fin=isFinished(a,t)&&!a.done,cls=a.done?'done':n==null?'':n<0?'':n<=1?'now':n<=4?'soon':'';
       return '<div class="li"><button class="x" style="font-size:18px;color:'+(a.done?'var(--good)':'var(--mute)')+'" data-act="acaddone" data-id="'+esc(a.id)+'" aria-label="Toggle done">'+(a.done?'●':'○')+'</button><div class="m"><b style="'+(a.done?'text-decoration:line-through;color:var(--faint)':'')+'">'+esc(a.t)+'</b><span>'+cdot(a.c)+esc(COURSES[a.c]||'')+' · '+esc(a.k)+(a.d?' · '+dlabel(a.d):' · date to be confirmed')+(a.tbc?' · confirm date':'')+'</span></div>'+
-        (a.tbc||!a.d?(state.dateEdit===a.id?'<input type="date" style="width:132px" value="'+esc(a.d||'')+'" data-change="acaddate" data-id="'+esc(a.id)+'" aria-label="Set date">':'<button class="btn sm ghost" data-act="dateedit" data-id="'+esc(a.id)+'">'+(a.d?'Tentative':'Date TBC')+' · Set</button>'):'')+
-        '<span class="days '+cls+'">'+(a.done?'Done':n==null?'TBC':n<0?'Past':n===0?'Today':n+' d')+'</span>'+(a.custom?'<button class="x" data-act="acaddel" data-id="'+esc(a.id)+'" aria-label="Delete">×</button>':'')+'</div>'};
+        (!fin&&(a.tbc||!a.d)?(state.dateEdit===a.id?'<input type="date" style="width:132px" value="'+esc(a.d||'')+'" data-change="acaddate" data-id="'+esc(a.id)+'" aria-label="Set date">':'<button class="btn sm ghost" data-act="dateedit" data-id="'+esc(a.id)+'">'+(a.d?'Tentative':'Date TBC')+' · Set</button>'):'')+
+        '<span class="days '+cls+'">'+(a.done?'Done':fin?'Finished':n==null?'TBC':n<0?'Past':n===0?'Today':n+' d')+'</span>'+(a.custom?'<button class="x" data-act="acaddel" data-id="'+esc(a.id)+'" aria-label="Delete">×</button>':'')+'</div>'+(fin?'<div class="st-ms"><button class="btn sm ghost" data-act="stnotdone" data-id="'+esc(a.id)+'">Mark not done</button></div>':msBlock(a,t))};
     var ahead=dated.filter(function(a){return !a.done&&diff(a.d,t)>=0}).length;
-    var live=function(a){return !a.done&&(!a.d||diff(a.d,t)>=0)},up=dated.filter(live).concat(undated.filter(live)),gone=dated.concat(undated).filter(function(a){return !live(a)});
+    var live=function(a){return !a.done&&!isFinished(a,t)&&(!a.d||diff(a.d,t)>=0)},up=dated.filter(live).concat(undated.filter(live)),gone=dated.concat(undated).filter(function(a){return !live(a)});
     var body=up.map(row).join('');
     return '<section class="card" id="st-deadlines"><h2>Deadlines and exams<small>'+ahead+' ahead</small></h2>'+(body?'<div class="list">'+body+'</div>':emptyState(gone.length?'Nothing ahead for this course.':'No deadlines for this course.'))+
       (gone.length?'<details class="st-more" style="margin-top:var(--s3)"><summary class="btn ghost sm">Past and done ('+gone.length+')</summary><div class="list" style="margin-top:var(--s2)">'+gone.map(row).join('')+'</div></details>':'')+'</section>'+
-      '<section class="card"><h2>Add a deadline</h2><form class="stack" data-form="acad"><div class="fgrid"><label class="fld"><span>Course</span><select name="c">'+Object.keys(COURSES).map(function(k){return '<option value="'+esc(k)+'">'+esc(COURSES[k])+'</option>'}).join('')+'</select></label><label class="fld"><span>Date</span><input type="date" name="date"></label></div><label class="fld"><span>What is due</span><input type="text" name="t" required placeholder="Reading, draft, quiz"></label><div><button class="btn pri" type="submit">Add deadline</button></div></form></section>';
+      '<section class="card"><h2>Add a deadline</h2><form class="stack" data-form="acad"><div class="fgrid"><label class="fld"><span>Course</span><select name="c">'+Object.keys(COURSES).map(function(k){return '<option value="'+esc(k)+'">'+esc(COURSES[k])+'</option>'}).join('')+'</select></label><label class="fld"><span>Date</span><input type="date" name="date"></label></div><label class="fld"><span>Kind</span><select name="k"><option value="Task">Task</option><option value="Submission">Paper or submission</option><option value="Exam">Exam</option><option value="Test">Test</option><option value="Presentation">Presentation</option></select></label><label class="fld"><span>What is due</span><input type="text" name="t" required placeholder="Reading, draft, quiz"></label><div><button class="btn pri" type="submit">Add deadline</button></div></form></section>';
   }
   function markers(){
     var t=t0(),m=MILESTONES.filter(function(x){return diff(x.d,t)>=-1}).slice(0,5);

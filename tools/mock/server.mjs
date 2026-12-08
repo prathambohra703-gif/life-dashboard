@@ -9,7 +9,7 @@ await pg.exec(`create schema auth; create table auth.users(id uuid primary key, 
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
 create role authenticated; create role anon; create role service_role;`);
 await pg.exec(fs.readFileSync(new URL('../../app/cloud/1-database.sql',import.meta.url),'utf8'));
-const USERS={'test@example.com':{pw:'pw',id:'11111111-1111-1111-1111-111111111111'},'looksync@example.com':{pw:'pw',id:'22222222-2222-2222-2222-222222222222'},'fit@example.com':{pw:'pw',id:'33333333-3333-3333-3333-333333333333'},'max@example.com':{pw:'pw',id:'44444444-4444-4444-4444-444444444444'}};
+const USERS={'test@example.com':{pw:'pw',id:'11111111-1111-1111-1111-111111111111'},'looksync@example.com':{pw:'pw',id:'22222222-2222-2222-2222-222222222222'},'fit@example.com':{pw:'pw',id:'33333333-3333-3333-3333-333333333333'},'max@example.com':{pw:'pw',id:'44444444-4444-4444-4444-444444444444'},'mealq@example.com':{pw:'pw',id:'55555555-5555-5555-5555-555555555555'}};
 for(const [em,u] of Object.entries(USERS))await pg.query('insert into auth.users values($1,$2)',[u.id,em]);
 let down=false,maxOff=false,maxLast=null,maxBusy=false;
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'});res.end(JSON.stringify(obj))};

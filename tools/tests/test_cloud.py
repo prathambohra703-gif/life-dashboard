@@ -1,5 +1,5 @@
 """Task C1: calendar feed end to end against the local stand-in (real SQL, real CalCore), and renewal reminders that roll forward."""
-import sys,os,asyncio,urllib.request,urllib.error
+import sys,os,asyncio,urllib.request,urllib.error,json,subprocess,datetime
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
 import _h
@@ -10,7 +10,43 @@ def feed(token):
         r=op.open(MOCK+'/functions/v1/remind?cal='+token);return r.status,r.headers.get('Content-Type',''),r.read().decode()
     except urllib.error.HTTPError as e: return e.code,e.headers.get('Content-Type',''),e.read().decode()
 
+MOCKDIR=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'mock')
+def health_sql(sc):
+    r=subprocess.run(['node','health_sql_check.mjs',json.dumps(sc)],cwd=MOCKDIR,capture_output=True,text=True,timeout=120)
+    if r.returncode: raise RuntimeError(r.stderr[-800:])
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+def sql_suite():
+    """the real ld_health() SQL in pglite, with cron and net stubbed (tools/mock/health_sql_check.mjs)"""
+    today=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5,minutes=30))).date().isoformat()
+    fine=[{'col':'meta','id':'backup','ago_h':2},{'col':'proposals','id':today+'-wispr','flat':{'items':[]}},
+          {'col':'meta','id':'paper-'+today,'flat':{'news':[{'h':'Story'}]}},{'col':'meta','id':'agent-fitbit','ago_h':3}]
+    for f in ('11-health-dot.sql','7-health-check.sql'):
+        o=health_sql({'file':f,'recs':fine})
+        ok(f'sql {f}: all fresh -> ok, "All checks fine", empty items',o['ret']['ok'] is True and o['health']['summary']=='All checks fine' and o['health']['items']==[],o)
+    o=health_sql({'recs':[r for r in fine if not r['id'].startswith('paper-')]+[{'col':'meta','id':'paper-'+today,'flat':{'news':[]}}]})
+    keys=[x['key'] for x in o['health']['items']]
+    ok('sql: a paper with empty news is a problem',keys==['paper'] and o['health']['items'][0]['title']=='Morning paper has no news today',o['health'])
+    o=health_sql({'recs':[r for r in fine if not r['id'].startswith('paper-')]+[{'col':'meta','id':'paper-2026-01-01','flat':{'news':[{'h':'old'}]}}]})
+    ok('sql: today\'s paper missing (an older one exists) is a problem',[x['key'] for x in o['health']['items']]==['paper'] and 'not arrived' in o['health']['items'][0]['why'],o['health'])
+    o=health_sql({'recs':[r for r in fine if not r['id'].startswith('paper-')]})
+    ok('sql: no paper ever -> the paper check stays quiet',o['ret']['ok'] is True,o['health'])
+    o=health_sql({'recs':[r for r in fine if r['id']!='agent-fitbit']+[{'col':'meta','id':'agent-fitbit','ago_h':40}]})
+    ok('sql: agent-fitbit 40 h is a problem, saved as items in agent-health',[x['key'] for x in o['health']['items']]==['fitbit'] and o['health']['ok'] is False and 'fitbit' in o['health']['summary'],o['health'])
+    ok('sql: no proposals/health-* to-do is written any more',not any(i.startswith('health-') for i in o['proposals']),o['proposals'])
+    o=health_sql({'recs':fine+[{'col':'meta','id':'agent-sunday','ago_h':480},{'col':'meta','id':'agent-monthend','ago_h':2000,'flat':{'ok':False}},{'col':'meta','id':'agent-journal','ago_h':2000}]})
+    ok('sql: retired agents (Sunday 20 days, month-end, journal) are not problems',o['ret']['ok'] is True,o['health'])
+    ok('sql: retired agents\' records are kept',all('meta/agent-'+k in o['ids'] for k in ('sunday','monthend','journal')),o['ids'])
+    o=health_sql({'recs':fine+[{'col':'proposals','id':'health-2026-11-01','flat':{'items':[{'title':'old'}]}}]})
+    ok('sql: an old health-* proposal is left alone',o['proposals'].count('health-2026-11-01')==1,o['proposals'])
+    o=health_sql({'remind':'never','recs':fine})
+    ok('sql: reminders job never run -> problem "Reminders are not running"',[x['title'] for x in o['health']['items']]==['Reminders are not running'],o['health'])
+    a=open(os.path.join(ROOT,'cloud','11-health-dot.sql')).read();b7=open(os.path.join(ROOT,'cloud','7-health-check.sql')).read()
+    fn=lambda s:s[s.index('create or replace function public.ld_health'):s.index('end $$;')]
+    ok('sql: 7-health-check.sql and 11-health-dot.sql hold the same ld_health()',fn(a)==fn(b7))
+
 async def main():
+    sql_suite()
     b=await _h.launch()
     c,p=await fresh(b)
     ev=p.evaluate
@@ -86,6 +122,18 @@ async def main():
     ok('feed: unknown or malformed token 404',feed('x'*24)[0]==404 and feed('short')[0]==404)
     ok('token never written to the console',not any(tok in l or tok2 in l for l in logs))
     ok('no page errors',not p.errs,p.errs)
+
+    # ---------- health dot against the real stand-in: a sync failure wins over everything
+    pill=lambda: ev("document.querySelector('#sync').textContent")
+    await ev("LD.sync()");await p.wait_for_timeout(600);await ev("setSync()")
+    ok('signed in and synced: the pill is the dot or a short health reason, never "Synced" text',await ev("(e=>e.classList.contains('hdot')||e.classList.contains('warn'))(document.querySelector('#sync'))"),await ev("document.querySelector('#sync').className"))
+    mock('/__down',{'down':True})
+    await ev("LD.write('meta','hd-probe',{at:Date.now()})");await ev("LD.sync()");await p.wait_for_timeout(1500);await ev("setSync()")
+    t=await pill()
+    ok('mock down: the pill shows the sync trouble in words',t in ('Sync problem · tap',) or 'waiting to sync' in t,t)
+    mock('/__down',{'down':False});await ev("LD.sync()");await p.wait_for_timeout(1200);await ev("setSync()")
+    ok('mock back up: the trouble words clear',not ('Sync problem' in await pill() or 'waiting' in await pill()),await pill())
+    await ev("LD.remove('meta','hd-probe')")
 
     # tidy the shared test account
     await ev("saveCfg({L_renew:LL('renew').filter(r=>!/^rnw/.test(r.id)),L_pipe:LL('pipe').filter(r=>r.id!=='c1firm'),L_contacts:LL('contacts').filter(r=>r.id!=='c1pal')});delete state.acad.cC1test;LD.remove('academics','cC1test')")

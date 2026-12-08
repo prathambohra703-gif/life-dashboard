@@ -56,6 +56,14 @@
       '.gb-recent .li[data-bet],.gb-loose .li,.gb-tab .li{cursor:default}'+
       '.gb-recent .li[data-bet]{cursor:pointer}'+
       '@media(min-width:560px){.gb-head{grid-template-columns:1fr auto;align-items:center}.gb-log{width:auto}}'+
+      '.mm-gchip{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}'+
+      '.mm-gchip.acc{border-color:var(--accent)}'+
+      '#spgroups{margin:-4px 0 0}#spgroups .mm-gl{display:flex;flex-wrap:wrap;gap:8px}'+
+      '#spgroups .mm-gname{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}'+
+      '.mm-me .mm-mr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--hair)}'+
+      '.mm-me .mm-mr:first-of-type{border-top:0}.mm-me .mm-mr>span:first-child{color:var(--mute);font-size:13px}'+
+      '.mm-me .mm-mr b{font-weight:600;text-align:right}'+
+      '.mm-cap .row{margin-top:var(--s3)}'+
       '#app .card svg{max-width:100%}';
     document.head.appendChild(st);
   }catch(e){}
@@ -85,6 +93,118 @@
     const all=owedList(true).filter(o=>Math.abs(o.v)>=0.01);
     return {all,get:sum(all.filter(o=>o.v>0),o=>o.v),give:sum(all.filter(o=>o.v<0),o=>-o.v)};
   };
+
+
+  /* ---- monthly poker cap: sum of buy-ins minus cash-outs for the month, never below 0 ---- */
+  const capVal=()=>{const c=+(C().pokerCap);return c>0?c:null};
+  function pkMonthNet(){
+    const ym=todayStr().slice(0,7),ss=pkSessions().filter(e=>e.date.slice(0,7)===ym);
+    return Math.max(0,r2(sum(ss,e=>(+e.buyin||0)-(+e.cashout||0))));
+  }
+  function pkMonth(){const cap=capVal(),net=pkMonthNet();return {net,cap,pct:cap?Math.round(net/cap*100):null}}
+  window.MONEY_POKER={cap:capVal,month:pkMonth};
+  function capCard(){
+    const m=pkMonth();
+    if(!m.cap)return '<section class="card mm-cap"><h2>Monthly poker cap</h2><p class="muted" style="font-size:13px;margin:0">Not set. A cap shows how much poker has cost you this month.</p><div class="row"><button class="btn sm ghost" data-act="pkcapset">Set a monthly cap</button></div></section>';
+    const tone=m.net>m.cap?'bad':m.pct>=80?'warn':'';
+    return '<section class="card mm-cap" data-state="'+(tone||'ok')+'"><h2>Monthly poker cap<small>'+m.pct+'%</small></h2>'+
+      '<div class="lbl" style="margin-bottom:6px">Poker this month '+inr(m.net)+' of '+inr(m.cap)+'</div>'+
+      '<div class="bar thick '+tone+'"><i style="width:'+clamp(m.net/m.cap*100,0,100)+'%"></i></div>'+
+      '<p class="muted" style="font-size:12px;margin:8px 0 0">'+(m.net>m.cap?'Over your cap by '+inr(m.net-m.cap)+'. ':'')+'Buy-ins minus cash-outs this month, never below zero.</p>'+
+      '<div class="row"><button class="btn sm ghost" data-act="pkcapset">Change cap</button></div></section>';
+  }
+  function capSheet(){
+    const c=capVal();
+    sheet('<h2>Monthly poker cap</h2><p class="muted" style="font-size:13px">The most you are happy to lose at poker in a month. It counts buy-ins minus cash-outs, never below zero.</p>'+
+      '<form class="stack" data-form="pkcap"><label class="fld"><span>Cap per month (₹)</span><input type="number" step="1" min="1" inputmode="numeric" name="cap" value="'+(c||'')+'" required></label>'+
+      '<div class="row"><button class="btn pri" type="submit">Save</button>'+(c?'<button class="btn" type="button" data-act="pkcapclear">Remove cap</button>':'')+'<button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  }
+  function capSave(v,msg){
+    const prev=+(C().pokerCap)||0;
+    saveCfg({pokerCap:v});closeSheet();
+    toast(msg,{undo:function(){saveCfg({pokerCap:prev})}});render();
+  }
+
+  /* ---- saved dinner groups (cfg.splitGroups) used by the split sheet ---- */
+  const groups=()=>(Array.isArray(C().splitGroups)?C().splitGroups:[]).filter(g=>g&&g.id&&g.name&&Array.isArray(g.people));
+  const sameSet=(a,b)=>a.length===b.length&&a.every(x=>b.some(y=>y.toLowerCase()===x.toLowerCase()));
+  function sgNames(f){
+    const out=[];f.querySelectorAll('.sprow:not(.you) [name=pn]').forEach(i=>splitNames(i.value).forEach(n=>{if(!out.some(o=>o.toLowerCase()===n.toLowerCase()))out.push(n)}));
+    return out;
+  }
+  function sgRefresh(f){
+    const g=f.querySelector('#spgroups');if(!g)return;
+    const mode=f.querySelector('input[name=mode]:checked'),on=mode&&mode.value!=='none',gs=groups(),names=on?sgNames(f):[];
+    const canSave=names.length>0&&!gs.some(x=>sameSet(x.people,names)),naming=g.dataset.naming==='1'&&canSave;
+    const sig=JSON.stringify([on,gs,canSave,naming,naming?0:names.length]);
+    g.hidden=!on||(!gs.length&&!canSave);
+    if(g.dataset.sig===sig)return;
+    if(naming&&g.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+    g.dataset.sig=sig;
+    let h='';
+    if(gs.length)h+='<div class="lbl">Saved groups</div><div class="mm-gl">'+gs.map(x=>'<button type="button" class="mm-gchip" data-act="sgapply" data-id="'+esc(x.id)+'">'+esc(x.name)+'<span class="faint" style="margin-left:6px;font-size:12px">'+x.people.length+'</span></button>').join('')+'</div>';
+    if(canSave&&!naming)h+='<div><button type="button" class="btn sm ghost" data-act="sgsave">Save these people as a group</button></div>';
+    if(naming)h+='<div class="mm-gname"><input type="text" name="sgname" maxlength="30" placeholder="Group name" aria-label="Group name" autocomplete="off"><button type="button" class="btn sm pri" data-act="sgsavego">Save</button><button type="button" class="btn sm ghost" data-act="sgcancel">Cancel</button></div>';
+    g.innerHTML=h;
+    if(naming){const i=g.querySelector('[name=sgname]');if(i&&!g.dataset.focused){g.dataset.focused='1';setTimeout(function(){try{i.focus()}catch(e){}},30)}}
+  }
+  function sgFill(f,people){
+    const eq=f.querySelector('input[name=mode][value=equal]');if(eq)eq.checked=true;
+    const rows=f.querySelector('#sprows');if(!rows)return;
+    rows.innerHTML=people.map(function(){return spRow()}).join('');
+    rows.querySelectorAll('[name=pn]').forEach(function(i,k){i.value=people[k]});
+    if(f.elements.incl)f.elements.incl.checked=true;
+    f.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  const OLD_EXP=expSheet;
+  expSheet=function(){
+    OLD_EXP.apply(this,arguments);
+    try{
+      const f=document.getElementById('exp2'),box=f&&f.querySelector('#spbox');if(!box)return;
+      const g=document.createElement('div');g.id='spgroups';g.className='stack';g.style.gap='8px';g.hidden=true;
+      box.parentNode.insertBefore(g,box);
+      const r=function(){sgRefresh(f)};
+      f.addEventListener('input',r);f.addEventListener('change',r);r();
+    }catch(e){}
+  };
+  function groupsCard(){
+    const gs=groups();
+    return '<section class="card" id="mm-groups"><h2>Dinner groups<small>'+(gs.length?gs.length+' saved':'for splitting bills')+'</small></h2>'+
+      (gs.length?'<div class="list mm-list">'+gs.map(x=>'<div class="li" data-group="'+esc(x.id)+'"><div class="m"><b>'+esc(x.name)+'</b><span>'+esc(x.people.join(', '))+'</span></div><button class="btn sm ghost" data-act="sgren" data-id="'+esc(x.id)+'">Rename</button><button class="x" data-act="sgdel" data-id="'+esc(x.id)+'" aria-label="Delete group">×</button></div>').join('')+'</div>'
+        :'<p class="muted" style="font-size:13px;margin:0">No groups yet. When you split a bill with names, tap Save these people as a group.</p>')+'</section>';
+  }
+  function sgPut(next,msg){
+    const prev=groups();
+    saveCfg({splitGroups:next});
+    toast(msg,{undo:function(){saveCfg({splitGroups:prev})}});render();
+  }
+
+  /* ---- month-end card: last 3 days of a month and first 5 days of the next ---- */
+  function monthEndCard(){
+    const D=parse(todayStr()),day=D.getDate(),dim=new Date(D.getFullYear(),D.getMonth()+1,0).getDate();
+    let y=D.getFullYear(),m=D.getMonth();
+    if(day>dim-3){}else if(day<=5){m--;if(m<0){m=11;y--}}else return '';
+    const ym=y+'-'+String(m+1).padStart(2,'0'),pm=new Date(y,m-1,1),pym=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
+    const nm=d=>d.toLocaleString('en-US',{month:'long'}),name=nm(new Date(y,m,1));
+    const inc=sum(state.entries.filter(e=>e.type==='txn'&&e.kind==='income'&&e.date.slice(0,7)===ym),e=>+e.amount||0);
+    const ms=monthSpend(ym),prev=monthSpend(pym).total;
+    const cats=Object.keys(ms.by).map(k=>[k,ms.by[k]]).filter(x=>x[1]>0.005).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const ot=owedTotals();
+    const bets=gbBets().filter(b=>b.game==='poker'&&b.date.slice(0,7)===ym),pnet=sum(bets,b=>b.ret-b.stake);
+    const row=(l,v,extra)=>'<div class="mm-mr"'+(extra||'')+'><span>'+l+'</span><b class="mono">'+v+'</b></div>';
+    const rows=[];
+    if(inc>0)rows.push(row('Income',inr(inc),' data-k="income"'));
+    if(ms.total>0)rows.push(row('Spent',inr(ms.total),' data-k="spend"'));
+    if(cats.length)rows.push('<div class="mm-mr" data-k="cats"><span>Top categories</span><b>'+cats.map(c=>esc(c[0])+' <span class="mono">'+inr(c[1])+'</span>').join('<br>')+'</b></div>');
+    if(ot.get>0.005)rows.push(row('Still owed to you',inr(ot.get),' data-k="owedto"'));
+    if(ot.give>0.005)rows.push(row('You still owe',inr(ot.give),' data-k="owedby"'));
+    if(bets.length)rows.push(row('Poker net',sgnM(pnet),' data-k="poker"'));
+    if(ms.total>0&&prev>0){const d=ms.total-prev;
+      rows.push(row('Compared with '+nm(pm),Math.abs(d)<0.5?'About the same':inr(Math.abs(d))+(d>0?' more':' less')+' spent',' data-k="change"'));}
+    if(!rows.length)return '';
+    return '<section class="card mm-me" id="mm-monthend"><h2>'+esc(name)+' in one look<small>'+(ym===todayStr().slice(0,7)?'so far':'last month')+'</small></h2>'+rows.join('')+'</section>';
+  }
+  const sgnM=v=>(v>=0?'+':'−')+inr(Math.abs(v));
 
   /* ---- hero ---- */
   function heroHtml(cfg,ms){
@@ -123,7 +243,7 @@
       (s.up>0?'<p class="muted" style="font-size:12px;margin:10px 0 0">'+inr(s.up)+' is set aside for recurring bills still to post.</p>':'')+
       gbLine()+
       '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="budgets">Edit limit and budgets</button></div></section>';
-    return rows+grid([month,P.by['Add expense'],P.by['Where it goes'],P.by['Last 14 days']]);
+    return rows+grid([monthEndCard(),month,P.by['Add expense'],P.by['Where it goes'],P.by['Last 14 days']]);
   }
 
   /* ---- Spending ---- */
@@ -322,7 +442,7 @@
     const head='<section class="gb-head gb-all">'+strip+'<button class="btn pri gb-log" data-act="gblog">Log a result</button></section>';
     const tabs='<div class="lbl gb-h">Tables</div>'+(M.tables.length?'<div class="grid w2">'+M.tables.map(tableCard).join('')+'</div>':emptyState('No tables yet. A table groups the people you play with, so you can see who owes what.'))+
       '<div class="row gb-btns"><button class="btn" data-act="gtnew">+ New table</button></div>';
-    return (alerts?'<div class="grid w2">'+alerts+'</div>':'')+head+tabs+
+    return (alerts?'<div class="grid w2">'+alerts+'</div>':'')+(hasPoker?capCard():'')+head+tabs+
       '<div class="lbl gb-h">Everything else</div>'+grid([looseCard(M.loose),gamesCard(o),recentCard(o)])+
       (hasPoker?'<div class="gb-foot"><button class="btn sm ghost" data-act="gplan">Bankroll planner and stats</button></div>':'');
   }
@@ -347,7 +467,7 @@
       '<label class="fld"><span>Table (optional)</span><select name="table">'+tableOpts(game,pre.table||'')+'</select></label>'+
       '<label class="fld"><span>Date</span><input type="date" name="date" value="'+esc(todayStr())+'" required></label>'+
       '<label class="fld"><span>Net result (₹)</span><input type="number" step="any" min="0" inputmode="decimal" name="amount" required placeholder="0"></label></div>'+
-      '<div class="chips" role="group" aria-label="Won or lost"><label class="chip"><input type="radio" name="wl" value="won" checked style="width:auto;margin-right:6px">Won</label><label class="chip"><input type="radio" name="wl" value="lost" style="width:auto;margin-right:6px">Lost</label></div>'+
+      '<div class="chips" role="group" aria-label="Won or lost"><label class="chip"><input type="radio" name="wl" value="won" style="width:auto;margin-right:6px">Won</label><label class="chip"><input type="radio" name="wl" value="lost" style="width:auto;margin-right:6px">Lost</label></div>'+
       '<label class="fld"><span>Note</span><input type="text" name="note" placeholder="Where, who, how it went"></label>'+
       '<div class="lbl">Who owes you, or whom you owe (optional)</div><div class="gb-lines">'+(pl.length?pl.map(n=>lineRow(n)).join(''):lineRow('')+lineRow(''))+'</div>'+
       '<datalist id="gb-people">'+[...names].map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
@@ -376,7 +496,7 @@
 
   /* ---- Manage ---- */
   function manage(P){
-    return grid([freshCard(),P.by['Accounts'],P.by['Category budgets'],P.by['Recurring']].concat(cardsOf(lifeRenew()),cardsOf(lifeNw())));
+    return grid([freshCard(),groupsCard(),P.by['Accounts'],P.by['Category budgets'],P.by['Recurring']].concat(cardsOf(lifeRenew()),cardsOf(lifeNw())));
   }
 
   /* ---- Set today's balances (start fresh) ---- */
@@ -488,6 +608,23 @@
     else if(a==='gset')settleSheetG(t.dataset.p,t.dataset.t||'',t.dataset.g);
     else if(a==='ggame'){const r=gbOverall().rows.find(x=>x.g.id===id);if(r)sheet(gameDetail(r))}
     else if(a==='gplan')plannerSheet();
+    else if(a==='pkcapset')capSheet();
+    else if(a==='pkcapclear')capSave(0,'Cap removed');
+    else if(a==='sgapply'){const f=document.getElementById('exp2'),x=groups().find(g=>g.id===id);if(f&&x)sgFill(f,x.people)}
+    else if(a==='sgsave'){const f=document.getElementById('exp2'),g=f&&f.querySelector('#spgroups');if(g){g.dataset.naming='1';delete g.dataset.focused;sgRefresh(f)}}
+    else if(a==='sgcancel'){const f=document.getElementById('exp2'),g=f&&f.querySelector('#spgroups');if(g){g.dataset.naming='';delete g.dataset.focused;g.dataset.sig='';sgRefresh(f)}}
+    else if(a==='sgsavego'){
+      const f=document.getElementById('exp2');if(!f)return;
+      const nm=String((f.querySelector('[name=sgname]')||{}).value||'').trim().slice(0,30),ppl=sgNames(f);
+      if(!nm){toast('Give the group a name',{noUndo:true});return}
+      if(!ppl.length)return;
+      const prev=groups(),ex=prev.find(g=>g.name.toLowerCase()===nm.toLowerCase());
+      saveCfg({splitGroups:ex?prev.map(g=>g===ex?{...g,people:ppl}:g):prev.concat([{id:uid(),name:nm,people:ppl}])});
+      toast('Group saved',{undo:function(){saveCfg({splitGroups:prev})}});
+      const g=f.querySelector('#spgroups');g.dataset.naming='';g.dataset.sig='';sgRefresh(f);
+    }
+    else if(a==='sgren'){const x=groups().find(g=>g.id===id);if(x)sheet('<h2>Rename group</h2><form class="stack" data-form="sgren" data-id="'+esc(x.id)+'"><label class="fld"><span>Group name</span><input type="text" name="name" required maxlength="30" value="'+esc(x.name)+'"></label><div class="row"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>')}
+    else if(a==='sgdel'){const x=groups().find(g=>g.id===id);if(x)sgPut(groups().filter(g=>g.id!==id),x.name+' deleted')}
     else if(a==='glineadd'){const box=document.querySelector('#layer .gb-lines');if(box){box.insertAdjacentHTML('beforeend',lineRow(''));const i=box.querySelectorAll('input[name=ln_p]');i[i.length-1].focus()}}
     else if(a==='entdel'&&t.dataset.insheet)closeSheet();
     else if(a==='gbnew')gameSheet(null);
@@ -502,6 +639,11 @@
     else if(a==='sbback'){sheet(sbForm((state.sbDraft||{}).raw))}
     else if(a==='sbconfirm'){const pl=state.sbDraft;if(!pl)return;sbApply(pl);state.sbDraft=null;closeSheet();toast('Balances set',{noUndo:true});render()}
   });
+  /* Enter in the group-name box saves the group, never the whole expense */
+  document.addEventListener('keydown',function(ev){
+    const t=ev.target;if(ev.key!=='Enter'||!t||t.name!=='sgname')return;
+    ev.preventDefault();const b=t.closest('#spgroups')&&t.closest('#spgroups').querySelector('[data-act=sgsavego]');if(b)b.click();
+  },true);
   document.addEventListener('change',function(ev){
     const t=ev.target;if(!t||!t.closest)return;
     if(t.name==='game'&&t.closest('form[data-form=glog]')){const f=t.closest('form'),sel=f.elements.table,cur=sel.value;sel.innerHTML=tableOpts(t.value,cur)}
@@ -511,12 +653,13 @@
   });
   document.addEventListener('submit',function(ev){
     const f=ev.target.closest&&ev.target.closest('[data-form]');if(!f)return;const k=f.dataset.form;
-    if(k!=='glog'&&k!=='gtable'&&k!=='gset'&&k!=='gbgame'&&k!=='sbal')return;
+    if(k!=='glog'&&k!=='gtable'&&k!=='gset'&&k!=='gbgame'&&k!=='sbal'&&k!=='pkcap'&&k!=='sgren')return;
     ev.preventDefault();const fd=new FormData(f);
     if(k==='glog'){
       const amt=parseFloat(fd.get('amount')),date=String(fd.get('date')||''),game=String(fd.get('game')||''),tb=String(fd.get('table')||'');
       if(!(amt>=0)||!validYmd(date)||!gbGames().some(g=>g.id===game))return;
-      const won=fd.get('wl')!=='lost',note=String(fd.get('note')||'').trim().slice(0,160);
+      const wl=fd.get('wl');if(wl!=='won'&&wl!=='lost'){toast('Pick Won or Lost',{noUndo:true});return}
+      const won=wl==='won',note=String(fd.get('note')||'').trim().slice(0,160);
       addEntry({type:'bet',date,game,stake:won?0:amt,ret:won?amt:0,note,...(tb?{table:tb}:{})});
       const ps=fd.getAll('ln_p'),ds=fd.getAll('ln_d'),as=fd.getAll('ln_a');
       ps.forEach((n,i)=>{n=String(n).trim();const v=parseFloat(as[i]);if(!n||!(v>0))return;
@@ -540,6 +683,11 @@
       if(id){gbSaveGames(gbAllGames().map(g=>g.id===id?{...g,name,opening:isFinite(op)?op:0,since:validYmd(since)?since:''}:g))}
       else gbAddGame(name,op,since);
       closeSheet();toast(id?'Saved':name+' added',{noUndo:true});render();
+    }else if(k==='pkcap'){
+      const v=Math.round(parseFloat(fd.get('cap')));if(!(v>0))return;capSave(v,'Cap set to '+inr(v));
+    }else if(k==='sgren'){
+      const nm=String(fd.get('name')||'').trim().slice(0,30),id=f.dataset.id;if(!nm)return;
+      closeSheet();sgPut(groups().map(g=>g.id===id?{...g,name:nm}:g),'Renamed');
     }else{
       const pl=sbPlan(fd);if(!pl)return;state.sbDraft=pl;sheet(sbReview(pl));
     }

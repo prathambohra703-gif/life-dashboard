@@ -1715,7 +1715,7 @@ async function shotRead(){
 /* ===== top three ===== */
 function top3List(){
   const t=todayStr(),pins=C().pins||[],items=[];
-  acadList().forEach(a=>{if(a.done||!a.d)return;const n=diff(a.d,t);if(n<-7)return;
+  acadList().forEach(a=>{if(a.done||!a.d||(window.STUDY_isFinished&&STUDY_isFinished(a,t)))return;const n=diff(a.d,t);if(n<-7)return;
     items.push({key:'a:'+a.id,kind:'acad',id:a.id,title:a.t,sub:cshort(a.c)+' · '+a.k+' · '+(n<0?(-n)+' d overdue':n===0?'due today':'due in '+n+' d'),score:n<0?9:(KIND_W[a.k]||1)*6/(n+1)})});
   state.todos.forEach(x=>{if(x.done)return;const n=x.due?diff(x.due,t):null;
     items.push({key:'t:'+x.id,kind:'todo',id:x.id,title:x.title,sub:'To-do · '+(QSHORT[todoQ(x)]||'')+(n==null?'':n<0?' · overdue':n===0?' · due today':' · due in '+n+' d'),score:({high:4,med:2,low:.8}[x.pri||'med']||2)+(n==null?0:(n<0?6:3/(n+1)))})});
@@ -2444,8 +2444,8 @@ function calcExp(f){
     const count=names.length+(incl?1:0)+(payer==='other'?1:0);
     if(count<1)return {error:'Add at least one person'};
     const each=r2(total/count);
-    if(payer==='other'){mine=each;text='₹'+each.toFixed(2)+' each · '+count+' people'}
-    else{shares=names.map(n=>({person:n,amount:each}));mine=incl?r2(total-each*names.length):0;if(!incl&&shares.length)shares[0].amount=r2(total-each*(shares.length-1));text='₹'+each.toFixed(2)+' each · '+count+' people'}
+    if(payer==='other'){mine=each;text='₹'+each.toFixed(2)+' each · '+count+(count===1?' person':' people')}
+    else{shares=names.map(n=>({person:n,amount:each}));mine=incl?r2(total-each*names.length):0;if(!incl&&shares.length)shares[0].amount=r2(total-each*(shares.length-1));text='₹'+each.toFixed(2)+' each · '+count+(count===1?' person':' people')}
   }else if(mode==='exact'||mode==='pct'){
     const pct=mode==='pct';
     if(payer==='other'){const my=parseFloat(E.myshare.value);if(isNaN(my)||my<0)return {error:'Enter your share'};mine=pct?r2(total*my/100):my;if(mine>total+0.005)return {error:'Your share is more than the bill'}}
@@ -3398,6 +3398,7 @@ setInterval(checkDay,60000);
 <script src="ui/study.js"></script>
 <script src="ui/career.js"></script>
 <script src="ui/thoughts.js"></script>
+<script src="ui/search.js"></script>
 <script>boot();</script>
 
 </body></html>

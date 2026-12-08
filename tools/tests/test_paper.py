@@ -26,7 +26,7 @@ async def main():
     t=await ev("todayStr()")
     txt=await ev("document.querySelector('[data-pp=card]').textContent")
     ok('card with no paper: first paper message, no button',('Your first paper arrives at 5:45 AM' in txt) and await ev("!document.querySelector('[data-pp=card] button')"),txt)
-    ok('card sits below the glance strip',await ev("(()=>{const g=document.querySelector('.td-glance'),c=document.querySelector('[data-pp=card]');return !!(g&&c&&(g.compareDocumentPosition(c)&4))})()"))
+    ok('card sits below the hero and Needs you',await ev("(()=>{const g=document.querySelector('#needs')||document.querySelector('.td-hero'),c=document.querySelector('[data-pp=card]');return !!(g&&c&&(g.compareDocumentPosition(c)&4))})()"))
     await ev("LD.write('meta','paper-2026-11-17',%s)"%json.dumps(OLD));await p.wait_for_timeout(400)
     await ev("render()")
     txt=await ev("document.querySelector('[data-pp=card]').textContent")

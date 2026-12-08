@@ -117,7 +117,98 @@ async def main():
     await p.evaluate("state.mm='spend';saveCfg({examMode:'on'});render()");await p.wait_for_timeout(300)
     ok('exam mode: Gambling tab hidden, notice shown',await p.evaluate("![...document.querySelectorAll('.subnav button')].some(b=>b.textContent==='Gambling')") and 'Exam mode is on' in await p.inner_text('#app'))
     ok('no page errors',not p.errs,p.errs[:3])
+    await c.close()
+    # ---- saved dinner groups in the split sheet
+    c,p=await fresh_at(b,'2026-11-12T10:00:00+05:30');ev=p.evaluate
+    await ev("state.view='money';state.mm='spend';render()");await p.wait_for_timeout(250)
+    await p.click('[data-act=expnew]');await p.wait_for_timeout(300)
+    ok('split sheet: no groups and no names, so no group row at all',await ev("document.getElementById('spgroups').hidden"))
+    await p.fill('#exp2 input[name=amount]','900')
+    await p.check('#exp2 input[name=mode][value=equal]');await p.wait_for_timeout(100)
+    ok('with no saved groups there is no chip and no Save button before names',await ev("document.getElementById('spgroups').hidden&&!document.querySelector('.mm-gchip')"))
+    await p.fill('#exp2 [name=pn]','Aman, Ria');await p.wait_for_timeout(150)
+    ok('typing names offers Save these people as a group',await ev("!!document.querySelector('#spgroups [data-act=sgsave]')"))
+    await p.click('#spgroups [data-act=sgsave]');await p.wait_for_timeout(150)
+    await p.fill('#spgroups [name=sgname]','Hostel crew');await p.keyboard.press('Enter');await p.wait_for_timeout(100)
+    ok('Enter in the group name saves the group, not the expense',await ev("!!document.getElementById('exp2')&&!state.entries.some(e=>e.type==='txn')"))
+    await p.wait_for_timeout(300)
+    ok('group saved in cfg.splitGroups with names',await ev("(()=>{const g=C().splitGroups;return g.length===1&&g[0].name==='Hostel crew'&&g[0].people.join()==='Aman,Ria'})()"))
+    ok('saved group shows as a chip; Save button gone for the same people',await ev("document.querySelectorAll('.mm-gchip').length===1&&!document.querySelector('#spgroups [data-act=sgsave]')"))
+    await p.click('[data-act=sheetclose]');await p.wait_for_timeout(200)
+    await p.click('[data-act=expnew]');await p.wait_for_timeout(300)
+    ok('chips hidden while Do not split is chosen',await ev("document.getElementById('spgroups').hidden"))
+    await p.fill('#exp2 input[name=amount]','900');await p.check('#exp2 input[name=mode][value=equal]');await p.wait_for_timeout(100)
+    ok('chip visible when splitting',await ev("!document.getElementById('spgroups').hidden&&!!document.querySelector('.mm-gchip')"))
     if SHOTS:
-        await p.evaluate("saveCfg({examMode:'off'})")
+        await p.screenshot(path=os.path.join(SHOTS,'money-split-groups-390.png'))
+    await p.click('.mm-gchip');await p.wait_for_timeout(200)
+    ok('one tap fills the names and an equal split with me',await ev("(()=>{const v=[...document.querySelectorAll('#exp2 [name=pn]')].map(i=>i.value);return v.join()==='Aman,Ria'&&document.querySelector('#exp2 input[name=mode]:checked').value==='equal'&&document.querySelector('#exp2 [name=incl]').checked})()"))
+    ok('summary says 300 each, 3 people (amount/(people+1))','₹300.00 each · 3 people' in await p.inner_text('#spsum'),await p.inner_text('#spsum'))
+    await p.click('#exp2 button[type=submit]');await p.wait_for_timeout(300)
+    ok('saved expense: my share 300, 300 owed by Aman and Ria each',await ev("(()=>{const t=state.entries.find(e=>e.type==='txn'&&e.amount===900);const o=state.entries.filter(e=>e.type==='owe');return !!t&&t.mine===300&&o.length===2&&o.every(x=>x.amount===300)})()"))
+    # manage: rename and delete with undo
+    await ev("state.mm='manage';render()");await p.wait_for_timeout(250)
+    ok('Manage lists the group with names',await ev("(()=>{const r=document.querySelector('#mm-groups [data-group]');return !!r&&/Hostel crew/.test(r.textContent)&&/Aman, Ria/.test(r.textContent)})()"))
+    await p.click('#mm-groups [data-act=sgren]');await p.wait_for_timeout(250)
+    await p.fill('form[data-form=sgren] input[name=name]','Dinner gang');await p.click('form[data-form=sgren] button[type=submit]');await p.wait_for_timeout(300)
+    ok('rename works and offers Undo',await ev("C().splitGroups[0].name==='Dinner gang'&&!!document.querySelector('#toast [data-act=toastundo]')"))
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('Undo brings the old name back',await ev("C().splitGroups[0].name==='Hostel crew'"))
+    await p.click('#mm-groups [data-act=sgdel]');await p.wait_for_timeout(300)
+    ok('delete removes the group and shows the empty note',await ev("C().splitGroups.length===0")and 'No groups yet' in await p.inner_text('#mm-groups'))
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(300)
+    ok('Undo brings the deleted group back',await ev("C().splitGroups.length===1&&C().splitGroups[0].people.length===2"))
+    ok('390px: no horizontal scroll on Manage',await ev("document.documentElement.scrollWidth")<=390)
+    ok('no page errors (groups)',not p.errs,p.errs[:3])
+    await c.close()
+    # ---- month-end card
+    async def me_page(iso):
+        c,p=await fresh_at(b,iso)
+        await p.evaluate("state.view='money';state.mm='spend';render()");await p.wait_for_timeout(250)
+        return c,p
+    c,p=await me_page('2026-11-12T10:00:00+05:30')
+    ok('mid-month: no month-end card',await p.evaluate("!document.getElementById('mm-monthend')"))
+    await c.close()
+    c,p=await me_page('2026-11-27T10:00:00+05:30');ev=p.evaluate
+    ok('27 Nov is not yet in the window (last 3 days start on the 28th)',await ev("!document.getElementById('mm-monthend')"))
+    await c.close()
+    c,p=await me_page('2026-11-28T10:00:00+05:30');ev=p.evaluate
+    ok('28 Nov with no data: no card at all',await ev("!document.getElementById('mm-monthend')"))
+    await ev("""()=>{
+      addEntry({type:'txn',kind:'income',amount:50000,category:'Income',account:'cash',note:'Allowance',date:'2026-11-02'});
+      [['Rent',6000],['Food',3000],['Transport',1000],['Other',500]].forEach(([c,a])=>addEntry({type:'txn',kind:'expense',amount:a,category:c,account:'cash',note:c,date:'2026-11-05'}));
+      addEntry({type:'txn',kind:'expense',amount:8000,category:'Food',account:'cash',note:'Oct',date:'2026-10-10'});
+      addEntry({type:'bet',game:'poker',date:'2026-11-09',stake:1000,ret:400,note:''});
+      addEntry({type:'owe',person:'Aman',amount:300,note:'dinner',date:'2026-11-05'});
+      render()}""");await p.wait_for_timeout(250)
+    ok('28 Nov: card titled November in one look',await ev("(()=>{const c=document.getElementById('mm-monthend');return !!c&&c.querySelector('h2').firstChild.textContent==='November in one look'})()"))
+    K=lambda k:ev("k=>{const r=document.querySelector('#mm-monthend [data-k=\\''+k+'\\']');return r?r.textContent.replace(/\\s+/g,' '):null}",k)
+    ok('income row is 50,000','₹50,000' in (await K('income') or ''),await K('income'))
+    ok('spend row is 10,500 (my share)','₹10,500' in (await K('spend') or ''),await K('spend'))
+    cats=await K('cats') or ''
+    ok('top 3 categories in order, Other left out',cats.index('Rent')<cats.index('Food')<cats.index('Transport') and 'Other' not in cats.replace('Top categories',''),cats)
+    ok('owed to you row shows 300 and no you-owe row','₹300' in (await K('owedto') or '') and await K('owedby') is None)
+    ok('poker net is −600','−₹600' in (await K('poker') or ''),await K('poker'))
+    ok('change vs previous month: 2,500 more than October','₹2,500 more' in (await K('change') or '') and 'October' in (await K('change') or ''),await K('change'))
+    ok('card sits at the top of Overview, above the limit card',await ev("(()=>{const c=[...document.querySelectorAll('#app .card')];return c[0].id==='mm-monthend'})()"))
+    if SHOTS:
+        await ev("document.getElementById('mm-monthend').scrollIntoView({block:'center'})");await p.wait_for_timeout(200)
+        await p.screenshot(path=os.path.join(SHOTS,'money-monthend-390.png'))
+    ok('390px: no horizontal scroll with the card',await ev("document.documentElement.scrollWidth")<=390)
+    await c.close()
+    c,p=await me_page('2026-12-03T10:00:00+05:30');ev=p.evaluate
+    ok('3 Dec: no data in Nov in this fresh page, card hidden rather than showing zeros',await ev("!document.getElementById('mm-monthend')"))
+    await ev("""()=>{addEntry({type:'txn',kind:'expense',amount:400,category:'Food',account:'cash',note:'x',date:'2026-11-20'});render()}""");await p.wait_for_timeout(200)
+    t=await ev("document.getElementById('mm-monthend')&&document.getElementById('mm-monthend').textContent")
+    ok('3 Dec shows November, only rows with data (spend and categories)',bool(t) and 'November in one look' in t and 'Spent' in t and 'Income' not in t and 'Poker' not in t and 'Compared' not in t and 'owed' not in t.lower(),t)
+    await c.close()
+    c,p=await me_page('2026-12-06T10:00:00+05:30');ev=p.evaluate
+    await ev("""()=>{addEntry({type:'txn',kind:'expense',amount:400,category:'Food',account:'cash',note:'x',date:'2026-11-20'});render()}""");await p.wait_for_timeout(200)
+    ok('6 Dec is outside the window',await ev("!document.getElementById('mm-monthend')"))
+    await c.close()
+    c,p=await me_page('2026-12-30T10:00:00+05:30');ev=p.evaluate
+    await ev("""()=>{addEntry({type:'txn',kind:'expense',amount:400,category:'Food',account:'cash',note:'x',date:'2026-12-20'});render()}""");await p.wait_for_timeout(200)
+    ok('30 Dec shows December so far',await ev("document.getElementById('mm-monthend').textContent.startsWith('December in one look')"))
+    ok('no page errors (month-end)',not p.errs,p.errs[:3])
     await c.close();await b.close();await _h.close();finish()
 asyncio.run(main())

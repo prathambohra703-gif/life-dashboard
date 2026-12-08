@@ -88,7 +88,7 @@ async def main():
     await ev("setTodo({id:'pn',title:'No reminder',q:'q2',pri:'med',done:false,due:'2026-12-05',time:'',remind:'none',remindAt:'',repeat:'none'})")
     await ev("setTodo({id:'pd',title:'Finished',q:'q2',pri:'med',done:true,due:'2026-12-05',time:'',remind:'at',remindAt:'',repeat:'none'})")
     await ev("setTodo({id:'pu',title:'Undated',q:'q2',pri:'med',done:false,due:'',remind:'at'})")
-    tasks=await ev("remSchedule().tasks")
+    tasks=await ev("remSchedule().tasks.filter(x=>!/^sunrev-/.test(x.id))")
     byid={x['id']:x for x in tasks}
     for i,(r,tm,fire) in enumerate(cases):
         ok(f'publish: remind {r} time {tm or "none"} fires {fire}',byid.get(f'p{i}',{}).get('fire')==fire,byid.get(f'p{i}'))
@@ -97,13 +97,13 @@ async def main():
     ok('publish: item shape {id,t,fire,repeat}',all({'id','t','fire','repeat'}<=set(x) for x in tasks) and byid['p0']['t']=='T0' and byid['p0']['repeat']=='none',byid['p0'])
     await ev("remLast='';remPublish()");await p.wait_for_timeout(300)
     doc=await ev("LD.get('meta','reminders')")
-    ok('publish: the reminders document carries the tasks',doc and len(doc['s']['tasks'])==len(cases)+1 and any(x['fire']=='2026-12-04T09:00' for x in doc['s']['tasks']),doc and doc['s'].get('tasks'))
+    ok('publish: the reminders document carries the tasks',doc and len([x for x in doc['s']['tasks'] if not x['id'].startswith('sunrev-')])==len(cases)+1 and any(x['fire']=='2026-12-04T09:00' for x in doc['s']['tasks']),doc and doc['s'].get('tasks'))
     # RemCore through the real schedule: fires once at the time
     n=await ev("RemCore.due(remSchedule(),{ymd:'2026-12-05',min:17*60,win:2},remDay).filter(x=>/^task:p0:/.test(x.key)).map(x=>x.key+'|'+x.title)")
     ok('publish: RemCore fires the app schedule',n==['task:p0:2026-12-05T17:00|Reminder: T0'],n)
     # a repeating open task past its time publishes the next occurrence
     await ev("state.todos.slice().forEach(x=>delTodo(x.id));setTodo({id:'rd',title:'Daily',q:'q2',pri:'med',done:false,due:'2026-11-28',time:'09:00',remind:'at',remindAt:'',repeat:'daily'})")
-    rd=await ev("remSchedule().tasks")
+    rd=await ev("remSchedule().tasks.filter(x=>!/^sunrev-/.test(x.id))")
     ok('publish: an open repeating task rolls to the next occurrence',len(rd)==1 and rd[0]['fire']=='2026-12-02T09:00' and rd[0]['repeat']=='daily',rd)
     # ---------- repeat completion
     await ev("state.todos.slice().forEach(x=>delTodo(x.id))")

@@ -25,25 +25,30 @@
   const CHECK=[['2026-12-27',68.5],[addD(START,55),66.5]];   // checkpoints for the target line: end of week 4 and end of week 8
   const NIGHT_FROM=20.5;
   /* reminder times during the programme; deadlines keep the owner's times */
-  const REM={items:{mob:{time:'06:10'},gym:{time:'06:15'},creatine:{time:'08:15'},bed:{time:'22:15'}},water:{start:'09:00',end:'22:00',every:120,onlyBehind:true},protein:{time:'20:30'}};
+  const REM={items:{mob:{time:'06:10'},gym:{time:'06:15'},creatine:{time:'08:15'},bed:{time:'22:15'}},water:{start:'09:00',end:'22:00',every:120,onlyBehind:true},protein:{time:'17:30'}};   // protein check moved to 17:30 (Round 4): early enough to fix with dinner
 
   function addD(ymd,n){const d=new Date(ymd+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
   const on=d=>!!d&&String(d)>=START;
   const week=d=>Math.floor((Date.parse(d+'T00:00:00Z')-Date.parse(START+'T00:00:00Z'))/864e5/7)+1;
-  const rir=w=>w===1?'2–3':'1–2';
+  /* a lighter (deload) week: cfg.program.deload lists programme weeks; same weights, at most 2 sets per lift */
+  const deloadOn=w=>{try{const l=((state&&state.cfg&&state.cfg.program)||{}).deload;return Array.isArray(l)&&l.includes(w)}catch(e){return false}};
+  const rir=w=>deloadOn(w)?'3':w===1?'2–3':'1–2';
 
   /* ---------- swapping the defaults for the date being shown ---------- */
   const ORIG={plan:{},cfg:{},targets:Object.assign({},DEFAULT_CFG.targets)};
   Object.keys(PROG_PLAN).forEach(k=>{ORIG.plan[k]=PLAN[k]});
   Object.keys(PROG_CFG).forEach(k=>{ORIG.cfg[k]=DEFAULT_CFG[k]});
-  let cur={on:false,maint:false,ov:''};
+  let cur={on:false,maint:false,dl:false,ov:''};
+  const DL_PLAN={};Object.keys(PROG_PLAN).forEach(k=>{const p=PROG_PLAN[k];DL_PLAN[k]={...p,ex:p.ex.map(e=>({...e,s:Math.min(2,e.s)}))}});
   const ovOf=()=>{try{return (state&&state.cfg&&state.cfg.program)||{}}catch(e){return {}}};
-  function put(o,m){
-    const ov=ovOf(),key=o+':'+m+':'+JSON.stringify([ov.targets,ov.wake,ov.bed,ov.gymTime]);
+  function put(o,m,dl){
+    dl=!!(o&&dl);
+    const ov=ovOf(),key=o+':'+m+':'+dl+':'+JSON.stringify([ov.targets,ov.wake,ov.bed,ov.gymTime]);
     if(key===cur.key)return;
-    cur={on:o,maint:m,key};
+    cur={on:o,maint:m,dl,key};
     if(o){
-      Object.keys(PROG_PLAN).forEach(k=>{PLAN[k]=PROG_PLAN[k]});
+      const src=dl?DL_PLAN:PROG_PLAN;
+      Object.keys(PROG_PLAN).forEach(k=>{PLAN[k]=src[k]});
       Object.keys(PROG_CFG).forEach(k=>{DEFAULT_CFG[k]=PROG_CFG[k]});
       ['wake','bed','gymTime'].forEach(k=>{if(/^\d{2}:\d{2}$/.test(ov[k]||''))DEFAULT_CFG[k]=ov[k]});
       Object.assign(DEFAULT_CFG.targets,ORIG.targets,PROG_T,m?MAINT_T:{},ov.targets||{});
@@ -54,9 +59,9 @@
     }
   }
   const stay=d=>week(d)===MAINT||(week(d)>MAINT&&ovOf().after==='maint');   // after week 9 he can choose to stay at maintenance
-  const setFor=d=>put(on(d),on(d)&&stay(d));
-  function withDate(d,fn){const p=cur;setFor(d);try{return fn()}finally{put(p.on,p.maint)}}
-  function withMode(o,fn){const p=cur;put(!!o,false);try{return fn()}finally{put(p.on,p.maint)}}
+  const setFor=d=>put(on(d),on(d)&&stay(d),on(d)&&deloadOn(week(d)));
+  function withDate(d,fn){const p=cur;setFor(d);try{return fn()}finally{put(p.on,p.maint,p.dl)}}
+  function withMode(o,fn){const p=cur;put(!!o,false,false);try{return fn()}finally{put(p.on,p.maint,p.dl)}}
 
   /* ---------- the rest of the app asks for the date-correct plan, targets and times ---------- */
   const _habits=habits;
@@ -78,9 +83,10 @@
   /* ---------- labels and text ---------- */
   function label(d,plan){
     const w=week(d);
-    return w===MAINT?'Maintenance week · '+plan.name:w>MAINT&&ovOf().after==='maint'?'Maintenance · '+plan.name:'Week '+w+' · '+plan.name;
+    return w===MAINT?'Maintenance week · '+plan.name:w>MAINT&&ovOf().after==='maint'?'Maintenance · '+plan.name:'Week '+w+(deloadOn(w)?' (lighter)':'')+' · '+plan.name;
   }
   function effort(w){
+    if(deloadOn(w))return 'Lighter week: same weights, 2 sets per lift, stop with 3 reps in reserve.';
     if(w===MAINT)return 'Maintenance week: eat about 2,500 kcal, keep protein and training the same. Stop with 1–2 reps in reserve.';
     if(w===1)return 'Week 1: learn your working weights. Stop with 2–3 reps in reserve on working sets.';
     return 'Stop with 1–2 reps in reserve on working sets. Take the last set of isolation moves to failure.';
@@ -182,7 +188,7 @@
     const rate=c.rate==null?'':(c.rate>=0?'Losing ':'Gaining ')+Math.abs(c.rate).toFixed(2)+' kg/week over the last two weekly averages.';
     return '<div class="pg-ci" data-pg="checkin"><div class="fgrid"><label class="fld"><span>Waist at navel (cm)</span><input type="number" step="0.1" inputmode="decimal" id="waist" value="'+(wc??'')+'" data-change="waist"></label>'+
       '<div class="stat"><span class="lbl">7-day average weight</span><span class="mid mono">'+(c.avg==null?'–':c.avg.toFixed(1)+' kg')+'</span><span class="faint" style="font-size:12px">'+c.n+' weigh-in'+(c.n===1?'':'s')+(c.prev!=null?'; last week '+c.prev.toFixed(1)+' kg':'')+'</span></div></div>'+
-      '<p class="pg-adj" style="margin:var(--s3) 0 0;font-size:14px"><span class="lbl">'+(c.rate==null?'Trend':'This week')+'</span><br><b>'+esc(c.msg)+'</b></p>'+(rate?'<p class="faint" style="font-size:12px;margin:4px 0 0">'+rate+'</p>':'')+
+      (opt&&opt.noMsg?'':'<p class="pg-adj" style="margin:var(--s3) 0 0;font-size:14px"><span class="lbl">'+(c.rate==null?'Trend':'This week')+'</span><br><b>'+esc(c.msg)+'</b></p>')+(rate?'<p class="faint" style="font-size:12px;margin:4px 0 0">'+rate+'</p>':'')+
       '<p class="faint" style="font-size:12px;margin:var(--s2) 0 0">Measure waist once a week, same time and conditions. Judge progress by the 7-day average and the waist, not a single morning.</p></div>';
   }
 
@@ -234,14 +240,65 @@
       if(m>=15*60&&tot.water<1500)L.push(['Water is behind','You are at '+(tot.water/1000).toFixed(1)+' L. Get to 1.5 L by 3 PM and 3 L by night.']);
       if(m>=8*60+30&&!h.creatine)L.push(['Creatine','Take your '+T.creatineG+' g with breakfast, then tick it.']);
       if(plan.name!=='Rest'&&!h.gym&&m>=tmin(cfg.gymTime)-30&&m<22*60)L.push(['Gym time',plan.name+', about '+plan.min+' min. Log your sets as you go.']);
-      if(m>=20*60+30&&tot.p<T.protein)L.push(['Protein is short',Math.round(tot.p)+' of '+T.protein+' g. A whey scoop or 200 g of hung curd closes a lot of the gap.']);
+      if(m>=17*60+30&&tot.p<T.protein)L.push(['Protein is short',Math.round(tot.p)+' of '+T.protein+' g. A whey scoop or 200 g of hung curd closes a lot of the gap.']);
       if(m>=22*60&&!dd.bed)L.push(['Wind down','Lights out is '+cfg.bed+'. Log it once you are in bed.']);
       if(!L.length)return '';
       return '<section class="card" style="margin-top:14px;border-color:color-mix(in srgb,var(--warn) 45%,var(--line))"><h2>Nudges<small>right now</small></h2><div class="list">'+L.map(x=>'<div class="li"><div class="m"><b>'+esc(x[0])+'</b><span style="white-space:normal">'+esc(x[1])+'</span></div></div>').join('')+'</div></section>';
     });
   };
 
+  /* ---------- Sunday review: verdict and lift scoreboard (pure; real data only) ---------- */
+  const e1=x=>(+x.w||0)*(1+(+x.r||0)/30);   // estimated one-rep max, Epley
+  const progEx=()=>{const m={};Object.keys(PROG_PLAN).forEach(k=>PROG_PLAN[k].ex.forEach(e=>{const id=slug(e.n);if(!m[id])m[id]=e.n}));return m};
+  const monOf=d=>addDays(d,-((parse(d).getDay()+6)%7));
+  /* lifts with 3+ sessions up to d where neither later session beat the first (same rule as stallList, across the whole programme) */
+  function stalls(d){
+    const ex=progEx(),out=[];
+    Object.keys(ex).forEach(id=>{
+      const ds=Object.keys(state.days).filter(k=>k<=d&&(((state.days[k]||{}).lifts||{})[id]||[]).length).sort().slice(-3);
+      if(ds.length<3)return;
+      const top=k=>state.days[k].lifts[id].reduce((m,x)=>(+x.w>m.w||(+x.w===m.w&&+x.r>m.r))?{w:+x.w,r:+x.r}:m,{w:0,r:0});
+      const A=top(ds[0]),B=top(ds[1]),Cc=top(ds[2]),bt=(x,y)=>x.w>y.w||(x.w===y.w&&x.r>y.r);
+      if(!bt(B,A)&&!bt(Cc,A)&&!bt(Cc,B))out.push(ex[id]);
+    });
+    return out;
+  }
+  function liftBoard(d){
+    const mon=monOf(d),ex=progEx(),st=stalls(d),up=[],same=[],stalled=[];let best=null;
+    Object.keys(ex).forEach(id=>{
+      let wk=null,prev=0,was=null;
+      Object.keys(state.days).forEach(k=>{
+        if(k>d)return;const s=(((state.days[k]||{}).lifts||{})[id])||[];
+        s.forEach(x=>{if(!(+x.w>0)||!(+x.r>0))return;const v=e1(x);if(k>=mon){if(!wk||v>wk.v)wk={v,w:+x.w,r:+x.r}}else if(v>prev){prev=v;was={w:+x.w,r:+x.r}}});
+      });
+      if(!wk)return;
+      const row={id,n:ex[id],w:wk.w,r:wk.r,v:wk.v,was};
+      if(was&&wk.v>prev+1e-9)up.push(row);else if(st.includes(ex[id]))stalled.push(row);else same.push(row);
+      if(!best||wk.v>best.v)best=row;
+    });
+    up.sort((a,b)=>(b.v-e1(b.was))-(a.v-e1(a.was)));
+    return {up,same,stalled,best,total:up.length+same.length+stalled.length,stalledAll:st};
+  }
+  function proteinDays(d){
+    let n=0;for(let i=0;i<7;i++){const x=addDays(d,-i),t=withDate(x,()=>C().targets.protein);if(t>0&&totals(x).p>=t)n++}
+    return n;
+  }
+  const lastWaist=(from,to)=>{for(let x=to;x>=from;x=addDays(x,-1)){const w=day(x).waist;if(w!=null&&w!==''&&!isNaN(+w))return +w}return null};
+  function verdict(d){
+    const A=weekAvg(d),B=weekAvg(addDays(d,-7));
+    if(A.n<2||B.n<2)return 'Not enough weigh-ins for a verdict: '+A.n+' this week, '+B.n+' last week. Weigh in 3 mornings this week.';
+    const pn=proteinDays(d);
+    if(pn<4)return 'Protein hit '+pn+' of 7 days. Fix protein before touching calories.';
+    const dw=A.avg-B.avg,wt=Math.abs(dw)<0.1?'flat':(dw<0?'down ':'up ')+Math.abs(dw).toFixed(1)+' kg';
+    const wc=lastWaist(addDays(d,-6),d),wp=lastWaist(addDays(d,-13),addDays(d,-7));
+    const dwc=wc!=null&&wp!=null?wc-wp:null;
+    const ws=wc==null?'not measured':dwc==null?wc+' cm':Math.abs(dwc)<0.5?'flat':(dwc<0?'down ':'up ')+(Math.round(Math.abs(dwc)*10)/10)+' cm';
+    const lb=liftBoard(d),lifts=lb.total?'lifts up on '+lb.up.length+' of '+lb.total:'no lifts logged';
+    const adv=String(withDate(d,()=>checkin(d)).msg||'').replace(/\.\s*$/,'');
+    return 'Weight '+wt+', waist '+ws+', '+lifts+', protein '+pn+' of 7 days.'+(adv?' '+adv+'.':'');
+  }
+
   window.PROGRAM={start:START,weeks:WEEKS,maintWeek:MAINT,on,week,rir,label,effort,doubleProgression:DP,nightFrom:NIGHT_FROM,
     withDate,withMode,setFor,checkin,checkinHtml,photoDue,photoCard,mealsCard,fuelWarn,meals:MEALS,mealItems,chartHtml,
-    remDefaults:REM,plan:PROG_PLAN};
+    remDefaults:REM,plan:PROG_PLAN,verdict,liftBoard,proteinDays,stalls,deloadOn};
 })();

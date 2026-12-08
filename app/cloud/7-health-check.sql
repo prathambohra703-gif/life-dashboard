@@ -1,6 +1,6 @@
 -- Life Dashboard: daily health check, run by the database itself (no AI, no usage).
--- Replaces the "Health check" Claude scheduled task. Writes meta/agent-health every day and, only when
--- something is wrong, a proposals record health-YYYY-MM-DD with one high-priority to-do per problem.
+-- Replaces the "Health check" Claude scheduled task. Writes meta/agent-health every day; any problems are
+-- stored as 'items' inside it, and the app's Status sheet shows them. (Version 2, Dec 2026: see 11-health-dot.sql.)
 -- The remind function sends one push notification when agent-health has ok = false.
 
 create or replace function public.ld_health() returns jsonb
@@ -10,6 +10,7 @@ declare
   today date := (now() at time zone 'Asia/Kolkata')::date;
   probs jsonb := '[]'::jsonb; names text[] := '{}'; det text[] := '{}';
   r record; last_run timestamptz; last_status text; bad_http int; v numeric; lim numeric; age_h numeric;
+  pnews jsonb; any_paper boolean;
 begin
   select u.email into em from auth.users u join public.records x on x.user_id=u.id and x.col='config' and x.id='main' limit 1;
   if em is null then return jsonb_build_object('ok',false,'error','no user'); end if;
@@ -20,7 +21,7 @@ begin
   select count(*) into bad_http from (select status_code from net._http_response order by created desc limit 3) h where h.status_code is distinct from 200;
   if last_run is null or last_run < now()-interval '15 minutes' or last_status<>'succeeded' or bad_http>0 then
     names := array_append(names,'reminders');
-    probs := probs||jsonb_build_object('kind','todo','pri','high','q','q1','title','Reminders are not running',
+    probs := probs||jsonb_build_object('key','reminders','title','Reminders are not running',
       'why','The 5-minute reminder job '||coalesce('last ran '||to_char(last_run at time zone 'Asia/Kolkata','DD Mon HH24:MI')||' ('||last_status||')','has never run')||'; '||bad_http||' of the last 3 calls failed. Re-run the reminder SQL from setup.html.');
   end if;
   det := array_append(det,'reminders: '||coalesce(last_status,'none')||', bad http '||bad_http);
@@ -30,7 +31,7 @@ begin
   age_h := case when v is null then null else (nowms-v)/3600000 end;
   if age_h is null or age_h>30 then
     names := array_append(names,'backup');
-    probs := probs||jsonb_build_object('kind','todo','pri','high','q','q1','title',
+    probs := probs||jsonb_build_object('key','backup','title',
       case when age_h is null then 'Daily backup has never run' else 'Daily backup has not run for '||ceil(age_h/24)||' day(s)' end,
       'why','The Google Drive backup script should run every morning about 4:30. Open script.google.com and run the backup once to see the error.');
   end if;
@@ -40,34 +41,44 @@ begin
   select max(updated_at) into last_run from public.records where col='proposals' and id ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' and not (flat ? '$del');
   if last_run is null or last_run < now()-interval '36 hours' then
     names := array_append(names,'wispr');
-    probs := probs||jsonb_build_object('kind','todo','pri','high','q','q1','title','Wispr logger has not reported for over a day',
+    probs := probs||jsonb_build_object('key','wispr','title','Wispr logger has not reported for over a day',
       'why','No Wispr logger file reached the app since '||coalesce(to_char(last_run at time zone 'Asia/Kolkata','DD Mon HH24:MI'),'ever')||'. Check the task on claude.ai (Scheduled) and the Drive inbox script.');
   end if;
   det := array_append(det,'wispr: '||coalesce(to_char(last_run at time zone 'Asia/Kolkata','DD Mon HH24:MI'),'never'));
 
-  -- (d) other agents: too old, or reported ok = false
+  -- (d) running agents: too old, or reported ok = false. Retired agents (sunday, monthend, journal) are not checked.
   for r in select id, (flat->>'at')::numeric as at, flat->>'ok' as ok, flat->>'summary' as summary from public.records
            where col='meta' and id like 'agent-%' and id<>'agent-health' and not (flat ? '$del') loop
     lim := case r.id when 'agent-paper' then 36 when 'agent-outlook' then 36 when 'agent-lawfeed' then 36 when 'agent-scribe' then 36 when 'agent-fitbit' then 36
-                     when 'agent-sunday' then 240 when 'agent-cfa' then 240 when 'agent-monthend' then 840 when 'agent-journal' then 840 else null end;
-    continue when lim is null or (r.id='agent-scribe' and today < date '2027-02-01');
+                     when 'agent-cfa' then 240 else null end;
+    continue when lim is null or r.at is null or (r.id='agent-scribe' and today < date '2027-02-01');
     age_h := (nowms-r.at)/3600000;
     if age_h>lim or r.ok='false' then
       names := array_append(names,replace(r.id,'agent-',''));
-      probs := probs||jsonb_build_object('kind','todo','pri','high','q','q1',
-        'title',initcap(replace(replace(r.id,'agent-',''),'monthend','month-end'))||case when r.ok='false' then ' reported a problem' else ' has not run for '||ceil(age_h/24)||' day(s)' end,
+      probs := probs||jsonb_build_object('key',replace(r.id,'agent-',''),
+        'title',initcap(replace(r.id,'agent-',''))||case when r.ok='false' then ' reported a problem' else ' has not run for '||ceil(age_h/24)||' day(s)' end,
         'why',left(coalesce(r.summary,'No summary.'),220));
     end if;
     det := array_append(det,r.id||': '||round(age_h)||' h, ok '||coalesce(r.ok,'?'));
   end loop;
 
-  if jsonb_array_length(probs)>0 then
-    perform public.service_put(em,'proposals','health-'||today::text,
-      jsonb_build_object('date',today::text,'items',probs,'at',nowms));
+  -- (e) morning paper: once any paper has ever arrived, today's must exist and carry at least one news story
+  select exists(select 1 from public.records where col='meta' and id like 'paper-%' and not (flat ? '$del')) into any_paper;
+  if any_paper then
+    select flat->'news' into pnews from public.records where col='meta' and id='paper-'||today::text and not (flat ? '$del');
+    if pnews is null or jsonb_typeof(pnews)<>'array' or jsonb_array_length(pnews)=0 then
+      names := array_append(names,'paper');
+      probs := probs||jsonb_build_object('key','paper','title','Morning paper has no news today',
+        'why',case when pnews is null then 'Today''s paper has not arrived. Check the Morning paper task on claude.ai (Scheduled).'
+                   else 'Today''s paper arrived with no news stories. Check the Morning paper task on claude.ai (Scheduled).' end);
+    end if;
+    det := array_append(det,'paper: '||case when pnews is null then 'missing' else coalesce(jsonb_array_length(case when jsonb_typeof(pnews)='array' then pnews end),0)||' news' end);
   end if;
+
   perform public.service_put(em,'meta','agent-health', jsonb_build_object('at',nowms,
     'ok', jsonb_array_length(probs)=0,
     'summary', case when jsonb_array_length(probs)=0 then 'All checks fine' else jsonb_array_length(probs)||' problem(s): '||array_to_string(names,', ') end,
+    'items', probs,
     'detail', left(array_to_string(det,'; '),600)));
   return jsonb_build_object('ok', jsonb_array_length(probs)=0, 'problems', probs);
 end $$;

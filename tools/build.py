@@ -53,6 +53,11 @@ rep("['Dates','khajoor, medjool dates','3 pieces (about 24 g)',70,0.5,18,0.1]","
 rep("['Banana','kela','1 medium (about 100 g peeled)',92,1.1,22.5,0.3]","['Banana','kela','1 medium (about 118 g peeled)',105,1.3,26.5,0.4]")
 rep("['Butter','amul butter","['Egg boiled','egg, eggs, anda, boiled egg, hard boiled egg, whole egg','1 egg (about 50 g, boiled)',78,6.3,0.6,5.3],\n['Egg omelette','omelette, omelet, masala omelette, egg bhurji','1 omelette (2 eggs, about 120 g, with 1 tsp oil)',195,12.6,1.5,15],\n['Butter','amul butter")
 
+# ---- finished exams (a day past, not marked not-done) are not overdue in Top three
+rep("acadList().forEach(a=>{if(a.done||!a.d)return;const n=diff(a.d,t);if(n<-7)return;","acadList().forEach(a=>{if(a.done||!a.d||(window.STUDY_isFinished&&STUDY_isFinished(a,t)))return;const n=diff(a.d,t);if(n<-7)return;")
+
+rep("' each · '+count+' people'","' each · '+count+(count===1?' person':' people')",2)
+
 # ---- emblem
 rex(r"const CREST='<svg class=\"crest\".*?</svg>';",lambda m:"const CREST='"+EMBLEM+"';",flags=re.S)
 rep('>Quick add</button>','>Log</button>')
@@ -196,7 +201,7 @@ for dead in ('QUOTES','applyTheme','setTheme','themeset','lifeDash.theme','theme
 
 # ---- design layers: included only when the file exists at build time
 import os,hashlib
-LAYERS=[f'ui/{n}.js' for n in ('common','program','wall','today','paper','body','money','study','career','thoughts')]
+LAYERS=[f'ui/{n}.js' for n in ('common','program','wall','today','paper','body','money','study','career','thoughts','search')]
 have=[f for f in LAYERS if os.path.exists('./app/'+f)]
 rep('<script src="extra.js"></script>\n','<script src="extra.js"></script>\n'+''.join(f'<script src="{f}"></script>\n' for f in have))
 css=['ui/design.css'] if os.path.exists('./app/ui/design.css') else []

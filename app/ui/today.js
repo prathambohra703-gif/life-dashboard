@@ -22,16 +22,10 @@
         '.td-quick{margin-top:var(--s2)}'+
         '.td-h{display:flex;align-items:center;gap:var(--s2);font:600 11px/1.2 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0 0 var(--s3)}'+
         '.td-h b{font-weight:600;letter-spacing:0;color:var(--accent);background:rgba(var(--accent-rgb),.14);border-radius:99px;padding:2px 8px}'+
-        '.td-prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}'+
-        '.td-pi{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}'+
-        '.td-pl{font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}.td-pv{font-size:13px;white-space:nowrap}'+
-        '.td-exam{margin-top:var(--s4);padding:var(--s3) var(--s4)!important}'+
-        '.td-exam__row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin-top:var(--s2)}'+
-        '.td-ex{display:flex;align-items:baseline;gap:var(--s2);min-width:0;font-size:13px}'+
-        '.td-ex b{font:500 22px/1 var(--font-display);color:var(--accent2)}'+
-        '.td-ex span{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch}'+
-        '.td-exam p{margin:var(--s2) 0 0;font-size:12px}'+
-        '.td-glance{margin-top:var(--s4)}#app>.card,#app>.grid,#app>details{margin-top:var(--s4)}'+
+        '.td-week{margin:var(--s2) 0 0;font-size:14px;line-height:1.35;color:var(--fg);opacity:.78;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 8px rgba(0,0,0,.6)}'+
+        '.td-week+.td-week{margin-top:2px}'+
+        '.td-hero .sec-hero__chips .pill.td-steps{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:var(--mute)}'+
+        '#app>.card,#app>.grid,#app>details{margin-top:var(--s4)}'+
         '#app:has(>.td-hero) .card>h2{font:600 11px/1.2 var(--font-body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}'+
         '#app:has(>.td-hero) .card>h2 small{letter-spacing:0;text-transform:none}'+
         '.nd-row{padding:var(--s3) 0;border-top:1px solid var(--hair)}.nd-list>.nd-row:first-child{border-top:0;padding-top:0}'+
@@ -48,7 +42,14 @@
         '.td-sub{border-top:1px solid var(--hair)}.td-sub>.grid,.td-sub>.list,.td-sub>.btn{margin-top:var(--s2)}'+
         '.td-next{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--hair)}.td-next .td-h{margin:0}.td-next b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}'+
         '#root:has(#app>.td-hero) .top .eyebrow{display:none}'+
-        '.td-ritual{grid-column:1/-1}'+
+        '.td-ritual{grid-column:1/-1;display:grid;gap:var(--s4)}.td-ritual>.card{margin:0}'+
+        '@media (min-width:860px){.td-ritual{grid-template-columns:1fr 1fr}.td-ritual>[data-td=nextweek]{grid-column:1/-1}}'+
+        '.td-verdict{margin:0;font-size:16px;line-height:1.45}'+
+        '.td-deload{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--hair)}.td-deload p{margin:0 0 var(--s2);font-size:14px}'+
+        '.td-board{margin:0;font-size:14px}.td-board+.list{margin-top:var(--s2)}'+
+        '.td-sugg{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}.td-sugg .chip{max-width:100%}'+
+        '.td-sugg .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+        '.td-nw p{margin:0 0 var(--s2);font-size:14px}.td-full{margin-top:var(--s3);border-top:1px solid var(--hair)}'+
         '.td-ritual .td-last{margin:0 0 var(--s3);font-size:14px;color:var(--accent2)}'+
         '.td-ritual .td-q{display:grid;gap:var(--s3);margin-top:var(--s3)}'+
         '@media (min-width:860px){.td-ritual .td-q{grid-template-columns:1fr 1fr}}'+
@@ -78,7 +79,60 @@
   const inDays=n=>n===0?'today':n===1?'tomorrow':'in '+n+' days';
   const L1=v=>(v/1000).toFixed(1).replace(/\.0$/,'');
   /* same selection as examCard: undone Exam, Test or Submission from the viewed date on */
-  const examsFrom=d=>acadList().filter(a=>a.d&&!a.done&&(a.k==='Exam'||a.k==='Test'||a.k==='Submission')&&diff(a.d,d)>=0).sort((a,b)=>a.d<b.d?-1:1);
+  const examsFrom=d=>acadList().filter(a=>a.d&&!a.done&&(a.k==='Exam'||a.k==='Test'||a.k==='Submission')&&diff(a.d,d)>=0&&!finished(a,d)).sort((a,b)=>a.d<b.d?-1:1);
+  /* an exam or test that has been sat is finished, not overdue. STUDY builder's helper when present; else: dated before yesterday */
+  function finished(a,t){
+    if(!a||!(a.k==='Exam'||a.k==='Test'))return false;
+    try{if(typeof window.STUDY_isFinished==='function'){const r=window.STUDY_isFinished(a,t);if(r!=null)return !!r}}catch(e){}
+    return !!a.d&&a.d<addDays(t,-1);
+  }
+  /* exam runway line, e.g. "Contracts in 9 days: 2 topics today" (window.STUDY_RUNWAY from the Study layer; nothing if absent) */
+  function runway(d){
+    try{
+      const R=window.STUDY_RUNWAY;if(!R||typeof R.next!=='function')return '';
+      const r=R.next(d);if(!r)return '';
+      if(typeof r==='string')return r;
+      if(r.todayText||r.text||r.line)return String(r.todayText||r.text||r.line);
+      const nm=r.name||r.course&&(window.cshort?cshort(r.course):r.course)||'';
+      if(nm&&r.days!=null)return nm+' '+inDays(+r.days)+(r.topics!=null?': '+r.topics+(r.topics===1?' topic':' topics')+' today':'');
+    }catch(e){}
+    return '';
+  }
+  /* protein pace: target times the share of the waking day gone (wake to bed). Today only. */
+  function proteinPace(d,have,T,cfg){
+    if(d!==todayStr()||have>=T.protein)return '';
+    const w=tmin(cfg.wake),b0=tmin(cfg.bed);if(w==null||b0==null)return '';
+    let b=b0;if(b<=w)b+=1440;
+    const n=new Date();let m=n.getHours()*60+n.getMinutes();if(n.getHours()<DAYEND)m+=1440;if(m<w&&m+1440<=b)m+=1440;
+    const f=Math.max(0,Math.min(1,(m-w)/(b-w))),behind=Math.round(T.protein*f-have);
+    return behind>=5?behind+' behind':'on pace';
+  }
+  /* steps pill only when today's steps are fresh: window.HEALTH feed (Round 4 #1) when present, else a Fitbit sync under 3 h old */
+  function healthFeed(k){
+    try{const H=window.HEALTH;if(!H)return null;const f=typeof H.feeds==='function'?H.feeds(Date.now()):(H.feeds||H);
+      const x=Array.isArray(f)?f.find(o=>o&&(o.key===k||o.k===k||o.id===k)):f&&f[k];return x||null}catch(e){return null}
+  }
+  const feedState=x=>x?String(x.state||x.status||x.st||''):'';
+  function stepsPill(d){
+    if(d!==todayStr())return '';
+    const st=+day(d).steps||0;if(!(st>0))return '';
+    const h=healthFeed('steps');
+    const fresh=h?feedState(h)==='ok':(()=>{const a=+((day(d).fit||{}).at)||0;return a>0&&Date.now()-a<3*3600e3})();
+    if(!fresh)return '';
+    return '<span class="pill td-steps" data-td="steps">'+(st>=1000?(st/1000).toFixed(1).replace(/\.0$/,'')+'k':st)+' steps</span>';
+  }
+  /* Fridays: poker this month against his cap (window.MONEY_POKER from the Money layer; nothing if no cap) */
+  function pokerLine(d){
+    try{
+      if(parse(d).getDay()!==5)return '';
+      const M=window.MONEY_POKER;if(!M||typeof M.cap!=='function')return '';
+      const c=M.cap();const cap=c&&typeof c==='object'?+c.cap:+c;if(!(cap>0))return '';
+      let used=c&&typeof c==='object'&&c.used!=null?+c.used:null;
+      if(used==null){const f=M.used||M.spent||M.month;if(typeof f==='function'){const v=f(d.slice(0,7));used=v&&typeof v==='object'?+(v.used!=null?v.used:v.net):+v}}
+      if(used==null||isNaN(used))return '';
+      return 'Poker this month '+inr(Math.max(0,used))+' of '+inr(cap);
+    }catch(e){return ''}
+  }
   /* LOOK.order sorts, LOOK.hidden removes (same rules as the old vToday) */
   const lookSort=a=>{
     const r=a.filter(k=>!LOOK.hidden.includes(k));if(!LOOK.order.length)return r;
@@ -127,10 +181,22 @@
     return '<section class="card" data-td="weekly"><h2>Weekly targets<small>Monday to Sunday</small></h2>'+rows+
       '<p class="faint" style="font-size:12px;margin:6px 0 0">The streak counts full weeks that hit the target, plus this week once it does.</p></section>';
   }
-  /* the one target furthest behind that can still be reached this week */
-  function weeklyChip(){
-    const c=weeklyStreaks().filter(r=>r.need>0&&r.need<=r.left).sort((a,b)=>b.need-a.need)[0];
-    return c?'<span class="pill warn" data-td="wkchip">'+c.label+' '+c.count+' of '+c.target+' this week</span>':'';
+  /* the week line under the hero: "Week 2 of 8 · Gym 3 of 5 · Protein 4 of 5 days · CFA 2 of 6" */
+  function weekLine(d){
+    if(examOn(d)){
+      const ups=examsFrom(d).slice(0,3).map(a=>{const n=diff(a.d,d);return cshort(a.c)+' '+(n===0?'today':n+' d')});
+      return 'Exam week · CFA 30 min · gym optional'+(ups.length?' · Next: '+ups.join(', '):'');
+    }
+    const W=weeklyCfg(),mon=mondayOf(d),P=[];
+    if(prog(d)){const w=PROGRAM.week(d);if(w>=1&&w<=8)P.push('Week '+w+' of 8'+(PROGRAM.deloadOn&&PROGRAM.deloadOn(w)?' (lighter)':''));else if(w===9)P.push('Maintenance week')}
+    const ds=[];for(let x=mon;x<=d;x=addDays(x,1))ds.push(x);
+    const cnt=k=>ds.filter(x=>metOn(k,x)).length;
+    P.push('Gym '+cnt('gym')+' of '+W.gym);
+    const pe=ds.filter(x=>x<d||metOn('protein',x));
+    if(pe.length)P.push('Protein '+pe.filter(x=>metOn('protein',x)).length+' of '+pe.length+(pe.length===1?' day':' days'));
+    P.push('CFA '+cnt('cfa')+' of '+W.cfa);
+    const fx=String(day(addDays(mon,-1)).focus||'').trim();
+    return (fx&&parse(d).getDay()!==0?'Focus: '+fx.replace(/[.\s]+$/,'')+'. ':'')+P.join(' · ');
   }
 
   /* ---------- patterns (Progress > Week) ---------- */
@@ -149,49 +215,86 @@
       (L.length?L.map(x=>'<p>'+esc(x)+'</p>').join(''):'<div class="empty">No clear pattern yet. Sleep patterns need three good and three poor nights.</div>')+'</section>';
   }
 
-  function examBanner(d){
-    const ups=examsFrom(d).slice(0,3);
-    return '<section class="card quiet td-exam" data-td="exam"><div class="lbl">Exam week</div>'+
-      (ups.length?'<div class="td-exam__row">'+ups.map(a=>{const n=diff(a.d,d);return '<div class="td-ex"><b class="mono">'+(n===0?'Today':n+' d')+'</b><span>'+cdot(a.c)+esc(cshort(a.c))+' · '+esc(a.k)+'</span></div>'}).join('')+'</div>':'')+
-      '<p class="faint">CFA eases to 30 min, the gym is optional and the streak bar drops to 60%.</p></section>';
+  /* ---------- Sunday review: three short cards (verdict, lifts, next week) ---------- */
+  const SUN_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  /* lighter week offer: programme weeks 4 to 7, 2+ lifts stalled (no gain in 3 sessions, about 2 weeks), none set yet */
+  function deloadOffer(d){
+    if(!prog(d)||!PROGRAM.stalls||d!==todayStr())return '';
+    const w=PROGRAM.week(d),pr=C().program||{};
+    if(w<4||w>7||(Array.isArray(pr.deload)&&pr.deload.length)||day(d).deloadNo)return '';
+    const st=PROGRAM.stalls(d);if(st.length<2)return '';
+    return '<div class="td-deload" data-td="deload"><p><b>Take a lighter week?</b> '+st.length+' lifts have not gone up in 3 sessions ('+esc(st.slice(0,3).join(', '))+(st.length>3?' and more':'')+'). Next week: same weights, 2 sets per lift.</p>'+
+      '<div class="row wrap"><button class="btn sm pri" data-x="deloadok" data-w="'+(w+1)+'">Accept</button><button class="btn sm ghost" data-x="deloadno">Not now</button></div></div>';
   }
-
-  function ritualCard(d){
-    const dd=day(d),prev=day(addDays(d,-7)).focus;
+  function verdictCard(d){
+    let v='';try{v=PROGRAM.verdict?PROGRAM.verdict(d):''}catch(e){}
+    const h=healthFeed('steps'),hs=feedState(h);
+    if(h&&/late|stale|quiet/.test(hs)){let ago=h.ago||h.since||'';if(!ago&&+h.at>0)try{ago=dlabel(new Date(+h.at).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}))}catch(e){}v+=(v?' ':'')+'Fitbit is quiet'+(ago?' since '+ago:'')+', so weight comes from your own weigh-ins only.'}
+    const wk=prog(d)?PROGRAM.week(d):0;
+    return '<section class="card" data-td="verdict"><h2>Verdict'+(wk>=1&&wk<=9?'<small>'+(wk===9?'Maintenance week':'Week '+wk+' of 8')+'</small>':'')+'</h2>'+
+      (v?'<p class="td-verdict" data-td="verdict-line">'+esc(v)+'</p>':'')+
+      (prog(d)?'<div style="margin-top:var(--s3)">'+PROGRAM.checkinHtml(d,{noMsg:true})+'</div>':'')+deloadOffer(d)+'</section>';
+  }
+  function liftsCard(d){
+    if(!window.PROGRAM||!PROGRAM.liftBoard)return '';
+    const b=PROGRAM.liftBoard(d);
+    let body;
+    if(!b.total)body='<p class="td-board" data-td="lift-sum">No sets logged this week.</p>';
+    else{
+      body='<p class="td-board" data-td="lift-sum">Lifts: '+b.up.length+' up, '+b.same.length+' same, '+b.stalled.length+' stalled'+(b.stalled.length?' ('+esc(b.stalled.map(x=>x.n).join(', '))+')':'')+'.</p>'+
+        (b.up.length?'<div class="list" data-td="lift-up">'+b.up.map(x=>'<div class="li"><div class="m"><b>'+esc(x.n)+'</b><span>'+x.w+' kg × '+x.r+(x.was?' · was '+x.was.w+' × '+x.was.r:'')+'</span></div><span class="pill good">Up</span></div>').join('')+'</div>'
+          :b.best?'<p class="muted" style="font-size:13px;margin:var(--s2) 0 0">Best: '+esc(b.best.n)+' '+b.best.w+' kg × '+b.best.r+'.</p>':'');
+    }
+    return '<section class="card" data-td="lifts"><h2>Lifts this week</h2>'+body+'</section>';
+  }
+  /* 3 or 4 focus ideas from his own week; tap one to set it */
+  function focusIdeas(d){
+    const W=weeklyCfg(),mon=mondayOf(d),ds=[];for(let x=mon;x<=d;x=addDays(x,1))ds.push(x);
+    const c=k=>ds.filter(x=>metOn(k,x)).length,I=[];
+    try{if(window.PROGRAM&&PROGRAM.proteinDays&&PROGRAM.proteinDays(d)<6)I.push('Protein target on 6 days')}catch(e){}
+    if(c('gym')<W.gym)I.push('Gym '+W.gym+' times');
+    if(c('cfa')<W.cfa)I.push('CFA on '+W.cfa+' days');
+    let wi=0;for(let i=0;i<7;i++){const w=day(addDays(d,-i)).weight;if(w!=null&&w!=='')wi++}
+    if(wi<3)I.push('Weigh in 3 mornings');
+    const ex=examsFrom(addDays(d,1)).filter(a=>diff(a.d,d)<=14)[0];if(ex)I.push('Revise '+cshort(ex.c)+' every day');
+    try{const st=PROGRAM.stalls(d);if(st.length)I.push('One more rep on '+short(st[0],28))}catch(e){}
+    if(I.length<3)I.push('In bed by '+C().bed);
+    return I.slice(0,4);
+  }
+  function nextWeekCard(d){
+    const dd=day(d),prev=day(addDays(d,-7)).focus,L=[];
+    if(prev)L.push('<p class="td-last">Last week you chose: <b>'+esc(prev)+'</b></p>');
+    try{const ci=window.CAREER&&typeof CAREER.currentIntern==='function'?CAREER.currentIntern():null;
+      if(ci&&ci.firm){const n=+ci.n||0;L.push('<p data-td="intern">'+esc(ci.firm)+': '+n+' work-log '+(n===1?'entry':'entries')+' this week.'+(n?'':' <button class="btn sm" data-act="tab" data-v="career" data-td="intern-add">Add an entry</button>')+'</p>')}}catch(e){}
+    if(+d.slice(8)<=7){
+      const pym=addDays(d.slice(0,7)+'-01',-1).slice(0,7),ms=monthSpend(pym),lim=+C().limit;
+      if(ms&&ms.total>0&&lim>0)L.push('<p data-td="monthline">'+SUN_MONTHS[+pym.slice(5)-1]+': spent '+inr(ms.total)+' of '+inr(lim)+'.</p>');
+    }
+    const ideas=focusIdeas(d),cur=String(dd.focus||'');
     let w=weekCard().replace(/^<section class="card">/,'').replace(/<\/section>$/,'')
-      .replace('<h2>Weekly review','<h2>Sunday review')
+      .replace(/<h2>Weekly review<small>([\s\S]*?)<\/small><\/h2>/,'<p class="muted" style="font-size:13px;margin:var(--s2) 0">$1</p>')
       .replace('<span>Your reflection</span>','<span>What worked this week?</span>')
       .replace('placeholder="What worked this week? One thing to change next week."','placeholder="The habit, routine or choice that paid off"');
     try{const sw=window.ACT&&ACT.swaps([0,1,2,3,4,5,6].map(i=>addDays(d,-i)));if(sw)w=w.replace('<div class="rgrid">','<p class="muted" data-td="swaps" style="font-size:13px;margin:0 0 var(--s3)">'+esc(sw)+'</p><div class="rgrid">')}catch(e){}
-    return '<section class="card td-ritual" data-td="ritual">'+
-      (prev?'<p class="td-last">Last week you chose: <b>'+esc(prev)+'</b></p>':'')+w+
-      (prog(d)?'<div class="sep"></div><h2 style="font-size:18px;margin:0 0 var(--s3)">Check-in</h2>'+PROGRAM.checkinHtml(d)+'<div class="sep"></div>':'')+
-      '<div class="td-q"><label class="fld"><span>One thing to change</span><input type="text" id="revfix" data-change="revfix" maxlength="160" value="'+esc(dd.fix||'')+'" placeholder="Small and specific"></label>'+
-      '<label class="fld"><span>Next week’s single focus</span><input type="text" id="revfocus" data-change="revfocus" maxlength="160" value="'+esc(dd.focus||'')+'" placeholder="One thing, said plainly"></label></div></section>';
+    return '<section class="card td-nw" data-td="nextweek"><h2>Next week</h2>'+L.join('')+
+      '<div class="lbl" style="margin-top:var(--s2)">Pick one focus</div><div class="td-sugg" data-td="ideas">'+ideas.map(x=>'<button class="chip'+(x===cur?' on':'')+'" data-x="pickfocus" data-v="'+esc(x)+'" aria-pressed="'+(x===cur)+'"><span>'+esc(x)+'</span></button>').join('')+'</div>'+
+      '<div class="td-q"><label class="fld"><span>Next week’s single focus</span><input type="text" id="revfocus" data-change="revfocus" maxlength="160" value="'+esc(cur)+'" placeholder="Or type your own"></label>'+
+      '<label class="fld"><span>One thing to change</span><input type="text" id="revfix" data-change="revfix" maxlength="160" value="'+esc(dd.fix||'')+'" placeholder="Small and specific"></label></div>'+
+      '<details class="fold td-full" data-det="fullweek"'+(state.det.fullweek?' open':'')+'><summary>Full week numbers</summary>'+w+'</details></section>';
+  }
+  function ritualCard(d){
+    return '<div class="td-ritual" data-td="ritual">'+verdictCard(d)+liftsCard(d)+nextWeekCard(d)+'</div>';
   }
 
   /* ---------- Today (calm layout): hero, one progress strip, Needs you, habits, Top 3 + next, paper, More ---------- */
   const h12=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||''));if(!m)return String(t||'');const h=+m[1];return ((h+11)%12+1)+':'+m[2]+(h>=12?' PM':' AM')};
-  const ringSvg=(f,tone)=>{const r=15,c=2*Math.PI*r,v=Math.max(0,Math.min(1,f||0));return '<svg class="td-ring" viewBox="0 0 38 38" width="38" height="38" aria-hidden="true"><circle cx="19" cy="19" r="'+r+'" fill="none" stroke="var(--hair2)" stroke-width="4"/><circle cx="19" cy="19" r="'+r+'" fill="none" stroke="'+(tone||'var(--accent)')+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 19 19)"/></svg>'};
-  function progressStrip(d,H,tot,dd,T){
-    const kf=Math.max(0,tot.kcal||0),st=+dd.steps||0;
-    const it=[
-      {k:'habits',l:'Habits',f:H.total?H.done/H.total:0,v:H.done+'/'+H.total},
-      {k:'water',l:'Water',f:tot.water/T.waterMl,v:L1(tot.water)+'/'+L1(T.waterMl)+' L'},
-      {k:'protein',l:'Protein',f:tot.p/T.protein,v:Math.round(tot.p)+'/'+T.protein+' g'},
-      st>0||!(kf>0)?{k:'steps',l:'Steps',f:st/(T.steps||9000),v:st>=1000?(st/1000).toFixed(1).replace(/\.0$/,'')+'k':String(st)}
-        :{k:'kcal',l:'Calories',f:kf/T.kcal,v:Math.round(kf)+' kcal'}
-    ];
-    return '<section class="card td-glance" data-td="progress"><div class="td-h">Today</div><div class="td-prog">'+it.map(x=>
-      '<div class="td-pi" data-td="ring" data-k="'+x.k+'">'+ringSvg(x.f,x.f>=1?'var(--good)':'')+'<span class="td-pl">'+x.l+'</span><b class="td-pv mono">'+x.v+'</b></div>').join('')+'</div>'+(window.FIT?FIT.sleepLine(d):'')+'</section>';
-  }
   /* Needs you: one list. Money, questions, setup choices, deadlines, nudges, suggestions. Three rows show; the rest open with "Show all". */
   function needsCard(d,t){
-    const R=[];
-    wlConfirmRows().forEach(h=>R.push(h));
+    const R=[],M=[];   /* M: money approvals, always first */
+    wlConfirmRows().forEach(h=>(/data-x="wapprove"/.test(h)?M:R).push(h));
     const cr=cutRow();if(cr)R.push(cr);
     if(d===t){
-      acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)<=0&&diff(a.d,t)>=-7).sort((a,b)=>a.d<b.d?-1:1).slice(0,3).forEach(a=>{const n=diff(a.d,t);
+      acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)<=0&&diff(a.d,t)>=-7&&!finished(a,t)).sort((a,b)=>a.d<b.d?-1:1).slice(0,3).forEach(a=>{const n=diff(a.d,t);
         R.push('<div class="li pr-li nd-row nd-inline" data-td="due"><div class="m"><b>'+esc(a.t)+'</b><span>'+esc(COURSES[a.c]||a.k||'Deadline')+' · '+(n===0?'due today':'overdue '+(-n)+' d')+'</span></div><div class="pr-acts"><button class="btn sm" data-act="acaddone" data-id="'+esc(a.id)+'">Done</button></div></div>')});
       const seenT=new Set();
       state.todos.filter(x=>!x.done&&x.due&&diff(x.due,t)<=0).sort(tkSort).filter(x=>!seenT.has(x.id)&&seenT.add(x.id)).slice(0,3).forEach(x=>{const n=diff(x.due,t),w=tkWhen(x);
@@ -207,7 +310,11 @@
         });
       }catch(e){}
     }
-    propRows().forEach(h=>R.push(h));
+    const MK=/^(expense|income|split|payback|repay|poker|bet|txn|transfer|money)$/;
+    let pk=[];try{pk=propOpenList().map(x=>x.it&&x.it.kind)}catch(e){}
+    propRows().forEach((h,i)=>(MK.test(String(pk[i]||''))?M:R).push(h));
+    R.unshift(...M);
+    try{if(typeof window.NEEDS_ORDER==='function'){const o=window.NEEDS_ORDER(R.slice());if(Array.isArray(o)&&o.length===R.length)R.splice(0,R.length,...o)}}catch(e){}
     const wl=wisprLine();
     if(!R.length&&!wl)return '';
     const all=!!state.det.needs,show=all?R.length:3;
@@ -215,21 +322,20 @@
       (R.length>3?'<button class="btn sm ghost nd-more" data-x="needsall" aria-expanded="'+all+'">'+(all?'Show fewer':'Show all '+R.length)+'</button>':''):'';
     return '<section class="card" id="needs" data-td="needs"><div class="td-h">Needs you'+(R.length?'<b class="nd-count" data-td="needs-n">'+R.length+'</b>':'')+'</div>'+body+propBulk()+wl+'</section>';
   }
-  function moreRow(d,t,planTxt,si,run,H){
+  function moreRow(d,t,si,run){
     const steps=setupSteps();
-    const line=[run+' day streak'+(si.best>run?' · best '+si.best:''),si.tok?si.tok+' freeze'+(si.tok>1?'s':''):'',planTxt,
-      [3,7,14,30].includes(run)?'★ '+run+'-day milestone':'',H.score>=barOf(d)&&H.score<1?'Streak safe':''].filter(Boolean).join(' · ');
+    const line='Day streak '+run+(si.best>run?' · best '+si.best:'');
     return '<details class="fold td-more" data-det="more"'+(state.det.more?' open':'')+'><summary>More</summary><div class="td-morebody">'+
       '<a class="td-link" href="#" data-act="tab" data-v="progress">Progress and weekly review<span>›</span></a>'+
-      '<div class="td-meta" data-td="streak">'+esc(line)+(d===t?weeklyChip():'')+'</div>'+
+      '<div class="td-meta" data-td="streak">'+esc(line)+'</div>'+
       (steps.length?'<details class="td-sub" data-det="setup"'+(state.det.setup?' open':'')+'><summary>Finish setting up<span>'+steps.length+' left</span></summary><div class="list">'+steps.map(x=>'<div class="li"><div class="m"><b>'+x[0]+'</b><span>'+x[1]+'</span></div></div>').join('')+'</div><button class="btn sm ghost" data-x="setuphide">Hide</button></details>':'')+
       '@@REST@@</div></details>';
   }
 
+  /* A new Today card must name the card it replaces. */
   vToday=function(){
     const d=state.date,cfg=C(),T=cfg.targets,H=habits(d),dd=day(d),tot=totals(d),t=todayStr();
-    const wk=weekIndex(d),plan=PLAN[DOW[parse(d).getDay()]];
-    const planTxt=prog(d)?PROGRAM.label(d,plan):wk<1?('Plan starts '+dlabel(cfg.planStart)):(wk>cfg.planWeeks?'Plan complete':('Week '+wk+' · '+plan.name));
+    const plan=PLAN[DOW[parse(d).getDay()]];
     const nx=acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)>=0).sort((a,b)=>a.d<b.d?-1:1)[0];
     const per=dayPeriod(),ex=examOn(d),sun=parse(d).getDay()===0,ritual=sun&&d===t;
     const ne=ex?examsFrom(d)[0]:null,si=streakInfo(),run=si.run,left=H.total-H.done;
@@ -237,19 +343,24 @@
     /* ---- hero: greeting, date once, ONE line, three quick-log buttons ---- */
     const mode=ex&&ritual?'Exam week · Sunday review':ex?'Exam week':sun?'Sunday review':PERL[per];
     let line;
-    if(ne){const n=diff(ne.d,d);line=cshort(ne.c)+' '+ne.k.toLowerCase()+(n===0?' today':n===1?' tomorrow':' in '+n+' days')}
+    const rw=ex?runway(d):'';
+    if(rw)line=rw;
+    else if(ne){const n=diff(ne.d,d);line=cshort(ne.c)+' '+ne.k.toLowerCase()+(n===0?' today':n===1?' tomorrow':' in '+n+' days')}
     else if(per==='night')line=dd.bed?'In bed. Sleep well.':'Wind down · bed by '+cfg.bed;
     else if(ritual)line='Sunday review today';
     else if(per==='morning')line=plan.name==='Rest'?'Rest day':(prog(d)?PROGRAM.label(d,plan):plan.name)+' · '+h12(cfg.gymTime);
     else line=left?left+(left===1?' habit left':' habits left'):'All habits done';
     const nav='<div class="td-nav"><button class="btn sm icon-btn" data-act="day" data-n="-1" aria-label="Previous day">‹</button>'+(d!==t?'<button class="btn sm" data-act="day" data-n="0">Today</button>':'')+'<button class="btn sm icon-btn" data-act="day" data-n="1" aria-label="Next day">›</button></div>';
+    const wL=L1(tot.water)+' of '+L1(T.waterMl)+' L',pg=Math.round(tot.p),pace=proteinPace(d,tot.p,T,cfg);
     const quick='<div class="sec-hero__chips td-quick">'+
-      '<button class="pill'+(tot.water>=T.waterMl?' good':'')+'" data-act="nudge" data-key="water" data-n="250" aria-label="Add 250 ml of water"><span>Water +250</span></button>'+
-      '<button class="pill'+(tot.p>=T.protein?' good':'')+'" data-act="prot" data-g="20" aria-label="Add 20 g protein"><span>Protein +20 g</span></button>'+
-      '<button class="pill" data-act="qadd" aria-label="Log something"><span>Log …</span></button></div>';
+      '<button class="pill'+(tot.water>=T.waterMl?' good':'')+'" data-act="nudge" data-key="water" data-n="250" data-td="qwater" aria-label="Add 250 ml of water. '+L1(tot.water)+' of '+L1(T.waterMl)+' litres so far"><span>Water '+wL+' ＋</span></button>'+
+      '<button class="pill'+(tot.p>=T.protein?' good':'')+'" data-act="prot" data-g="20" data-td="qprot" aria-label="Add 20 g protein. '+pg+' of '+T.protein+' g so far'+(pace?', '+pace:'')+'"><span>Protein '+pg+' of '+T.protein+' g'+(pace?' · '+pace:'')+' ＋</span></button>'+
+      '<button class="pill" data-act="qadd" aria-label="Log something"><span>Log …</span></button>'+stepsPill(d)+'</div>';
+    const pl=pokerLine(d);
+    const wline='<p class="td-week" data-td="weekline">'+weekLine(d).split(' · ').map(x=>esc(x.length<=22?x.replace(/ /g,'\u00a0'):x)).join(' · ')+'</p>'+(pl?'<p class="td-week" data-td="poker">'+esc(pl)+'</p>':'');
     const hero='<section class="sec-hero td-hero" data-scene="coast"><div class="sec-hero__shade" aria-hidden="true"></div><div class="sec-hero__in">'+
       '<div class="td-top"><div class="sec-hero__eyebrow">'+esc(dlabel(d)+' · '+mode)+'</div>'+nav+'</div>'+
-      '<h2 class="sec-hero__title">'+esc(greet()+', Pratham')+'</h2><p class="td-line" data-td="heroline">'+esc(line)+'</p>'+quick+'</div></section>';
+      '<h2 class="sec-hero__title">'+esc(greet()+', Pratham')+'</h2><p class="td-line" data-td="heroline">'+esc(line)+'</p>'+wline+quick+'</div></section>';
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={
@@ -259,7 +370,7 @@
     };
     /* How are you? only at night, after 8 PM, or when looking at another day */
     const nowH=new Date().getHours(),rateOk=per==='night'||d!==t||(nowH>=20&&nowH<24);
-    let top=per==='morning'?(ex?['plan','wake','habits','mob','weigh','gym']:['wake','habits','plan','mob','weigh','gym'])
+    let top=per==='morning'?(ex?['plan','wake','habits','gym']:['wake','habits','plan','gym'])
       :per==='night'?['close','plan']:['habits','plan','gym','creatine'];
     if(rateOk)top.push('rate');
     if(sun)top.unshift('week');
@@ -274,9 +385,9 @@
     if(t3)t3=t3.replace(/<\/section>$/,nextLine+'</section>');
     else if(nextLine)t3='<section class="card">'+nextLine+'</section>';
 
-    const more=moreRow(d,t,planTxt,si,run,H).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
+    const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
     const nd=needsCard(d,t);
-    return hero+(ex?examBanner(d):'')+progressStrip(d,H,tot,dd,T)+nd+
+    return hero+nd+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+
       (t3?'<div class="grid">'+t3+'</div>':'')+'<!--td:paper-->'+more;
@@ -334,6 +445,34 @@
       return;
     }
   });
+  /* Sunday review: pick a focus idea, accept or skip the lighter week (both with Undo) */
+  document.addEventListener('click',ev=>{
+    const b=ev.target.closest&&ev.target.closest('[data-x="pickfocus"],[data-x="deloadok"],[data-x="deloadno"]');if(!b)return;
+    ev.preventDefault();ev.stopPropagation();
+    const t=todayStr(),x=b.dataset.x;
+    if(x==='pickfocus'){
+      const old=day(t).focus||'',v=String(b.dataset.v||'').slice(0,160);
+      dbSetDay(t,{focus:v});toast('Next week’s focus: '+v,{undo:()=>dbSetDay(t,{focus:old})});return;
+    }
+    if(x==='deloadok'){
+      const w=+b.dataset.w;if(!(w>=2&&w<=9))return;
+      const prev=C().program,keep=prev?JSON.parse(JSON.stringify(prev)):{};
+      saveCfg({program:{...keep,deload:[w]}});
+      toast('Next week is a lighter week',{undo:()=>saveCfg({program:keep})});return;
+    }
+    dbSetDay(t,{deloadNo:true});toast('Okay, not this week',{undo:()=>dbSetDay(t,{deloadNo:false})});
+  },true);
+  /* the Sunday push opens #sunday: Today, scrolled to the review */
+  function openSunday(){
+    try{
+      state.view='today';state.date=todayStr();render();
+      setTimeout(()=>{const r=document.querySelector('[data-td=ritual]');if(r&&r.scrollIntoView)r.scrollIntoView({block:'start'})},60);
+    }catch(e){}
+  }
+  try{if(/sunday/i.test(location.hash||'')||/[?&]sunday\b/.test(location.search||'')){let g=0;const w=()=>{if(window.LD&&LD.ready)openSunday();else if(g++<100)setTimeout(w,100)};setTimeout(w,0)}}catch(e){}
+  window.addEventListener('hashchange',()=>{if(/sunday/i.test(location.hash||''))openSunday()});
+  window.TODAY={weekLine,proteinPace,runway,finished,openSunday};
+
   document.addEventListener('change',ev=>{
     const el=ev.target.closest&&ev.target.closest('[data-change="revfix"],[data-change="revfocus"]');if(!el)return;
     const v=String(el.value||'').trim().slice(0,160);
