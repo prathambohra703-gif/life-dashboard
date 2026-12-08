@@ -59,7 +59,23 @@ function healthFeeds(now){
   out.push(f);
   return out;
 }
-window.HEALTH={feeds:healthFeeds};
+/* health-check problems in plain words: friendly name, one short line for the pill, one fix */
+const HP_NAME={cfa:'CFA coach',lawfeed:'Law scout',outlook:'Outlook check',paper:'Morning paper',backup:'Daily backup',wispr:'Voice-note logger',reminders:'Reminders',scribe:'Semester Scribe',fitbit:'Steps (Fitbit)'};
+function healthProblems(items){
+  const out=[],chrome=[];
+  (items||[]).forEach(x=>{const k=x.key||'',why=String(x.why||''),name=HP_NAME[k]||String(x.title||k);
+    if((k==='lawfeed'||k==='outlook')&&/chrome/i.test(why)){chrome.push(name);return}
+    let fix='';
+    if(k==='lawfeed'&&/athens|sign ?in/i.test(why))fix='On your Mac, open Chrome and sign in to MyAthens once with your law school login.';
+    else if(k==='cfa'&&/drive/i.test(why))fix='Nothing to do: the coach tries again on Sunday. The study gap is shown under Study › CFA.';
+    else if(k==='reminders')fix='Ask Claude to check the reminder job.';
+    else if(k==='backup')fix=HD_FIX.backup;else if(k==='wispr')fix=HD_FIX.wispr;else if(k==='paper')fix=HD_FIX.paper;
+    out.push({key:k,short:name+(/not run|has not/i.test(String(x.title||''))?' is late':' had a problem'),line:name+': '+why,fix});
+  });
+  if(chrome.length)out.unshift({key:'chrome',short:'Claude in Chrome is off',line:chrome.join(' and ')+' could not run: Claude in Chrome was not connected on your Mac.',fix:'On your Mac: open Chrome, click the Claude icon in the toolbar and check it says Connected. Leave Chrome open in the evening (they run around 9:15 PM).'});
+  return out;
+}
+window.HEALTH={feeds:healthFeeds,problems:healthProblems};
 (function(){try{const st=document.createElement('style');st.id='hdot-css';st.textContent=
   '#sync.pill.hdot{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center;background:transparent;border-color:transparent;box-shadow:none}'+
   '#sync.pill.hdot>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'+
@@ -83,7 +99,8 @@ setSync=function(s){
   const sy=syncState();let text=sy.text,tone=sy.tone,dot=false,lab;
   if(sy.mode==='synced'||sy.mode==='syncing'){
     let late=[];try{late=healthFeeds().filter(f=>f.st==='late')}catch(e){}
-    if(late.length){text=late.length===1?late[0].text:late.length+' things need a look';tone='warn';lab='Status: '+text+'. Open status'}
+    const bits=[];late.forEach(f=>{if(f.key==='health'&&f.items&&f.items.length&&!/stopped/.test(f.text))healthProblems(f.items).forEach(x=>bits.push(x.short));else bits.push(f.text)});
+    if(bits.length){text=bits.length===1?bits[0]:bits.length+' things need a look';tone='warn';lab='Status: '+text+'. Open status'}
     else{dot=true;lab='All synced and running. Open status'}
   }else lab='Sync status: '+text+'. Open '+(sy.mode==='local'?'cloud settings':'status');
   el.className='pill '+tone+(dot?' hdot':'');el.innerHTML='<i class="dot"></i><span>'+esc(text)+'</span>';el.style.cursor='pointer';
@@ -97,9 +114,10 @@ function statusSheet(){
   const now=Date.now(),sy=syncState()||{mode:'local',st:{}};
   const PL={ok:['Fine','ok'],late:['Late','warn'],off:['Not set up','none']};
   const syncOk=sy.mode==='synced'||sy.mode==='syncing';
-  const row=(key,label,st,at,extra,fix)=>'<div class="st-li" data-feed="'+key+'"><span class="m"><b>'+esc(label)+'</b><span>'+(at?esc(agoText(at,now)):st==='off'?'No record yet':'Not seen yet')+'</span>'+(extra||'')+(st==='late'?'<span class="st-fix">'+esc(fix)+'</span>':'')+'</span><span class="ag-pill '+PL[st][1]+'">'+PL[st][0]+'</span></div>';
+  const row=(key,label,st,at,extra,fix)=>'<div class="st-li" data-feed="'+key+'"><span class="m"><b>'+esc(label)+'</b><span>'+(at?esc(agoText(at,now)):st==='off'?'No record yet':'Not seen yet')+'</span>'+(extra||'')+(st==='late'&&fix?'<span class="st-fix">'+esc(fix)+'</span>':'')+'</span><span class="ag-pill '+PL[st][1]+'">'+PL[st][0]+'</span></div>';
   const rows=[row('sync','Cloud sync',sy.mode==='local'?'off':syncOk?'ok':'late',sy.st&&sy.st.last?+new Date(sy.st.last):0,syncOk?'':'<span class="st-it">'+esc(sy.text)+'</span>',HD_FIX.sync)];
-  healthFeeds(now).forEach(f=>rows.push(row(f.key,f.label,f.st,f.at,(f.st==='late'&&f.text?'<span class="st-it">'+esc(f.text)+'</span>':'')+(f.items&&f.items.length?f.items.slice(0,4).map(x=>'<span class="st-it">'+esc(x.title)+(x.why?': '+esc(x.why):'')+'</span>').join(''):''),f.fix)));
+  healthFeeds(now).forEach(f=>{const hp=f.key==='health'&&f.items&&f.items.length?healthProblems(f.items):null,own=!(hp&&!/stopped/.test(f.text));
+    rows.push(row(f.key,f.label,f.st,f.at,(f.st==='late'&&f.text&&own?'<span class="st-it">'+esc(f.text)+'</span>':'')+(hp?hp.map(x=>'<span class="st-it">'+esc(x.line)+'</span>'+(x.fix?'<span class="st-fix">'+esc(x.fix)+'</span>':'')).join(''):''),own?f.fix:''))});
   sheet('<h2>Status<small>what is running, and when it last worked</small></h2><div class="st-list">'+rows.join('')+'</div><div class="row"><button class="btn" data-x="stcloud">Cloud settings</button><button class="btn" data-x="agents">All agents</button><button class="btn" data-act="sheetclose">Close</button></div>');
 }
 
@@ -256,7 +274,7 @@ function propText(it){
   if(it.date)bits.push(it.date);
   return bits.join(' · ')||String(it.kind||'Suggestion');
 }
-function propOpenList(){const open=[];XS.props.forEach(p=>{if(wlIsAuto(p))return;(p.items||[]).forEach((it,i)=>{if(!it.status)open.push({p,it,i})})});return open}
+function propOpenList(){const open=[];XS.props.forEach(p=>{if(wlIsAuto(p)||/^health-/.test(p.id||''))return;(p.items||[]).forEach((it,i)=>{if(!it.status)open.push({p,it,i})})});return open}
 function propRows(){
   return propOpenList().map(({p,it,i})=>{const a='data-id="'+esc(p.id)+'" data-i="'+i+'"';return '<div class="li pr-li nd-row"'+(wlIsMoney(it)?' data-money="1"':'')+'><div class="m"><b>'+esc(propText(it))+'</b><span>'+esc(propLabel(it))+(it.why?' · '+esc(it.why):'')+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="propok" '+a+'>Approve</button><button class="btn sm" data-x="propedit" '+a+'>Edit</button><button class="btn sm ghost" data-x="propno" '+a+'>Dismiss</button></div></div>'});
 }
@@ -430,6 +448,7 @@ function agentRows(now){
     else{const m=LD.get('meta',a.meta);if(m){at=+m.at||0;ok=m.ok!==false;summary=String(m.summary||'');detail=String(m.detail||'')}}
     let st='none';
     if(at)st=ok&&(!a.hrs||now-at<=a.hrs*36e5)?'ok':'bad';
+    if(a.key==='scribe'&&todayStr()<'2027-02-01'){st='wait';summary='Starts with next semester';detail=''}
     return {...a,at,ok,summary,detail,st};
   });
 }
@@ -446,7 +465,7 @@ function agentDot(){const b=xq('[data-act=settings]');if(b&&b.classList.contains
 function agentSheet(){
   const now=Date.now(),open=XS.agentOpen||'';
   sheet('<h2>Agent status<small>what ran, and whether it worked</small></h2><div class="list ag-list">'+agentRows(now).map(r=>{
-    const lab=({ok:'Worked',bad:'Problem',none:'Never run'})[r.st];
+    const lab=({ok:'Worked',bad:'Problem',none:'Never run',wait:'Not yet'})[r.st];
     return '<div class="li ag-li" data-agent="'+r.key+'"><button class="ag-row" data-x="agentrow" data-k="'+r.key+'" aria-expanded="'+(open===r.key)+'"><span class="m"><b>'+esc(r.name)+'</b><span>'+esc(r.what)+'</span>'+(r.summary?'<span class="ag-sum">'+esc(r.summary)+'</span>':'')+'<span class="ag-when">'+(r.at?esc(agoText(r.at,now)):'No run recorded')+'</span></span><span class="ag-pill '+r.st+'">'+lab+'</span></button>'+(open===r.key?'<div class="ag-detail">'+esc(r.detail||(r.at?'No more detail was recorded.':'This agent has not written a status yet.'))+'</div>':'')+'</div>'}).join('')+'</div><div class="row"><button class="btn" data-act="sheetclose">Close</button></div>');
 }
 /* ---------- recomposition: what happens after programme week 9 ---------- */
