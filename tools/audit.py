@@ -14,7 +14,8 @@ async def main():
         kinds={}
         for s in small: k='|'.join(s.split('|')[:3]);kinds[k]=kinds.get(k,0)+1
         print(v,len(small),sorted(kinds.items(),key=lambda x:-x[1])[:14])
-    for sh in ['settingsSheet()','remSheet()','appearanceSheet()','semSheet()','dataSheet()','qaSheet()','cloudSheet()']:
+    await p.evaluate("()=>{const t=todayStr(),y=addDays(t,-1);LD.write('meta','night-'+y,{at:1,status:'done',summary:'Fixed 3 things on Today.',report:'# Report\\n- one **bold** https://github.com/a/b',pr:'https://github.com/a/b/pull/1'});LD.write('meta','interview-'+y,{at:1,questions:[{id:'a',q:'What bugged you most about Today?'}],answers:{}});closeSheet()}");await p.wait_for_timeout(500)
+    for sh in ['NIGHT.reportSheet()','NIGHT.questionsSheet()','settingsSheet()','remSheet()','appearanceSheet()','semSheet()','dataSheet()','qaSheet()','cloudSheet()']:
         await p.evaluate(sh);await p.wait_for_timeout(250);small=await p.evaluate(JS.replace("document.querySelectorAll('","document.querySelector('#layer').querySelectorAll('"));tot+=len(small);print(sh,len(small),small[:8]);await p.evaluate("closeSheet()")
     w=await p.evaluate("document.documentElement.scrollWidth");print('TOTAL small',tot,'scrollWidth',w)
     await b.close()

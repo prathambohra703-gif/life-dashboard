@@ -433,6 +433,7 @@ const AGENTS=[
   {key:'scribe',name:'Semester Scribe',what:'Turns lectures into notes and Revise items. Runs at 9:30 PM.',hrs:36,meta:'agent-scribe'},
   {key:'lawfeed',name:'Law scout',what:'Reads Bar & Bench through your law school login on your Mac and saves the day\'s legal stories for the morning paper. Runs after the Outlook check.',hrs:36,meta:'agent-lawfeed'},
   {key:'outlook',name:'Outlook check',what:'Reads your university mail in Chrome on your Mac and suggests deadlines and tasks. Runs at 9:15 PM.',hrs:36,meta:'agent-outlook'},
+  {key:'night',name:'Night shift',what:'Plans and works on your dashboard, village and trading research while you sleep. Starts after you tap In bed now.',hrs:72,meta:'agent-night'},
   {key:'fitbit',name:'Fitbit sync',what:'Your iPhone sends steps, sleep and heart rate each morning.',hrs:36,meta:'agent-fitbit'}
 ];
 function agentRows(now){

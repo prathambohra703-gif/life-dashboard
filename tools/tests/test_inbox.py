@@ -82,7 +82,7 @@ async def main():
     await ev("settingsSheet()");await p.click('[data-x=agents]');await p.wait_for_timeout(300)
     row=lambda k:"(()=>{const r=document.querySelector('[data-agent="+k+"]');return r?r.textContent:''})()"
     order=await ev("[...document.querySelectorAll('.ag-li b')].map(x=>x.textContent)")
-    ok('agents listed in order',order==['Wispr logger','Morning paper','Daily backup','Calendar feed','Health check','CFA coach','Semester Scribe','Law scout','Outlook check','Fitbit sync'],order)
+    ok('agents listed in order',order==['Wispr logger','Morning paper','Daily backup','Calendar feed','Health check','CFA coach','Semester Scribe','Law scout','Outlook check','Night shift','Fitbit sync'],order)
     ok('retired agents (Sunday prep, Month-end, Journal scout) are gone from the list',not any(x in order for x in ['Sunday review prep','Month-end report','Journal scout']))
     ok('health: Never run with no record',(await ev(row('health'))).endswith('Never run'))
     ok('no gear dot (problems show on the status dot now)',await ev("!document.querySelector('[data-act=settings]').classList.contains('agdot')"))
