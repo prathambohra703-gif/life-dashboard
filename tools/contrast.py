@@ -9,7 +9,7 @@ import numpy as np
 ROOT=sys.argv[1] if len(sys.argv)>1 else './app';PORT=8771
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',PORT),functools.partial(http.server.SimpleHTTPRequestHandler,directory=ROOT));threading.Thread(target=srv.serve_forever,daemon=True).start()
-seed=json.load(open('./tools/source-export.json'))
+seed=json.load(open('./tools/source-export.json' if os.path.exists('./tools/source-export.json') else './tools/fixtures/synthetic-export.json'))
 SEL=".sec-hero__eyebrow,.sec-hero__title,.sec-hero__num,.sec-hero__sub,.sec-hero__chips .pill,.sec-hero__chips .chip,.heroC .lbl,.heroC .hello,.heroC .pill,.heroC .chip,.card.hero .lbl,.card.hero h2,.card.hero .big"
 COLLECT="""(sel)=>{const out=[];document.querySelectorAll(sel).forEach((el,i)=>{const r=el.getBoundingClientRect();if(r.width<4||r.height<4)return;const cs=getComputedStyle(el);
  if(cs.visibility==='hidden'||cs.display==='none'||!(el.textContent||'').trim())return;
@@ -42,7 +42,7 @@ async def measure(p,label,fails):
 async def main():
     fails=[];total=0
     async with async_playwright() as pw:
-        b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await pw.chromium.launch(args=['--no-sandbox'],**({'executable_path':_cp} if (_cp:=os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)) else {}))
         for strength in (.5,1):
             for v in ('today','money','study'):
                 c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata');p=await c.new_page()
