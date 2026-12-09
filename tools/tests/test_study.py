@@ -64,6 +64,13 @@ async def main():
     ok('cfa: stat row, pace card and question bank',await ev("(()=>{const t=document.getElementById('app').innerText;return !!document.querySelector('.statrow')&&/CFA pace/.test(t)&&/Question bank/.test(t)&&/CFA Level 1/.test(t)})()"))
     mo=await ev("document.querySelector('.statrow').innerText")
     ok('cfa: months to exam shown','months' in mo,mo)
+    ok('cfa: no practice-set card without a coach link',await ev("!document.querySelector('[data-cfaset]')"))
+    await ev("XS.props.push({id:'cfa-2026-11-29',items:[{kind:'note',text:'CFA pace',why:'Practice set: https://drive.google.com/file/d/OLD_id-1/view?usp=drivesdk'}]},{id:'cfa-2026-12-06',items:[{kind:'note',text:'CFA pace',why:'Practice set: https://drive.google.com/file/d/NEW_id-2/view?usp=drivesdk'}]},{id:'cfa-2026-12-07',items:[{kind:'note',text:'x',why:'see https://evil.example.com/file/d/x/view'}]});render()")
+    await p.wait_for_timeout(300)
+    href=await ev("(document.querySelector('[data-cfaset] a')||{}).href")
+    ok('cfa: practice-set button opens the newest Drive set',href=='https://drive.google.com/file/d/NEW_id-2/view',href)
+    ok('cfa: button opens in a new tab and is 44 px',await ev("(a=>a.target==='_blank'&&a.getBoundingClientRect().height>=44)(document.querySelector('[data-cfaset] a'))"))
+    await p.screenshot(path='/tmp/claude-0/-home-user-life-dashboard/8a912fcc-9986-53ff-ac39-7f02d28d5e9f/scratchpad/shots2/study-cfa-set.png')
     # tasks
     await tab('tasks')
     ok('tasks: matrix and to-do present',await ev("!!document.querySelector('.matrix')&&!!document.querySelector('form[data-form=todo]')"))

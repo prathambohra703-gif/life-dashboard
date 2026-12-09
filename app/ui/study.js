@@ -303,7 +303,24 @@
       {label:'Days left',value:String(Math.max(0,cd))},
       {label:'Daily target',value:(tg||60)+' min',sub:'last 7 days: '+wk+' min'}
     ]);
-    return row+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
+    return row+cfaSetCard()+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
+  }
+  /* the CFA coach's weekly practice set: newest Drive link in its cfa-* suggestions (only drive.google.com file links) */
+  function cfaSetLink(){
+    var ps=[];try{ps=(typeof XS!=='undefined'&&XS.props)||[]}catch(e){}
+    var best=null;
+    ps.forEach(function(p){if(!/^cfa-\d{4}-\d{2}-\d{2}$/.test(p.id||''))return;
+      (p.items||[]).forEach(function(it){var m=/https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view/.exec(String((it&&it.why)||'')+' '+String((it&&it.text)||''));
+        if(m&&(!best||p.id>best.id))best={id:p.id,url:m[0]}})});
+    return best;
+  }
+  window.STUDY_cfaSet=cfaSetLink;
+  function cfaSetCard(){
+    var b=cfaSetLink();if(!b)return '';
+    var d=b.id.slice(4);
+    return '<section class="card st-pad" data-cfaset><h2>Practice set<small>from the CFA coach, '+esc(dlabel(d))+'</small></h2>'+
+      '<p class="muted" style="font-size:13px;margin:0 0 var(--s3)">15 original questions for this week, answers at the bottom.</p>'+
+      '<a class="btn pri" style="display:inline-flex;align-items:center;min-height:44px;text-decoration:none" href="'+esc(b.url)+'" target="_blank" rel="noopener">Open this week\'s practice set</a></section>';
   }
 
   function viewTasks(){
