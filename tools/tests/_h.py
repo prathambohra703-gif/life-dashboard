@@ -8,7 +8,13 @@ BASE=f'http://localhost:{APP_PORT}/';MOCK=f'http://127.0.0.1:{MOCK_PORT}'
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None
 _srv=http.server.ThreadingHTTPServer(('127.0.0.1',APP_PORT),functools.partial(http.server.SimpleHTTPRequestHandler,directory=ROOT))
 threading.Thread(target=_srv.serve_forever,daemon=True).start()
-seed=json.load(open(os.path.join(TOOLS,'source-export.json')))
+_SRC=os.path.join(TOOLS,'source-export.json')
+if not os.path.exists(_SRC): _SRC=os.path.join(TOOLS,'fixtures','synthetic-export.json')  # cloud checkout: private export is absent
+seed=json.load(open(_SRC))
+def chrome_kw():
+    """Chrome path: CHROME_PATH env, else /usr/bin/google-chrome if present, else Playwright's bundled chromium."""
+    p=os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
+    return {'executable_path':p} if p else {}
 R=[]
 def ok(name,cond,detail=''):
     R.append((name,bool(cond),detail));print(('PASS ' if cond else 'FAIL ')+name+((' — '+str(detail)) if detail and not cond else ''),flush=True)
@@ -26,7 +32,7 @@ _pw=None
 async def launch():
     global _pw
     _pw=await async_playwright().start()
-    return await _pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    return await _pw.chromium.launch(args=['--no-sandbox'],**chrome_kw())
 async def close():
     global _pw
     if _pw: await _pw.stop();_pw=None

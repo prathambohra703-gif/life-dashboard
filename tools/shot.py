@@ -5,11 +5,11 @@ port=int(os.environ.get('PORT','8765'))
 h=functools.partial(http.server.SimpleHTTPRequestHandler,directory=root)
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',port),h);threading.Thread(target=srv.serve_forever,daemon=True).start()
-seed=json.load(open('./tools/source-export.json'))
+seed=json.load(open('./tools/source-export.json' if os.path.exists('./tools/source-export.json') else './tools/fixtures/synthetic-export.json'))
 page_name=os.environ.get('PAGE','index.html')
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await p.chromium.launch(args=['--no-sandbox'],**({'executable_path':_cp} if (_cp:=os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)) else {}))
         for w,hh in ((390,844),(1366,800)):
             c=await b.new_context(viewport={'width':w,'height':hh},device_scale_factor=1,timezone_id='Asia/Kolkata')
             pg=await c.new_page()

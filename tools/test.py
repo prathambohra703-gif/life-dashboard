@@ -3,7 +3,7 @@ from playwright.async_api import async_playwright
 ROOT='./app';PORT=8766;BASE=f'http://localhost:{PORT}/';MOCK='http://127.0.0.1:8790'
 http.server.SimpleHTTPRequestHandler.log_message=lambda *a:None
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',PORT),functools.partial(http.server.SimpleHTTPRequestHandler,directory=ROOT));threading.Thread(target=srv.serve_forever,daemon=True).start()
-seed=json.load(open('./tools/source-export.json'))
+seed=json.load(open('./tools/source-export.json' if os.path.exists('./tools/source-export.json') else './tools/fixtures/synthetic-export.json'))
 R=[]
 def ok(name,cond,detail=''):
     R.append((name,bool(cond),detail));print(('PASS ' if cond else 'FAIL ')+name+((' — '+str(detail)) if detail and not cond else ''))
@@ -19,7 +19,7 @@ async def fresh(b,**kw):
     return c,p
 async def main():
   async with async_playwright() as pw:
-    b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await pw.chromium.launch(args=['--no-sandbox'],**({'executable_path':_cp} if (_cp:=os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)) else {}))
     # ---------- 1 import + verification
     c,p=await fresh(b)
     rep=await p.evaluate("s=>LD.importPayload(s)",seed);await p.wait_for_timeout(500)
