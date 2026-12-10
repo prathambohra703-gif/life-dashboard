@@ -1,0 +1,1629 @@
+{
+ "app": "life-dashboard",
+ "version": 1,
+ "exportedAt": "synthetic-fixture",
+ "cfg": {
+  "limit": 20000,
+  "L_goals": [
+   {
+    "id": "syn-g1",
+    "title": "Sample goal one",
+    "q": "2026-Q4",
+    "pct": 25,
+    "metric": "none",
+    "target": "",
+    "note": ""
+   },
+   {
+    "id": "syn-g2",
+    "title": "Sample goal two",
+    "q": "2026-Q4",
+    "pct": 50,
+    "metric": "none",
+    "target": "",
+    "note": ""
+   }
+  ],
+  "examMode": "off"
+ },
+ "days": {
+  "2026-10-05": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.0,
+   "steps": 6000,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-09": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.1,
+   "steps": 6500,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-13": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.2,
+   "steps": 7000,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-17": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.3,
+   "steps": 7500,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-21": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.4,
+   "steps": 8000,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-25": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.5,
+   "steps": 8500,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-10-29": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.6,
+   "steps": 9000,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-11-02": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.7,
+   "steps": 9500,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  },
+  "2026-11-06": {
+   "wake": "07:30",
+   "bed": "23:30",
+   "weight": 68.8,
+   "steps": 10000,
+   "studyMin": 60,
+   "cfaMin": 30,
+   "mood": 3,
+   "habits": {
+    "mobility": true
+   }
+  }
+ },
+ "entries": [
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-05",
+   "id": "syn-001"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-06",
+   "id": "syn-002"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-07",
+   "id": "syn-003"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-08",
+   "id": "syn-004"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-09",
+   "id": "syn-005"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-10",
+   "id": "syn-006"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-11",
+   "id": "syn-007"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-12",
+   "id": "syn-008"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-13",
+   "id": "syn-009"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-14",
+   "id": "syn-010"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-15",
+   "id": "syn-011"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-16",
+   "id": "syn-012"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-17",
+   "id": "syn-013"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-18",
+   "id": "syn-014"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-19",
+   "id": "syn-015"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-20",
+   "id": "syn-016"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-21",
+   "id": "syn-017"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-22",
+   "id": "syn-018"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-23",
+   "id": "syn-019"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-24",
+   "id": "syn-020"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-25",
+   "id": "syn-021"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-26",
+   "id": "syn-022"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-27",
+   "id": "syn-023"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-28",
+   "id": "syn-024"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-29",
+   "id": "syn-025"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-30",
+   "id": "syn-026"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-31",
+   "id": "syn-027"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-01",
+   "id": "syn-028"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-02",
+   "id": "syn-029"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-03",
+   "id": "syn-030"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-04",
+   "id": "syn-031"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-05",
+   "id": "syn-032"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-06",
+   "id": "syn-033"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-07",
+   "id": "syn-034"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-08",
+   "id": "syn-035"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-11-09",
+   "id": "syn-036"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-05",
+   "id": "syn-037"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-06",
+   "id": "syn-038"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-07",
+   "id": "syn-039"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-08",
+   "id": "syn-040"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-09",
+   "id": "syn-041"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-10",
+   "id": "syn-042"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-11",
+   "id": "syn-043"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-12",
+   "id": "syn-044"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-13",
+   "id": "syn-045"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-14",
+   "id": "syn-046"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-15",
+   "id": "syn-047"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-16",
+   "id": "syn-048"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-17",
+   "id": "syn-049"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-18",
+   "id": "syn-050"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-19",
+   "id": "syn-051"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-20",
+   "id": "syn-052"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-21",
+   "id": "syn-053"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-22",
+   "id": "syn-054"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-23",
+   "id": "syn-055"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-24",
+   "id": "syn-056"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-25",
+   "id": "syn-057"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-26",
+   "id": "syn-058"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-27",
+   "id": "syn-059"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-28",
+   "id": "syn-060"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-29",
+   "id": "syn-061"
+  },
+  {
+   "type": "water",
+   "ml": 250,
+   "date": "2026-10-30",
+   "id": "syn-062"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 1",
+   "date": "2026-10-05",
+   "id": "syn-063"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 2",
+   "date": "2026-10-06",
+   "id": "syn-064"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 3",
+   "date": "2026-10-07",
+   "id": "syn-065"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 4",
+   "date": "2026-10-08",
+   "id": "syn-066"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 5",
+   "date": "2026-10-09",
+   "id": "syn-067"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 6",
+   "date": "2026-10-10",
+   "id": "syn-068"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 7",
+   "date": "2026-10-11",
+   "id": "syn-069"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 8",
+   "date": "2026-10-12",
+   "id": "syn-070"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 9",
+   "date": "2026-10-13",
+   "id": "syn-071"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 10",
+   "date": "2026-10-14",
+   "id": "syn-072"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 11",
+   "date": "2026-10-15",
+   "id": "syn-073"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 12",
+   "date": "2026-10-16",
+   "id": "syn-074"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 13",
+   "date": "2026-10-17",
+   "id": "syn-075"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 14",
+   "date": "2026-10-18",
+   "id": "syn-076"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 15",
+   "date": "2026-10-19",
+   "id": "syn-077"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 16",
+   "date": "2026-10-20",
+   "id": "syn-078"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 17",
+   "date": "2026-10-21",
+   "id": "syn-079"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 18",
+   "date": "2026-10-22",
+   "id": "syn-080"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 19",
+   "date": "2026-10-23",
+   "id": "syn-081"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 20",
+   "date": "2026-10-24",
+   "id": "syn-082"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 21",
+   "date": "2026-10-25",
+   "id": "syn-083"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 22",
+   "date": "2026-10-26",
+   "id": "syn-084"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 23",
+   "date": "2026-10-27",
+   "id": "syn-085"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 24",
+   "date": "2026-10-28",
+   "id": "syn-086"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 25",
+   "date": "2026-10-29",
+   "id": "syn-087"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 26",
+   "date": "2026-10-30",
+   "id": "syn-088"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 27",
+   "date": "2026-10-31",
+   "id": "syn-089"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 28",
+   "date": "2026-11-01",
+   "id": "syn-090"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 29",
+   "date": "2026-11-02",
+   "id": "syn-091"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 30",
+   "date": "2026-11-03",
+   "id": "syn-092"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 31",
+   "date": "2026-11-04",
+   "id": "syn-093"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 32",
+   "date": "2026-11-05",
+   "id": "syn-094"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 33",
+   "date": "2026-11-06",
+   "id": "syn-095"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 34",
+   "date": "2026-11-07",
+   "id": "syn-096"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 35",
+   "date": "2026-11-08",
+   "id": "syn-097"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Bills",
+   "account": "fc",
+   "note": "Sample expense 36",
+   "date": "2026-11-09",
+   "id": "syn-098"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 200,
+   "category": "Food",
+   "account": "km",
+   "note": "Sample expense 37",
+   "date": "2026-10-05",
+   "id": "syn-099"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 300,
+   "category": "Groceries",
+   "account": "cash",
+   "note": "Sample expense 38",
+   "date": "2026-10-06",
+   "id": "syn-100"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 400,
+   "category": "Transport",
+   "account": "fc",
+   "note": "Sample expense 39",
+   "date": "2026-10-07",
+   "id": "syn-101"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 500,
+   "category": "Shopping",
+   "account": "km",
+   "note": "Sample expense 40",
+   "date": "2026-10-08",
+   "id": "syn-102"
+  },
+  {
+   "type": "txn",
+   "kind": "expense",
+   "amount": 100,
+   "category": "Entertainment",
+   "account": "cash",
+   "note": "Sample expense 41",
+   "date": "2026-10-09",
+   "id": "syn-103"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 1",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-05",
+   "id": "syn-104"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 2",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-06",
+   "id": "syn-105"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 3",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-07",
+   "id": "syn-106"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 4",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-08",
+   "id": "syn-107"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 5",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-09",
+   "id": "syn-108"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 6",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-10",
+   "id": "syn-109"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 7",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-11",
+   "id": "syn-110"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 8",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-12",
+   "id": "syn-111"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 9",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-13",
+   "id": "syn-112"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 10",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-14",
+   "id": "syn-113"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 11",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-15",
+   "id": "syn-114"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 12",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-16",
+   "id": "syn-115"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 13",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-17",
+   "id": "syn-116"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 14",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-18",
+   "id": "syn-117"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 15",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-19",
+   "id": "syn-118"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 16",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-20",
+   "id": "syn-119"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 17",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-21",
+   "id": "syn-120"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 18",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-22",
+   "id": "syn-121"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 19",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-23",
+   "id": "syn-122"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 20",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-24",
+   "id": "syn-123"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 21",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-25",
+   "id": "syn-124"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 22",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-26",
+   "id": "syn-125"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 23",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-27",
+   "id": "syn-126"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 24",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-28",
+   "id": "syn-127"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 25",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-29",
+   "id": "syn-128"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 26",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-30",
+   "id": "syn-129"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 27",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-10-31",
+   "id": "syn-130"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 28",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-01",
+   "id": "syn-131"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 29",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-02",
+   "id": "syn-132"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 30",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-03",
+   "id": "syn-133"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 31",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-04",
+   "id": "syn-134"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 32",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-05",
+   "id": "syn-135"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 33",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-06",
+   "id": "syn-136"
+  },
+  {
+   "type": "meal",
+   "name": "Sample meal 34",
+   "portion": "1 plate",
+   "kcal": 500,
+   "p": 25,
+   "c": 60,
+   "f": 15,
+   "date": "2026-11-07",
+   "id": "syn-137"
+  },
+  {
+   "type": "owe",
+   "person": "Wrik",
+   "amount": 100,
+   "note": "Sample split 1",
+   "date": "2026-10-05",
+   "id": "syn-138"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend A",
+   "amount": 200,
+   "note": "Sample split 2",
+   "date": "2026-10-06",
+   "id": "syn-139"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend B",
+   "amount": 300,
+   "note": "Sample split 3",
+   "date": "2026-10-07",
+   "id": "syn-140"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend C",
+   "amount": 100,
+   "note": "Sample split 4",
+   "date": "2026-10-08",
+   "id": "syn-141"
+  },
+  {
+   "type": "owe",
+   "person": "Wrik",
+   "amount": 200,
+   "note": "Sample split 5",
+   "date": "2026-10-09",
+   "id": "syn-142"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend A",
+   "amount": 300,
+   "note": "Sample split 6",
+   "date": "2026-10-10",
+   "id": "syn-143"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend B",
+   "amount": 100,
+   "note": "Sample split 7",
+   "date": "2026-10-11",
+   "id": "syn-144"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend C",
+   "amount": 200,
+   "note": "Sample split 8",
+   "date": "2026-10-12",
+   "id": "syn-145"
+  },
+  {
+   "type": "owe",
+   "person": "Wrik",
+   "amount": 300,
+   "note": "Sample split 9",
+   "date": "2026-10-13",
+   "id": "syn-146"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend A",
+   "amount": 100,
+   "note": "Sample split 10",
+   "date": "2026-10-14",
+   "id": "syn-147"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend B",
+   "amount": 200,
+   "note": "Sample split 11",
+   "date": "2026-10-15",
+   "id": "syn-148"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend C",
+   "amount": 300,
+   "note": "Sample split 12",
+   "date": "2026-10-16",
+   "id": "syn-149"
+  },
+  {
+   "type": "owe",
+   "person": "Wrik",
+   "amount": 100,
+   "note": "Sample split 13",
+   "date": "2026-10-05",
+   "id": "syn-150"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend A",
+   "amount": 200,
+   "note": "Sample split 14",
+   "date": "2026-10-06",
+   "id": "syn-151"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend B",
+   "amount": 300,
+   "note": "Sample split 15",
+   "date": "2026-10-07",
+   "id": "syn-152"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend C",
+   "amount": 100,
+   "note": "Sample split 16",
+   "date": "2026-10-08",
+   "id": "syn-153"
+  },
+  {
+   "type": "owe",
+   "person": "Wrik",
+   "amount": 200,
+   "note": "Sample split 17",
+   "date": "2026-10-09",
+   "id": "syn-154"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend A",
+   "amount": 300,
+   "note": "Sample split 18",
+   "date": "2026-10-10",
+   "id": "syn-155"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend B",
+   "amount": 100,
+   "note": "Sample split 19",
+   "date": "2026-10-11",
+   "id": "syn-156"
+  },
+  {
+   "type": "owe",
+   "person": "Sample Friend C",
+   "amount": 200,
+   "note": "Sample split 20",
+   "date": "2026-10-12",
+   "id": "syn-157"
+  },
+  {
+   "type": "repay",
+   "person": "Sample Friend A",
+   "amount": 100,
+   "date": "2026-10-19",
+   "id": "syn-158"
+  },
+  {
+   "type": "repay",
+   "person": "Sample Friend A",
+   "amount": 100,
+   "date": "2026-10-20",
+   "id": "syn-159"
+  },
+  {
+   "type": "repay",
+   "person": "Sample Friend A",
+   "amount": 100,
+   "date": "2026-10-21",
+   "id": "syn-160"
+  },
+  {
+   "type": "debt",
+   "person": "Sample Friend D",
+   "amount": 200,
+   "note": "Sample debt 1",
+   "date": "2026-10-15",
+   "id": "syn-161"
+  },
+  {
+   "type": "debt",
+   "person": "Sample Friend D",
+   "amount": 200,
+   "note": "Sample debt 2",
+   "date": "2026-10-16",
+   "id": "syn-162"
+  },
+  {
+   "type": "txn",
+   "kind": "transfer",
+   "amount": 1000,
+   "account": "km",
+   "to": "cash",
+   "note": "Sample transfer",
+   "date": "2026-10-25",
+   "id": "syn-163"
+  },
+  {
+   "type": "paid",
+   "person": "Sample Friend B",
+   "amount": 100,
+   "account": "km",
+   "date": "2026-10-27",
+   "id": "syn-164"
+  },
+  {
+   "type": "adjust",
+   "account": "cash",
+   "amount": 50,
+   "date": "2026-10-30",
+   "id": "syn-165"
+  }
+ ],
+ "todos": [
+  {
+   "id": "syn-todo-01",
+   "title": "Sample task 1",
+   "q": "do",
+   "pri": "high",
+   "done": true
+  },
+  {
+   "id": "syn-todo-02",
+   "title": "Sample task 2",
+   "q": "plan",
+   "pri": "med",
+   "done": false
+  },
+  {
+   "id": "syn-todo-03",
+   "title": "Sample task 3",
+   "q": "delegate",
+   "pri": "low",
+   "done": false
+  },
+  {
+   "id": "syn-todo-04",
+   "title": "Sample task 4",
+   "q": "drop",
+   "pri": "low",
+   "done": true
+  },
+  {
+   "id": "syn-todo-05",
+   "title": "Sample task 5",
+   "q": "do",
+   "pri": "high",
+   "done": false
+  },
+  {
+   "id": "syn-todo-06",
+   "title": "Sample task 6",
+   "q": "plan",
+   "pri": "med",
+   "done": false
+  },
+  {
+   "id": "syn-todo-07",
+   "title": "Sample task 7",
+   "q": "delegate",
+   "pri": "low",
+   "done": true
+  },
+  {
+   "id": "syn-todo-08",
+   "title": "Sample task 8",
+   "q": "drop",
+   "pri": "low",
+   "done": false
+  },
+  {
+   "id": "syn-todo-09",
+   "title": "Sample task 9",
+   "q": "do",
+   "pri": "high",
+   "done": false
+  },
+  {
+   "id": "syn-todo-10",
+   "title": "Sample task 10",
+   "q": "plan",
+   "pri": "med",
+   "done": true
+  },
+  {
+   "id": "syn-todo-11",
+   "title": "Sample task 11",
+   "q": "delegate",
+   "pri": "low",
+   "done": false
+  },
+  {
+   "id": "syn-todo-12",
+   "title": "Sample task 12",
+   "q": "drop",
+   "pri": "low",
+   "done": false
+  }
+ ],
+ "academics": {
+  "lbm-int": {
+   "done": true
+  },
+  "ma-ts": {
+   "done": true
+  },
+  "ma-sat": {
+   "done": true
+  },
+  "sec-ddr": {
+   "done": true
+  },
+  "adm-cs": {
+   "done": true
+  },
+  "ma-da": {
+   "done": true
+  },
+  "adm-pod": {
+   "done": true
+  }
+ },
+ "photos": []
+}

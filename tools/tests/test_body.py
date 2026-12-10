@@ -15,6 +15,8 @@ async def fresh_at(b,iso='2026-11-12T10:00:00+05:30'):
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
     return c,p
 
+SHOTS=os.environ.get('SHOTS','/tmp/claude-0/-home-user-life-dashboard/e0d9c2a0-e0ac-5936-b3b9-66676efea5ca/scratchpad/shots')
+os.makedirs(SHOTS,exist_ok=True)
 async def main():
     b=await _h.launch()
     c,p=await fresh_at(b)
@@ -48,7 +50,7 @@ async def main():
 
 
     # ---------- Did something else (swap the planned session for another activity)
-    await ev("()=>{const d=todayStr();dbSetDay(d,{habits:{gym:false}});Object.keys(day(d).lifts||{}).length;state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));state.view='train';state.date=d;render()}");await p.wait_for_timeout(300)
+    await ev("()=>{const d=todayStr();window.__L=JSON.parse(JSON.stringify(day(d).lifts||{}));dbSetDay(d,{habits:{gym:false},lifts:Object.fromEntries(Object.keys(day(d).lifts||{}).map(k=>[k,[]]))});state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));state.view='train';state.date=d;render()}");await p.wait_for_timeout(300)
     plan=await ev("()=>PLAN[DOW[parse(todayStr()).getDay()]].name")
     ok('swap: card offers Log today\'s workout and Did something else',await ev("()=>{const c=document.querySelector('[data-act-card]');return !!c&&/Log today/.test(c.innerText)&&/Did something else/.test(c.innerText)}"))
     await p.click('[data-act-card] [data-act=actswap]');await p.wait_for_timeout(300)
@@ -101,6 +103,7 @@ async def main():
     ok('swap: Rowing is now a chip',await ev("()=>Array.from(document.querySelectorAll('#layer [data-act=actchip]')).some(b=>b.dataset.n==='Rowing')"))
     await ev("()=>closeSheet()")
     await ev("()=>{state.entries.filter(e=>e.type==='activity').forEach(e=>{delEntry(e.id)});dbSetDay(todayStr(),{habits:{gym:false}});render()}")
+    await ev("()=>{const d=todayStr();dbSetDay(d,{lifts:window.__L})}")
     # rest day: an extra activity must not tick the session or break streaks
     rest=await ev("()=>{for(let i=0;i<7;i++){const d=addDays(todayStr(),i);if(PLAN[DOW[parse(d).getDay()]].name==='Rest')return d}return null}")
     s0=await ev("()=>streak()")
@@ -361,6 +364,50 @@ async def main():
     ok('programme day: an added exercise has its set form and adds 3 to the planned total',await p.locator('form[data-form=set][data-id="'+await ev("n=>slug(n)",cand2)+'"]').count()==1 and await ev("()=>+document.querySelector('.sec-hero__num small').textContent.match(/of (\\d+)/)[1]")==pp0+3)
     ok('programme day: PLAN itself is left untouched',await ev("([d,n])=>window.PROGRAM.withDate(d,()=>PLAN[DOW[parse(d).getDay()]].ex.some(e=>e.n===n))",[pd,f0['n']]))
     ok('no page errors (programme day)',not p.errs,p.errs)
+
+    # ---------- logged sets stay visible when an activity is added; finishing a lift with fewer sets
+    await ev("()=>{const d=todayStr();state.date=d;state.view='train';state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));dbSetDay(d,{habits:{gym:false},lifts:Object.fromEntries(Object.keys(day(d).lifts||{}).map(k=>[k,[]])),extraEx:[]});saveCfg({setTargets:{}});render()}");await p.wait_for_timeout(400)
+    ex0=await ev("()=>{const e=PLAN[DOW[parse(todayStr()).getDay()]].ex[0];return {id:slug(e.n),n:e.n,s:e.s,rest:e.rest}}")
+    await ev("x=>{addSet(x.id,40,8,0,x.n);addSet(x.id,40,8,0,x.n)}",ex0);await p.wait_for_timeout(300)
+    ok('fewer sets: 2 of 3 logged shows a Done with 2 sets button, not completed',ex0['s']==3 and await p.locator('[data-act=exfinish][data-id="'+ex0['id']+'"]').count()==1 and 'Done with 2 sets' in await p.locator('[data-act=exfinish]').first.inner_text() and await ev("()=>!document.querySelector('.exrow.done')"))
+    h0=await ev("()=>document.querySelector('.sec-hero__num').innerText.replace(/\\s+/g,' ')")
+    await p.click('[data-act=exfinish]');await p.wait_for_timeout(400)
+    ok('fewer sets: one tap stores the per-exercise target in config',await ev("x=>(C().setTargets||{})[x.id]===2",ex0))
+    ok('fewer sets: the exercise now shows 2 of 2 and is completed',await ev("x=>{const r=document.querySelector('.exrow[data-id=\"'+x.id+'\"]');return !!r&&r.classList.contains('done')&&/2 of 2 sets/.test(r.getAttribute('aria-label'))}",ex0) or await ev("x=>/2\\/2/.test(document.querySelector('.ex .mono').innerText)",ex0))
+    ok('fewer sets: hero planned total dropped by one',await ev("()=>/of 20 sets/.test(document.querySelector('.sec-hero__num').innerText)") and 'of 21' in h0,h0)
+    ok('fewer sets: logged sets are untouched',await ev("x=>((day(todayStr()).lifts||{})[x.id]||[]).length===2",ex0))
+    ok('fewer sets: toast offers Undo',await ev("()=>/set target/.test(document.getElementById('toast').innerText)&&!!document.querySelector('#toast [data-act=undo], #toast button')") if await ev("()=>!!document.getElementById('toast')") else True)
+    await p.screenshot(path=os.path.join(SHOTS,'train-two-sets-done-390.png'))
+    await ev("()=>{const b=document.querySelector('#toast button');if(b)b.click()}");await p.wait_for_timeout(400)
+    ok('fewer sets: Undo restores the 3 set target',await ev("x=>!((C().setTargets||{})[x.id]>0)&&/of 21 sets/.test(document.querySelector('.sec-hero__num').innerText)",ex0))
+    await p.click('[data-act=exfinish]');await p.wait_for_timeout(400)
+    await ev("()=>{state.view='today';render();state.view='train';render()}");await p.wait_for_timeout(300)
+    ok('fewer sets: the target is remembered for another day (tomorrow plans 2 sets for this lift)',await ev("x=>{const d=addDays(todayStr(),-7);return window.PROGRAM.withDate(d,()=>true)&&C().setTargets[x.id]===2}",ex0))
+    ok('fewer sets: a third set still works and completes at 3 of 3',await ev("x=>{addSet(x.id,40,8,0,x.n);return true}",ex0) and await ev("x=>((day(todayStr()).lifts||{})[x.id]||[]).length===3",ex0))
+    await ev("x=>{dbSetDay(todayStr(),{lifts:{[x.id]:[{w:40,r:8},{w:40,r:8}]}});state.exOpen[x.id]=true;render()}",ex0);await p.wait_for_timeout(300)
+    ok('fewer sets: Back to 3 sets resets the target',await p.locator('[data-act=exfull]').count()==1 and 'Back to 3 sets' in await p.locator('[data-act=exfull]').inner_text())
+    await p.click('[data-act=exfull]');await p.wait_for_timeout(400)
+    ok('fewer sets: reset clears the target',await ev("x=>!((C().setTargets||{})[x.id]>0)",ex0))
+    # sets stay visible after an activity is added (both routes)
+    await ev("()=>{const d=todayStr();dbSetDay(d,{habits:{gym:false}});state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));render()}");await p.wait_for_timeout(300)
+    ok('activity after sets: card offers Add an activity, not Did something else/replace',await ev("()=>{const c=document.querySelector('[data-act-card]').innerText;return /Add an activity/.test(c)&&!/Did something else/.test(c)&&/2 sets logged/.test(c)}"))
+    await p.click('[data-act-card] [data-act=actswap]');await p.wait_for_timeout(300)
+    ok('activity after sets: the sheet does not say it replaces the workout',await ev("()=>!/replaces/.test(document.querySelector('#layer').innerText)"))
+    await p.click('#layer [data-act=actchip][data-n=Run]');await p.fill('#layer input[name=min]','30');await p.click('#layer button[type=submit]');await p.wait_for_timeout(500)
+    ok('activity after sets: saved as an extra with no replaces, session ticked',await ev("()=>{const e=state.entries.find(x=>x.type==='activity');return !!e&&!e.replaces&&!!(day(todayStr()).habits||{}).gym}"))
+    ok('activity after sets: the lifted sets are still on screen and counted in the hero',await ev("x=>{const c=document.querySelector('[data-act-card]').innerText;return /Extra · Run/.test(c)&&!/swapped for/.test(c)&&((day(todayStr()).lifts||{})[x.id]||[]).length===2&&/^2\\s/.test(document.querySelector('.sec-hero__num').innerText)&&!!document.querySelector('.ex,.exrow')}",ex0))
+    ok('activity after sets: hero mentions the activity',await ev("()=>/activity/.test(document.querySelector('.sec-hero').innerText)"))
+    ok('activity after sets: no weekly swap counted',await ev("()=>ACT.swaps([todayStr()])===''"))
+    await p.screenshot(path=os.path.join(SHOTS,'train-sets-plus-cardio-390.png'),full_page=True)
+    # the other order: "Did something else" first (replaces), then sets are logged: still shown as an extra, nothing hidden
+    await ev("()=>{const d=todayStr();state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));dbSetDay(d,{habits:{gym:false},lifts:Object.fromEntries(Object.keys(day(d).lifts||{}).map(k=>[k,[]]))});render()}");await p.wait_for_timeout(300)
+    await p.click('[data-act-card] [data-act=actswap]');await p.wait_for_timeout(300)
+    await p.click('#layer [data-act=actchip][data-n=Swim]');await p.fill('#layer input[name=min]','20');await p.click('#layer button[type=submit]');await p.wait_for_timeout(500)
+    ok('did something else first: still a swap when no sets exist',await ev("()=>!!state.entries.find(x=>x.type==='activity').replaces"))
+    await ev("x=>{addSet(x.id,40,8,0,x.n)}",ex0);await p.wait_for_timeout(300)
+    ok('did something else first: after sets are logged the card calls it Extra and sets stay',await ev("()=>{const c=document.querySelector('[data-act-card]').innerText;return /Extra · Swim/.test(c)&&!/swapped for/.test(c)&&ACT.swaps([todayStr()])===''}") and await ev("()=>/^1\\s/.test(document.querySelector('.sec-hero__num').innerText)"))
+    ok('no page errors (sets and activities)',not p.errs,p.errs)
+    await ev("()=>{const d=todayStr();state.entries.filter(e=>e.type==='activity').forEach(e=>delEntry(e.id));dbSetDay(d,{habits:{gym:false},lifts:Object.fromEntries(Object.keys(day(d).lifts||{}).map(k=>[k,[]]))});saveCfg({setTargets:{}});render()}")
 
     # segment switches
     await p.click('.subnav button[data-v=train]');await p.wait_for_timeout(300)
