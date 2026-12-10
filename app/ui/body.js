@@ -74,9 +74,15 @@
     return true;
   }
   document.addEventListener('click',ev=>{
-    const t=ev.target.closest&&ev.target.closest('[data-act="bodylib"],[data-act="exadd"],[data-act="exswap"],[data-act="exuse"],[data-act="exunswap"],[data-act="exremove"],[data-act="bodycue"]');if(!t)return;
+    const t=ev.target.closest&&ev.target.closest('[data-act="bodylib"],[data-act="exadd"],[data-act="exswap"],[data-act="exuse"],[data-act="exunswap"],[data-act="exremove"],[data-act="bodycue"],[data-act="exfinish"],[data-act="exfull"]');if(!t)return;
     ev.preventDefault();ev.stopPropagation();
     const a=t.dataset.act,d=state.date;
+    if(a==='exfinish'||a==='exfull'){
+      const id=t.dataset.id,prevT={...(C().setTargets||{})},n=a==='exfinish'?Math.max(1,+t.dataset.n||1):0;
+      saveCfg({setTargets:{...prevT,[id]:n}});
+      toast(n?(exName(id)||id)+' done with '+n+' set'+(n===1?'':'s')+'. That is its set target now.':'Back to the planned sets',{undo:()=>saveCfg({setTargets:{...prevT,[id]:+prevT[id]||0}})});
+      return;
+    }
     if(a==='bodylib'||a==='exadd'){libSheet('add');return}
     if(a==='exswap'){libSheet('swap',t.dataset.id);return}
     if(a==='exuse'){const L=state.lib;if(exAdd(L.d||d,t.dataset.n,L.mode==='swap'?L.planned:''))closeSheet();return}
@@ -123,6 +129,11 @@
     Array.from(card.querySelectorAll('.exrow,.ex')).forEach(el=>{
       const id=idOf(el),i=info[id];if(!i)return;
       const hide=el.classList.contains('ex')?el.querySelector('[data-act="exopen"][data-v="0"]'):null;
+      if(hide){
+        const pe=(PLAN[DOW[parse(d).getDay()]].ex||[]).find(x=>slug(x.n)===id),n=((day(d).lifts||{})[id]||[]).length;
+        if(pe&&n>=1&&n<pe.s)hide.insertAdjacentHTML('beforebegin','<button class="btn sm" data-act="exfinish" data-id="'+esc(id)+'" data-n="'+n+'" aria-label="Finish '+esc(pe.n)+' with '+n+' set'+(n===1?'':'s')+'">Done with '+n+' set'+(n===1?'':'s')+'</button>');
+        else if(pe&&pe.s0>pe.s)hide.insertAdjacentHTML('beforebegin','<button class="btn sm ghost" data-act="exfull" data-id="'+esc(id)+'" aria-label="Back to '+pe.s0+' sets for '+esc(pe.n)+'">Back to '+pe.s0+' sets</button>');
+      }
       if(hide&&i.k==='plan')hide.insertAdjacentHTML('beforebegin','<button class="btn sm ghost" data-act="exswap" data-id="'+esc(id)+'" aria-label="Swap '+esc((plan0.ex.find(e=>slug(e.n)===id)||{}).n||id)+'">Swap</button>');
       if(hide&&i.k==='extra')hide.insertAdjacentHTML('beforebegin','<button class="btn sm ghost" data-act="exremove" data-id="'+esc(id)+'" aria-label="Remove '+esc(exName(id)||id)+'">Remove</button>');
       if(i.k==='repl')el.insertAdjacentHTML('beforebegin','<div class="swapnote"><span>'+esc(i.pn)+' → swapped for '+esc(i.n)+'</span><button class="btn sm ghost" data-act="exunswap" data-id="'+esc(i.p)+'">Undo swap</button></div>');
@@ -133,10 +144,15 @@
   /* render with today's swaps and extras laid into PLAN for the duration of the call (PLAN itself is never changed for good) */
   function withExtras(d,fn){
     const run=()=>{
-      const key=DOW[parse(d).getDay()],orig=PLAN[key],list=exDay(d),oex=orig.ex||[];
-      if(!list.length)return fn(orig);
+      const key=DOW[parse(d).getDay()],orig=PLAN[key],list=exDay(d),oex=orig.ex||[],tg=C().setTargets||{};
+      if(!list.length&&!Object.keys(tg).some(k=>+tg[k]>0))return fn(orig);
       const ex=oex.map(e=>{const r=list.find(x=>x.replaces===slug(e.n));return r?{...e,n:r.n}:e});
       list.filter(x=>!x.replaces||!oex.some(e=>slug(e.n)===x.replaces)).forEach(x=>ex.push({n:x.n,s:3,r:'8–12',rest:90,rir:'1–2'}));
+      /* his own set target for a lift (set with "Done with N sets") only ever lowers the plan, and never below the sets already logged that day */
+      ex.forEach((x,i)=>{
+        const id=slug(x.n),t=Math.round(+tg[id]),e=ex[i]={...x,s0:x.s};
+        if(t>=1&&t<e.s)e.s=Math.min(e.s,Math.max(t,((day(d).lifts||{})[id]||[]).length));
+      });
       PLAN[key]={...orig,ex};
       try{return fn(orig)}finally{PLAN[key]=orig}
     };
@@ -188,6 +204,7 @@
     return Math.round(m*f*actWeight()*(+min||0)/60);
   }
   function actPlan(d){let pl=null;const k=DOW[parse(d).getDay()];try{pl=(window.PROGRAM&&PROGRAM.withDate)?PROGRAM.withDate(d,()=>PLAN[k]):PLAN[k]}catch(e){pl=PLAN[k]}return pl||PLAN[k]}
+  const liftsOn=d=>Object.values(day(d).lifts||{}).reduce((a,x)=>a+((x||[]).length),0);
   const actList=d=>entriesOn(d,'activity').sort((a,b)=>(a.ts||0)-(b.ts||0));
   function actTotals(d){const L=actList(d);return {n:L.length,min:sum(L,e=>+e.min||0),sec:sum(L,actSec),km:sum(L,e=>+e.km||0),kcal:sum(L,e=>+e.kcal||0)}}
   const actSec=e=>e&&e.sec>=0&&e.sec!=null&&e.sec!==''?Math.round(+e.sec):Math.round((+(e&&e.min)||0)*60);
@@ -207,7 +224,7 @@
     const e={type:'activity',date:d,name:o.name,min:o.min,sec:o.sec};
     if(o.km>0)e.km=o.km;if(o.intensity)e.intensity=o.intensity;if(o.note)e.note=o.note;
     if(o.kcal>0)e.kcal=o.kcal;else{e.kcal=actEstimate(o.name,o.min,o.intensity);e.kcalEst=true}
-    if(!rest&&!extra&&!gym&&!actList(d).length)e.replaces=pl.name;
+    if(!rest&&!extra&&!gym&&!actList(d).length&&!liftsOn(d))e.replaces=pl.name;
     if(tick){e.tick=true;dbSetDay(d,{habits:{gym:true}})}
     return addEntry(e);
   }
@@ -217,23 +234,24 @@
     if(e.tick&&!actList(e.date).some(x=>x.tick))dbSetDay(e.date,{habits:{gym:false}});
   }
   function actSwaps(ds){
-    const L=[];ds.forEach(d=>actList(d).forEach(e=>{if(e.replaces)L.push(e.name)}));
+    const L=[];ds.forEach(d=>actList(d).forEach(e=>{if(e.replaces&&!liftsOn(d))L.push(e.name)}));
     const u=[];L.forEach(n=>{if(!u.some(x=>actEq(x,n)))u.push(n)});
     return L.length?L.length+(L.length===1?' swap':' swaps')+' this week: '+u.join(', '):'';
   }
   window.ACT={dur:actDur,pace:actPace,estimate:actEstimate,list:actList,totals:actTotals,swaps:actSwaps,names:actNames};
 
   function swapCard(d,plan,rest){
-    const L=actList(d),tt=actTotals(d);
+    const L=actList(d),tt=actTotals(d),sw=liftsOn(d)>0?0:1;   // sets already logged: an activity is an extra, never a swap
     const btn=(a,l,cls,x)=>'<button class="btn '+(cls||'')+'" data-act="'+a+'"'+(x||'')+'>'+l+'</button>';
     let o='<section class="card act-card" data-act-card="1">';
     if(!L.length){
       if(rest)return o+'<h2>Rest day</h2><p class="muted" style="margin:0 0 12px;font-size:14px">Did something anyway? A walk, a swim, a game. Log it here.</p><div class="row wrap">'+btn('actswap','Add an activity','',' data-extra="1"')+'</div></section>';
+      if(!sw)return o+'<h2>'+esc(plan.name)+'<small>'+liftsOn(d)+' sets logged</small></h2><div class="row wrap">'+btn('actswap','Add an activity','',' data-extra="1"')+'</div></section>';
       return o+'<h2>'+esc(plan.name)+'<small>planned for '+(d===todayStr()?'today':esc(dlabel(d)))+'</small></h2><div class="row wrap">'+btn('actlog','Log today’s workout','pri')+btn('actswap','Did something else')+'</div></section>';
     }
-    o+='<h2>'+(rest?'Rest day':esc(plan.name))+'<small>'+(L.some(e=>e.replaces)?'swapped':'activity')+'</small></h2><div class="list">';
+    o+='<h2>'+(rest?'Rest day':esc(plan.name))+'<small>'+(sw&&L.some(e=>e.replaces)?'swapped':'activity')+'</small></h2><div class="list">';
     L.forEach(e=>{
-      const t=(e.replaces?esc(e.replaces)+' → swapped for '+actText(e):'Extra · '+actText(e))+(e.src==='fitbit'?' <span class="pill" data-tag="fitbit" style="margin-left:6px;padding:2px 8px">Fitbit</span>':'');
+      const t=(e.replaces&&sw?esc(e.replaces)+' → swapped for '+actText(e):'Extra · '+actText(e))+(e.src==='fitbit'?' <span class="pill" data-tag="fitbit" style="margin-left:6px;padding:2px 8px">Fitbit</span>':'');
       o+='<div class="li" style="display:block"><div style="font-weight:600;overflow-wrap:anywhere">'+t+'</div>'+
         '<div class="muted" style="font-size:12px;margin:2px 0 8px">'+(e.kcal?(e.kcalEst?'about ':'')+Math.round(e.kcal)+' kcal':'')+(e.intensity?(e.kcal?' · ':'')+esc(e.intensity):'')+(e.note?' · '+esc(e.note):'')+'</div>'+
         '<div class="row wrap">'+btn('actedit','Edit','sm',' data-id="'+esc(e.id)+'"')+btn('actundo','Undo','sm',' data-id="'+esc(e.id)+'"')+'</div></div>';
@@ -282,12 +300,12 @@
     const t=ev.target.closest&&ev.target.closest('[data-act="actswap"],[data-act="actlog"],[data-act="actchip"],[data-act="actint"],[data-act="actedit"],[data-act="actundo"]');if(!t)return;
     ev.preventDefault();ev.stopPropagation();
     const a=t.dataset.act,d=state.date;
-    if(a==='actswap'){actSheet(d,null,!!t.dataset.extra);return}
+    if(a==='actswap'){actSheet(d,null,!!t.dataset.extra||liftsOn(d)>0);return}
     if(a==='actlog'){
       const h=Array.from(document.querySelectorAll('#app section.card h2')).find(x=>/^(Exercises|Cardio log)/.test(x.textContent.trim()));
       if(h)h.scrollIntoView({behavior:'smooth',block:'start'});else toast('Mark the session done above when you finish');return;
     }
-    if(a==='actedit'){const e=state.entries.find(x=>x.id===t.dataset.id);if(e)actSheet(e.date,e,!e.replaces);return}
+    if(a==='actedit'){const e=state.entries.find(x=>x.id===t.dataset.id);if(e)actSheet(e.date,e,!e.replaces||liftsOn(e.date)>0);return}
     if(a==='actundo'){const e=state.entries.find(x=>x.id===t.dataset.id);actUndo(t.dataset.id);toast(e?e.name+' removed':'Removed');return}
     const f=t.closest('form');if(!f)return;
     if(a==='actchip'){
@@ -338,6 +356,7 @@
     const chips=[{text:rest?'Rest':plan.min+' min',tone:'acc'}];
     if(d!==todayStr())chips.push(dlabel(d));
     if(gymDone&&!rest)chips.push({text:'Session done',tone:'good'});
+    { const a0=actTotals(d); if(a0.n&&logged>0)chips.push('+ '+actLong(a0.sec)+' activity'); }
     const hero=secHero({scene:'gym',eyebrow:'Train · '+(prog?(wk===PROGRAM.maintWeek?'Maintenance week':'Week '+wk+(wk<=PROGRAM.weeks?' of '+PROGRAM.weeks:'')):'Week '+wk+' of '+cfg.planWeeks),title:rest?'Rest day':plan.name,
       number:planned>0?String(logged):'',unit:planned>0?'of '+planned+' sets':'',sub:sub,chips:chips,
       actions:rest?[]:['<button class="btn '+(gymDone?'':'pri')+'" data-act="habit" data-key="gym">'+(gymDone?'Session marked done':'Mark session done')+'</button>']});
