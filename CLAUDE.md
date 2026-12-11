@@ -5,9 +5,10 @@ Read `HANDOFF.md` and `ORIGINAL_BRIEF.md` before doing anything.
 ## Who you are working for
 Pratham is a law student, not a developer. Every step he must do himself has to be copy-paste simple, with exact button names. Keep replies short and clean: short paragraphs, no dense nested lists. He has repeatedly said responses feel cluttered.
 
-## Model roles
-- Planning, architecture, design decisions, reviews and anything touching data safety: **Fable 5.2** (the main session).
-- Implementation, tests, refactors, screenshots, asset work: delegate to subagents. Use **Opus** for hard or cross-cutting code (sync, merge, SQL, reminders, importer) and **Sonnet** for well-specified, bounded tasks (UI screens, styling, test writing, docs). Fable decides which per task, writes each task with exact files, acceptance checks and constraints, and reviews the result before accepting it.
+## Model roles (his standing rule, 10 Dec 2026, for every task)
+- **Opus plans only.** When he gives a prompt, the main session (Opus) reads and understands it, then writes the plan: exact files, steps, acceptance checks and constraints.
+- **Sonnet executes.** Every piece of implementation (code, tests, screenshots, assets, docs) is done by Sonnet subagents following Opus's plan. Opus does not do the build work itself.
+- **Opus reviews only when he asks for a review** ("also review it"). Without that request, Opus still runs the required tests and looks at screenshots before saying done (hard rule 7).
 - Run independent tasks in parallel; never let two agents edit the same file at once.
 
 ## Think before following (his standing rule, 7 Dec 2026)
