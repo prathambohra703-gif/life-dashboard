@@ -91,18 +91,24 @@ async def main():
     ok('body: a day with no steps shows a dash, never 0',await ev("()=>{const t=document.querySelector('[data-bd=recovery]');return !t||/^steps\\s*–/i.test(t.querySelector('.fgrid').children[0].innerText)}"),rc)
     await ev("()=>{state.date=todayStr();state.view='train';render()}")
 
-    # ---------- repeat syncs: highest steps, first restHR/activeKcal kept, longest sleep kept
+    # ---------- repeat syncs: highest steps, first restHR/activeKcal kept, latest sleep (>=30) wins
     d5=await ev("n=>addDays(todayStr(),-n)",12)
     post(tok,{'date':d5,'steps':3000,'restHR':60,'activeKcal':100,'sleepMin':400});await ev("LD.sync()");await p.wait_for_timeout(500)
     code,r=post(tok,{'date':d5,'steps':9000,'restHR':55,'activeKcal':900,'sleepMin':300});await ev("LD.sync()");await p.wait_for_timeout(500)
     x=await ev("d=>{const x=state.days[d];return [x.steps,x.restHR,x.activeKcal,x.sleepMin]}",d5)
-    ok('repeat sync: highest steps wins (9000), first restHR, activeKcal kept; shorter sleep ignored',code==200 and x==[9000,60,100,400],(code,x))
+    ok('repeat sync: highest steps wins (9000), first restHR, activeKcal kept; a later, shorter sleep replaces',code==200 and x==[9000,60,100,300],(code,x))
     d6=await ev("n=>addDays(todayStr(),-n)",13)
     post(tok,{'date':d6,'steps':5000});await ev("LD.sync()");await p.wait_for_timeout(500)
     post(tok,{'date':d6,'steps':4000});await ev("LD.sync()");await p.wait_for_timeout(500)
     ok('repeat sync: a lower steps count does not reduce it',await ev("d=>state.days[d].steps",d6)==5000)
     post(tok,{'date':d5,'sleepMin':450});await ev("LD.sync()");await p.wait_for_timeout(500)
     ok('repeat sync: a longer sleep replaces',await ev("d=>state.days[d].sleepMin",d5)==450)
+    code,r=post(tok,{'date':d5,'sleepMin':0});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('repeat sync: sleep 0 (run before he wakes) does not overwrite',code==200 and await ev("d=>state.days[d].sleepMin",d5)==450,(code,r))
+    post(tok,{'date':d5,'sleepMin':29});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('repeat sync: sleep under 30 does not overwrite',await ev("d=>state.days[d].sleepMin",d5)==450)
+    post(tok,{'date':d5,'sleepMin':30});await ev("LD.sync()");await p.wait_for_timeout(500)
+    ok('repeat sync: sleep of exactly 30 replaces',await ev("d=>state.days[d].sleepMin",d5)==30)
 
     # ---------- live steps today: stepsToday raises today's count, a lower value never reduces it, yesterday's rolling number is ignored
     ys=await ev("d=>state.days[d].steps",y)
