@@ -25,6 +25,14 @@ async def seed9(p):
         agent('cfa',100),agent('outlook',130,summary='Read 4 mails'),agent('health',1),agent('night',10),agent('sunday',20),agent('nova-sync',4,summary='Checked 3 things')]
     await p.evaluate("()=>{"+';'.join(js)+"}");await p.wait_for_timeout(600)
 
+
+CHROME='Claude in Chrome not connected'
+async def seed_v2(p,night=True):
+    js=[agent('fitbit',3),agent('lawfeed',2,ok=False,summary='Law scout failed: '+CHROME),agent('outlook',1,ok=False,summary='Outlook not reachable: '+CHROME),
+        agent('cfa',300,summary='Plan sent'),agent('paper',4),agent('nova-sync',2,ok=False,summary='Something odd happened')]
+    if night:js.append("LD.write('meta','night-2026-11-30',{at:Date.now()-36e5,status:'running',summary:''})")
+    await p.evaluate("()=>{"+';'.join(js)+"}");await p.wait_for_timeout(600)
+
 async def main():
     b=await _h.launch()
     c,p=await fresh_at(b);ev=p.evaluate
@@ -35,7 +43,7 @@ async def main():
     await seed9(p)
     # worked 5 (fitbit, paper, health, night, sunday? 20h ok), nova ok; bad lawfeed; quiet cfa(100h<240 ok), outlook 130h quiet
     txt=await ev("document.querySelector('#villagecard [data-vl-sum]').textContent")
-    ok('card counts',txt=='9 agents · 2 need a look',txt)
+    ok('card names the agent that needs me',txt=='Law feed needs you',txt)
     await p.screenshot(path=SHOTS+'village-today-card.png')
     await p.click('#villagecard [data-vl=open]');await p.wait_for_timeout(400)
     ok('village opens with scene',await ev("!!document.querySelector('#layer .vl svg.vl-art')"))
@@ -75,9 +83,50 @@ async def main():
     await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(300)
     await p.screenshot(path=SHOTS+'village-1280-dark.png')
     await c.close()
+    # ---- v2: motion, fixes, lantern, card line ----
+    c,p=await fresh_at(b);ev=p.evaluate;await seed_v2(p)
+    txt=await ev("document.querySelector('#villagecard [data-vl-sum]').textContent")
+    ok('card names bad agents in plain words',txt=='Law feed, Outlook and Nova Sync need you',txt)
+    await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(400)
+    ok('ok characters walk (animation + distance)',await ev("(()=>{const e=document.querySelector('#layer .vl-ch[data-k=fitbit] .vl-walk');if(!e)return false;const s=getComputedStyle(e);return s.animationName==='vl-walk'&&parseFloat(s.animationDuration)>=12&&e.style.getPropertyValue('--d').endsWith('cqw')})()"))
+    ok('walkers differ in speed or phase',await ev("(()=>{const a=[...document.querySelectorAll('#layer .vl-walk')].map(e=>e.style.cssText);return a.length>=2&&new Set(a).size===a.length})()"))
+    ok('walking changes position over time',await ev("new Promise(r=>{const e=document.querySelector('#layer .vl-ch[data-k=fitbit] .vl-walk');const a=e.getBoundingClientRect().left;setTimeout(()=>r(Math.abs(e.getBoundingClientRect().left-a)>0.3),2500)})"))
+    ok('bad stays put, shows flag',await ev("(()=>{const b=document.querySelector('#layer .vl-ch[data-k=outlook]');return !b.querySelector('.vl-walk')&&!!b.querySelector('.vl-flag')&&getComputedStyle(b.querySelector('.vl-flag')).animationName==='vl-flag'})()"))
+    ok('quiet shows z, rest/ok do not',await ev("(()=>{const q=document.querySelector('#layer .vl-ch[data-k=cfa]');return !!q.querySelector('.vl-z')&&getComputedStyle(q.querySelector('.vl-z')).animationName==='vl-z'&&!document.querySelector('#layer .vl-ch[data-k=fitbit] .vl-z')})()"))
+    ok('lantern only on night shift, flickering',await ev("(()=>{const n=document.querySelector('#layer .vl-ch[data-k=night]');return !!n&&!!n.querySelector('.vl-flick')&&getComputedStyle(n.querySelector('.vl-flick')).animationName==='vl-flick'&&document.querySelectorAll('#layer .vl-flick').length>0&&!document.querySelector('#layer .vl-ch[data-k=fitbit] .vl-flick')})()"))
+    ok('night shift appears with no agent-night record',await ev("!!LD.list('meta').length&&!LD.get('meta','agent-night')&&!!document.querySelector('#layer .vl-row[data-k=night]')"))
+    await p.screenshot(path=SHOTS+'village-v2-night-or-day.png')
+    await p.click('#layer .vl-ch[data-k=night]');await p.wait_for_timeout(300)
+    ok('night sheet says Working right now',await ev("(document.querySelector('#layer [data-vl-working]')||{}).textContent")=='Working right now')
+    await p.click('#layer [data-vl=open]');await p.wait_for_timeout(300)
+    await p.click('#layer .vl-ch[data-k=lawfeed]');await p.wait_for_timeout(300)
+    ok('chrome failure gets the chrome fix',await ev("(document.querySelector('#layer [data-vl-fix]')||{}).textContent")=='What to do: On your Mac, open Chrome and turn on the Claude in Chrome extension, then leave the Mac awake.')
+    await p.click('#layer [data-vl=open]');await p.wait_for_timeout(300)
+    await p.click('#layer .vl-ch[data-k=nova-sync]');await p.wait_for_timeout(300)
+    ok('unknown failure says ask Claude',await ev("(document.querySelector('#layer [data-vl-fix]')||{}).textContent")=='What to do: Ask Claude to look at the Nova Sync agent.')
+    await p.click('#layer [data-vl=open]');await p.wait_for_timeout(300)
+    await p.click('#layer .vl-ch[data-k=cfa]');await p.wait_for_timeout(300)
+    ok('quiet fix names the last run',await ev("/^What to do: It has not run since \\w{3} \\d+ \\w{3}\\. Ask Claude to check its schedule\\.$/.test((document.querySelector('#layer [data-vl-fix]')||{}).textContent)"))
+    await p.click('#layer [data-vl=open]');await p.wait_for_timeout(300)
+    await p.click('#layer .vl-ch[data-k=fitbit]');await p.wait_for_timeout(300)
+    ok('ok agent sheet has no What to do',not await ev("!!document.querySelector('#layer [data-vl-fix]')"))
+    ok('v2 no page errors',not p.errs,p.errs);await c.close()
+    # a finished night does not light the lantern
+    c,p=await fresh_at(b);await seed_v2(p,night=False)
+    await p.evaluate("LD.write('meta','night-2026-11-30',{at:Date.now(),status:'done',summary:'ok'})");await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(300)
+    ok('done night: no lantern, no night character',await p.evaluate("!document.querySelector('#layer .vl-flick')&&!document.querySelector('#layer .vl-ch[data-k=night]')"))
+    await c.close()
+    # day and night tones with seed, screenshots
+    for iso,tn in [('2026-11-30T10:00:00+05:30','day'),('2026-11-30T23:00:00+05:30','night')]:
+        c,p=await fresh_at(b,iso);await seed_v2(p)
+        await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(500)
+        await p.evaluate("document.querySelector('#layer .vl').scrollIntoView()");await p.wait_for_timeout(200)
+        await p.screenshot(path=SHOTS+'village-v2-'+tn+'.png');await c.close()
     # reduced motion
     c,p=await fresh_at(b,reduced_motion='reduce');await seed9(p)
     await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(300)
+    await p.evaluate("LD.write('meta','night-2026-11-30',{at:Date.now(),status:'running'});LD.write('meta','agent-cfa',{at:Date.now()-300*36e5,ok:true,summary:'x'});LD.write('meta','agent-fitbit',{at:Date.now(),ok:true,summary:'y'})");await p.evaluate("VILLAGE.open()");await p.wait_for_timeout(300)
+    ok('reduced motion stops walking, z and lantern flicker',await p.evaluate("['.vl-walk','.vl-z','.vl-flick','.vl-flag','.vl-leg'].every(s=>{const l=[...document.querySelectorAll('#layer '+s)];return l.every(e=>getComputedStyle(e).animationName==='none')})&&!!document.querySelector('#layer .vl-z')&&!!document.querySelector('#layer .vl-flick')&&!!document.querySelector('#layer .vl-walk')"))
     ok('reduced motion stops animation',await p.evaluate("['.vl-body','.vl-cloud','.vl-wave','.vl-tree','.vl-smoke'].every(s=>{const e=document.querySelector('#layer '+s);return !e||getComputedStyle(e).animationName==='none'})"))
     await c.close()
     await b.close();await _h.close();finish()

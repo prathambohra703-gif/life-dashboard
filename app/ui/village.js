@@ -32,10 +32,27 @@
       out.push({key:key,name:NAMES[key]||pretty(key),at:at,st:st,summary:String(r.summary||'').trim(),detail:String(r.detail||'').trim(),
         items:Array.isArray(r.items)?r.items.filter(function(x){return x&&(x.title||x.why)}):[]});
     })}catch(e){}
+    try{
+      var nr=null;LD.list('meta').forEach(function(r){if(r&&/^night-\d{4}-\d\d-\d\d$/.test(r.id)&&(!nr||r.id>nr.id))nr=r});
+      /* a record stuck on running for over 16 hours is treated as stale, not as live work */
+      if(nr&&(nr.status==='planning'||nr.status==='running')&&!(+nr.at&&now-(+nr.at)>16*36e5)){
+        var n=out.filter(function(a){return a.key==='night'})[0];
+        if(n)n.working=true;
+        else out.push({key:'night',name:NAMES.night,at:+nr.at||0,st:'ok',summary:'Working right now',detail:'',items:[],working:true});
+      }
+    }catch(e){}
     out.sort(function(a,b){var i=order.indexOf(a.key),j=order.indexOf(b.key);if(i<0)i=99;if(j<0)j=99;return i-j||a.name.localeCompare(b.name)});
     return out;
   }
   var LABEL={ok:'Worked',bad:'Had a problem',quiet:'Quiet for a long time',rest:'Resting'};
+  function label(a){return a.working?'Working right now':LABEL[a.st]}
+  function since(at){return at?new Date(at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'a while ago'}
+  /* the plain-English fix lives in extra.js (HEALTH.agentFix) so the health dot and the village never drift apart */
+  function fixFor(a){
+    try{if(window.HEALTH&&HEALTH.agentFix)return HEALTH.agentFix({key:a.key,name:a.name,st:a.st,summary:a.summary,detail:a.detail,ago:since(a.at)})}catch(e){}
+    return a.st==='bad'?'Ask Claude to look at the '+a.name+' agent.':a.st==='quiet'?'Ask Claude to check its schedule.':'';
+  }
+  function names(l){return l.length<2?l[0]:l.slice(0,-1).join(', ')+' and '+l[l.length-1]}
   function needLook(list){return list.filter(function(a){return a.st==='bad'||a.st==='quiet'}).length}
 
   /* ---- styles ---- */
@@ -71,6 +88,18 @@
     '.vl-ch:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}'+
     '.vl-fig{width:clamp(38px,9.5cqw,62px);height:auto;aspect-ratio:40/46;display:block;overflow:visible}'+
     '.vl-body{transform-box:fill-box;transform-origin:50% 100%;animation:vl-bob 3.4s ease-in-out infinite}'+
+    '.vl-walk{display:block;animation:vl-walk var(--t,18s) ease-in-out var(--dl,0s) infinite}'+
+    '.vl-leg{transform-box:fill-box;transform-origin:50% 0;animation:vl-step 1.1s ease-in-out infinite alternate}.vl-leg.b{animation-direction:alternate-reverse}'+
+    '.vl-z{opacity:.85;animation:vl-z 4.2s ease-out infinite}.vl-z.b{animation-delay:-2.1s}'+
+    '.vl-flag{transform-box:fill-box;transform-origin:0 50%;animation:vl-flag 3.4s ease-in-out infinite}'+
+    '.vl-halo{animation:vl-halo 3.4s ease-in-out infinite}'+
+    '.vl-flick{animation:vl-flick 3.1s ease-in-out infinite}'+
+    '@keyframes vl-walk{0%{transform:translateX(calc(var(--d,3cqw)*-1)) scaleX(1)}49%{transform:translateX(var(--d,3cqw)) scaleX(1)}50%{transform:translateX(var(--d,3cqw)) scaleX(-1)}99%{transform:translateX(calc(var(--d,3cqw)*-1)) scaleX(-1)}100%{transform:translateX(calc(var(--d,3cqw)*-1)) scaleX(1)}}'+
+    '@keyframes vl-step{from{transform:translateY(-.9px)}to{transform:translateY(.4px)}}'+
+    '@keyframes vl-z{0%{transform:translate(0,4px);opacity:0}20%{opacity:.85}100%{transform:translate(4px,-9px);opacity:0}}'+
+    '@keyframes vl-flag{0%,100%{opacity:.78;transform:scaleX(1)}50%{opacity:1;transform:scaleX(1.07)}}'+
+    '@keyframes vl-halo{0%,100%{opacity:.08}50%{opacity:.26}}'+
+    '@keyframes vl-flick{0%,100%{opacity:.8}18%{opacity:.95}37%{opacity:.72}61%{opacity:1}82%{opacity:.84}}'+
     '.vl-sp{animation:vl-twinkle 2.8s ease-in-out infinite}'+
     '.vl-nm{display:block;max-width:100%;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--surface2) 90%,transparent);color:var(--fg);font-size:clamp(11px,2.1cqw,13px);line-height:1.25;text-align:center;overflow-wrap:anywhere}'+
     '.vl-ch.bad .vl-nm{box-shadow:inset 0 0 0 1px var(--bad)}'+
@@ -81,8 +110,10 @@
     '.vl-pill{flex:none;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--hair2);color:var(--mute);white-space:nowrap}'+
     '.vl-pill.ok{color:var(--good)}.vl-pill.bad{color:var(--bad)}.vl-pill.quiet{color:var(--warn)}'+
     '.vl-det{margin:0 0 var(--s3);font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}'+
+    '.vl-work{margin:0 0 var(--s3);font-size:14px;color:var(--good)}'+
+    '.vl-fix{margin:0 0 var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r1);background:color-mix(in srgb,var(--bad) 10%,transparent);font-size:14px;line-height:1.5}'+
     '.vl-items{margin:0 0 var(--s3);padding-left:20px;font-size:14px}.vl-items li{margin-bottom:var(--s1)}'+
-    '@media (prefers-reduced-motion:reduce){.vl *,.vl-ch *{animation:none!important}}';
+    '@media (prefers-reduced-motion:reduce){.vl *,.vl-ch *{animation:none!important}.vl-walk{transform:none!important}}';
     document.head.appendChild(st);
   }
 
@@ -133,41 +164,50 @@
   }
   function figure(a,i){
     var h=hash(a.key),coat=COATS[h%COATS.length],skin=SKINS[(h>>>3)%SKINS.length],hat=(h>>>5)%4,dl='animation-delay:'+(-(i*0.7)).toFixed(1)+'s';
-    var face,mark='';
+    var walking=a.st==='ok',sit=!walking,slump=a.st==='quiet',eye='#2b2420',face,mark='',head='translate(0 '+(slump?5:sit?3:0)+')'+(slump?' rotate(13 20 22)':'');
     if(a.st==='bad'){
-      face='<circle cx="17" cy="14" r="1.2" fill="#2b2420"/><circle cx="23" cy="14" r="1.2" fill="#2b2420"/><path d="M17.5 19 Q20 16.8 22.5 19" stroke="#2b2420" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M28 8 q1.5 2.5 0 4 q-1.5 -1.5 0 -4z" fill="#7fc1e8"/>';
-      mark='<path d="M5 40 V12" stroke="#6b5338" stroke-width="1.6" stroke-linecap="round"/><path d="M5.5 12 L16 15.5 L5.5 19Z" fill="#d9a441"/><rect x="8" y="14" width="1.3" height="3" fill="#5a3b00"/><circle cx="8.6" cy="18" r=".7" fill="#5a3b00"/>'+
-        '<g class="vl-smoke"><circle cx="31" cy="30" r="2.6" fill="#9aa0a6" opacity=".7"/></g><g class="vl-smoke" style="animation-delay:-2.4s"><circle cx="34" cy="26" r="2" fill="#9aa0a6" opacity=".7"/></g>';
-    }else if(a.st==='quiet'||a.st==='rest'){
-      face='<path d="M15.5 14 h3" stroke="#2b2420" stroke-width="1.2" stroke-linecap="round"/><path d="M21.5 14 h3" stroke="#2b2420" stroke-width="1.2" stroke-linecap="round"/><circle cx="20" cy="18.2" r="1.2" fill="#2b2420" opacity=".7"/>';
-      mark='<path class="vl-sp" d="M29 6 h5 l-5 6 h5" stroke="#fff" stroke-width="1.4" fill="none" stroke-linejoin="round" stroke-linecap="round" style="'+dl+'"/>';
+      face='<circle cx="17" cy="14" r="1.2" fill="'+eye+'"/><circle cx="23" cy="14" r="1.2" fill="'+eye+'"/><path d="M17.5 19 Q20 16.8 22.5 19" stroke="'+eye+'" stroke-width="1.2" fill="none" stroke-linecap="round"/>';
+      mark='<path d="M4 41 V9" stroke="#6b5338" stroke-width="1.7" stroke-linecap="round"/><circle class="vl-halo" cx="10" cy="14" r="9" fill="#d4694a"/><path class="vl-flag" d="M4.8 9 L17 13 L4.8 18Z" fill="#d4694a"/>';
+    }else if(a.st==='quiet'){
+      face='<path d="M15.5 14 h3" stroke="'+eye+'" stroke-width="1.2" stroke-linecap="round"/><path d="M21.5 14 h3" stroke="'+eye+'" stroke-width="1.2" stroke-linecap="round"/><circle cx="20" cy="18.2" r="1.2" fill="'+eye+'" opacity=".7"/>';
+      mark='<g class="vl-z" style="'+dl+'"><path d="M29 8 h4.5 l-4.5 5.5 h4.5" stroke="#fff" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/></g>'+
+        '<g class="vl-z b" style="'+dl+'"><path d="M34 3 h3.4 l-3.4 4.2 h3.4" stroke="#fff" stroke-width="1.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/></g>';
+    }else if(a.st==='rest'){
+      face='<path d="M15.5 14.2 q1.5 1.2 3 0" stroke="'+eye+'" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M21.5 14.2 q1.5 1.2 3 0" stroke="'+eye+'" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M17.8 18 Q20 19.6 22.2 18" stroke="'+eye+'" stroke-width="1.1" fill="none" stroke-linecap="round"/>';
     }else{
-      face='<circle cx="17" cy="14" r="1.2" fill="#2b2420"/><circle cx="23" cy="14" r="1.2" fill="#2b2420"/><path d="M16.8 17.4 Q20 21 23.2 17.4" stroke="#2b2420" stroke-width="1.2" fill="none" stroke-linecap="round"/>';
-      mark='<path class="vl-sp" d="M32 6 l1.2 3.2 3.2 1.2 -3.2 1.2 -1.2 3.2 -1.2 -3.2 -3.2 -1.2 3.2 -1.2z" fill="#fff4b8" style="'+dl+'"/>';
+      face='<g transform="translate(1.6 0)"><circle cx="17" cy="14" r="1.2" fill="'+eye+'"/><circle cx="23" cy="14" r="1.2" fill="'+eye+'"/><path d="M16.8 17.4 Q20 21 23.2 17.4" stroke="'+eye+'" stroke-width="1.2" fill="none" stroke-linecap="round"/></g>';
     }
-    var hatS=hat===0?'<path d="M11.5 11 A8.5 8.5 0 0 1 28.5 11 Z" fill="'+coat+'" filter="none"/><rect x="11" y="10" width="18" height="2.4" rx="1.2" fill="'+coat+'"/>':
+    if(a.working)mark+='<g><circle class="vl-flick" cx="33" cy="31" r="8" fill="#f2c46d" opacity=".3"/><path d="M33 24.5 v2.6" stroke="#6b5338" stroke-width="1.1" stroke-linecap="round"/><rect x="30.6" y="27" width="4.8" height="7" rx="1.4" fill="#8a6a46"/><rect class="vl-flick" x="31.6" y="28.2" width="2.8" height="4.6" rx="1" fill="#ffd98a"/></g>';
+    var hatS=hat===0?'<path d="M11.5 11 A8.5 8.5 0 0 1 28.5 11 Z" fill="'+coat+'"/><rect x="11" y="10" width="18" height="2.4" rx="1.2" fill="'+coat+'"/>':
       hat===1?'<path d="M12 8.5 A8 8 0 0 1 28 8.5 Q20 5 12 8.5Z" fill="#4a3a2e"/>':
       hat===2?'<circle cx="20" cy="5.4" r="3.2" fill="#4a3a2e"/><path d="M12 9 A8 8 0 0 1 28 9 Q20 6 12 9Z" fill="#4a3a2e"/>':
       '<path d="M11.5 12 A8.5 8.5 0 0 1 28.5 12 Q20 4 11.5 12Z" fill="#c9b27a"/><ellipse cx="20" cy="9.5" rx="12" ry="2" fill="#c9b27a"/>';
-    return '<svg class="vl-fig" viewBox="0 0 40 46" aria-hidden="true" focusable="false"><ellipse cx="20" cy="43" rx="13" ry="3" fill="#2f5a3a" opacity=".28"/>'+
-      '<g class="vl-body" style="'+dl+'"><rect x="11" y="21" width="18" height="20" rx="8" fill="'+coat+'"/><rect x="15" y="34" width="4" height="8" rx="2" fill="#4a3a2e"/><rect x="21" y="34" width="4" height="8" rx="2" fill="#4a3a2e"/>'+
-      '<circle cx="20" cy="14" r="8.2" fill="'+skin+'"/>'+hatS+face+mark+'</g></svg>';
+    var legs=sit?'<rect x="16" y="37.5" width="13" height="4.2" rx="2.1" fill="#4a3a2e"/>':
+      '<rect class="vl-leg a" x="15" y="34" width="4" height="8" rx="2" fill="#4a3a2e"/><rect class="vl-leg b" x="21" y="34" width="4" height="8" rx="2" fill="#4a3a2e"/>';
+    var svg='<svg class="vl-fig" viewBox="0 0 40 46" aria-hidden="true" focusable="false"><ellipse cx="20" cy="43" rx="13" ry="3" fill="#2f5a3a" opacity=".28"/>'+
+      '<g class="vl-body" style="'+dl+'">'+legs+'<rect x="11" y="'+(sit?24:21)+'" width="18" height="'+(sit?16:20)+'" rx="8" fill="'+coat+'"/>'+
+      '<g transform="'+head+'"><circle cx="20" cy="14" r="8.2" fill="'+skin+'"/>'+hatS+face+'</g>'+mark+'</g></svg>';
+    if(!walking)return svg;
+    var d=(2.6+(h%9)/10).toFixed(1),t=(15+(h>>>7)%9),ph=-((h>>>11)%t);
+    return '<span class="vl-walk" style="--d:'+d+'cqw;--t:'+t+'s;--dl:'+ph+'s">'+svg+'</span>';
   }
 
   /* ---- views ---- */
   function chars(list){
     return list.slice(0,MAX_SHOWN).map(function(a,i){
       var c=i%4,r=Math.floor(i/4),x=COLS[c],y=ROWS[r]+(c%2?2.5:-2.5);
-      return '<button class="vl-ch '+a.st+'" data-vl="agent" data-k="'+esc2(a.key)+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+esc2(a.name+': '+LABEL[a.st]+(a.at?', last ran '+ago(a.at,Date.now()):''))+'">'+figure(a,i)+'<span class="vl-nm">'+esc2(a.name)+'</span></button>';
+      return '<button class="vl-ch '+a.st+'" data-vl="agent" data-k="'+esc2(a.key)+'" style="left:'+x+'%;top:'+y+'%" aria-label="'+esc2(a.name+': '+label(a)+(a.at?', last ran '+ago(a.at,Date.now()):''))+'">'+figure(a,i)+'<span class="vl-nm">'+esc2(a.name)+'</span></button>';
     }).join('');
   }
   function rows(list,now){
     return '<div class="vl-list" role="list" aria-label="All agents">'+list.map(function(a){
-      return '<button class="vl-row" role="listitem" data-vl="agent" data-k="'+esc2(a.key)+'"><span class="m"><b>'+esc2(a.name)+'</b>'+(a.summary?'<span class="s">'+esc2(a.summary)+'</span>':'')+'<span class="w">'+(a.at?'Last ran '+esc2(ago(a.at,now)):'No run time recorded')+'</span></span><span class="vl-pill '+a.st+'">'+LABEL[a.st]+'</span></button>';
+      return '<button class="vl-row" role="listitem" data-vl="agent" data-k="'+esc2(a.key)+'"><span class="m"><b>'+esc2(a.name)+'</b>'+(a.summary?'<span class="s">'+esc2(a.summary)+'</span>':'')+'<span class="w">'+(a.at?'Last ran '+esc2(ago(a.at,now)):'No run time recorded')+'</span></span><span class="vl-pill '+a.st+'">'+label(a)+'</span></button>';
     }).join('')+'</div>';
   }
   function line(list){
     if(!list.length)return 'No agents have reported yet';
+    var bad=list.filter(function(a){return a.st==='bad'}).map(function(a){return a.name});
+    if(bad.length){var sh=bad.length>3?bad.slice(0,2).concat([(bad.length-2)+' more']):bad;return names(sh)+(bad.length===1?' needs':' need')+' you'}
     var n=needLook(list);return list.length+' agent'+(list.length===1?'':'s')+' · '+(n?n+' need'+(n===1?'s':'')+' a look':'all well');
   }
 
@@ -192,7 +232,9 @@
   }
   function agentSheet(key){
     css();var a=agents().filter(function(x){return x.key===key})[0];if(!a)return openVillage();
-    sheet('<h2>'+esc2(a.name)+'<small>'+LABEL[a.st]+(a.at?' · last ran '+esc2(ago(a.at,Date.now())):'')+'</small></h2>'+
+    sheet('<h2>'+esc2(a.name)+'<small>'+label(a)+(a.at?' · last ran '+esc2(ago(a.at,Date.now())):'')+'</small></h2>'+
+      (a.working?'<p class="vl-work" data-vl-working>Working right now</p>':'')+
+      (a.st==='bad'||a.st==='quiet'?'<p class="vl-fix" data-vl-fix><b>What to do:</b> '+esc2(fixFor(a))+'</p>':'')+
       '<p class="vl-det" data-vl-sheet-sum>'+esc2(a.summary||'No summary was recorded.')+'</p>'+
       (a.detail?'<p class="vl-det" data-vl-sheet-detail>'+esc2(a.detail)+'</p>':'')+
       (a.items.length?'<ul class="vl-items">'+a.items.map(function(x){return '<li>'+(x.title?'<b>'+esc2(x.title)+'</b>':'')+(x.why?' '+esc2(x.why):'')+'</li>'}).join('')+'</ul>':'')+
