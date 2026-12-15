@@ -29,7 +29,7 @@ Collection `meta`, id `paper-YYYY-MM-DD` (the date the paper is for, Asia/Kolkat
 ```
 
 Rules:
-- `news`: 8 to 10 items. `sec` is one of `Law & regulation` (RBI, SEBI, MCA, IRDAI, courts, NCLT, CCI, international regulators), `Finance` (markets, banking, deals, economy), `AI`, `Trading` (markets structure, F&O, crypto rules, notable moves). At least 2 Law & regulation items when they exist. `head` at most 90 characters, `gist` at most 220 characters (one or two plain sentences: what happened and why it matters to a law and finance student). Every item from the last 36 hours, with the publisher name in `src` and the article link in `url`. Never invent a story, figure or link.
+- `news`: 8 to 10 items. `sec` is one of `Current affairs` (the day's top general news: politics, policy, economy, world events; listed first in the paper), `Law & regulation` (RBI, SEBI, MCA, IRDAI, courts, NCLT, CCI, international regulators), `Finance` (markets, banking, deals, economy), `AI`, `Trading` (markets structure, F&O, crypto rules, notable moves). At least 2 Law & regulation items when they exist. `head` at most 90 characters, `gist` at most 220 characters (one or two plain sentences: what happened and why it matters to a law and finance student). Every item from the last 36 hours, with the publisher name in `src` and the article link in `url`. Never invent a story, figure or link.
 - `lead`: index into `news` of the most important story (shown large).
 - `markets`: previous close values as text, exactly as found; leave the array empty if they cannot be confirmed. Never estimate.
 - `calendar`: today's events from Google Calendar, 24 h time, `"All day"` for all-day events. Empty array if none.

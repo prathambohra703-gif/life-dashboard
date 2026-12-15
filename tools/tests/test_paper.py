@@ -282,6 +282,18 @@ async def main():
     await ev("state.date='2026-11-25';render()")
     txt=await ev("document.querySelector('[data-pp=card]').textContent")
     ok('other dates: no paper that day, Open latest offered',('No paper for' in txt) and await ev("document.querySelector('[data-pp=card] [data-pp=open]').dataset.d")=='2026-12-02',txt)
+    # Current affairs: its own section, first, with its own accent; lead may come from it; kicker + index + Today card
+    CUR={**PAPER,'lead':0,'news':[{'sec':'Law & regulation','head':'Law story one','gist':'g1','src':'Hindu','url':'https://example.com/l1','when':YDAY},
+      {'sec':'Current affairs','head':'Union Budget session opens','gist':'Cur gist.','src':'PTI','url':'https://example.com/c1','when':YDAY},
+      {'sec':'Current affairs','head':'Monsoon session schedule set','gist':'Cur gist two.','src':'ET','url':'https://example.com/c2','when':YDAY},
+      {'sec':'Finance','head':'Finance story','gist':'g3','src':'ET','url':'https://example.com/f1','when':YDAY}]}
+    CUR['news'][1],CUR['news'][0]=CUR['news'][0],CUR['news'][1]  # lead (index 0) is Current affairs
+    await ev("state.date=todayStr();LD.write('meta','paper-'+todayStr(),%s);render()"%json.dumps({**CUR,'date':t}));await p.wait_for_timeout(400)
+    ok('card kicker for a Current affairs lead is amber',await ev("(()=>{const k=document.querySelector('[data-pp=card] .pp-k');return !!k&&k.textContent==='Current affairs'&&k.style.color==='rgb(240, 195, 90)'})()"))
+    await p.click('[data-pp=card] [data-pp=open]');await p.wait_for_timeout(300)
+    ok('Current affairs lead: kicker label and no duplicate in its section',await ev("(()=>{const l=document.querySelector('#paper .pp-lead');return l.querySelector('h2').textContent==='Union Budget session opens'&&/Current affairs/.test(l.textContent)})()") and await ev("[...document.querySelectorAll('#paper .pp-sec h3')].map(x=>x.textContent).join('|')")=='Current affairs|Law & regulation|Finance')
+    ok('Current affairs section is first, own id and accent',await ev("(()=>{const s=document.querySelector('#paper .pp-sec');return s.id==='pp-s-cur'&&s.dataset.sec==='Current affairs'&&s.getAttribute('style').includes('--c-cur')})()"))
+    ok('index lists Current affairs first with its count',await ev("[...document.querySelectorAll('#paper .pp-index a')].map(a=>a.textContent).join('|')")=='Current affairs2|Law & regulation1|Finance1')
     ok('no page errors',not p.errs,p.errs)
     await c.close()
     await _h.close();_h.finish()

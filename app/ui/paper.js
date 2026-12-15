@@ -3,7 +3,7 @@
    adds live app data. No top-level names; CSS lives here like today.js. */
 (function(){
   if(typeof vToday!=='function'||!window.LD)return;
-  const SECS=['Law & regulation','Finance','AI','Trading'];
+  const SECS=['Current affairs','Law & regulation','Finance','AI','Trading'];
   const stat={approved:'Added',dismissed:'Dismissed'};
   const papers=()=>LD.list('meta').filter(m=>/^paper-\d{4}-\d{2}-\d{2}$/.test(m.id)).sort((a,b)=>a.id<b.id?1:-1);
   /* daily news older than 4 days before the paper's date is never shown (rule relaxed 7 Dec 2026 so weekends are not empty); the Sunday week-in-review is a recap and is not filtered */
@@ -27,8 +27,8 @@
 '.pp-card p{margin:0 0 var(--s3);color:var(--mute);font-size:14px}.pp-card .row{gap:var(--s2)}',
 /* paper shell and palettes */
 '#paper{position:fixed;inset:0;z-index:300;overflow:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;background:var(--pp-bg);color:var(--pp-ink);scroll-behavior:auto}',
-'#paper,#paper.pp-day{--pp-bg:#ece5d3;--pp-sheet:#f7f2e8;--pp-ink:#1b1915;--pp-mute:#5c5547;--pp-rule:#1b1915;--pp-hair:rgba(27,25,21,.16);--c-law:#7a1f2e;--c-fin:#1d3a6b;--c-ai:#0d6665;--c-trd:#2a5d2c;--c-def:#5c5547;--pp-up:#1b6a39;--pp-down:#a32323;--pp-pill:rgba(27,25,21,.07);--pp-gold:#7a4e00;--pp-shadow:0 1px 18px rgba(60,45,20,.22)}',
-'#paper.pp-night{--pp-bg:#100f0d;--pp-sheet:#1c1a16;--pp-ink:#efe9dc;--pp-mute:#b3ab9b;--pp-rule:#efe9dc;--pp-hair:rgba(239,233,220,.17);--c-law:#f0909e;--c-fin:#97b8f0;--c-ai:#5fcfc6;--c-trd:#91d28d;--c-def:#b3ab9b;--pp-up:#6fd194;--pp-down:#ff8f86;--pp-pill:rgba(239,233,220,.09);--pp-gold:#e8b85c;--pp-shadow:0 1px 18px rgba(0,0,0,.5)}',
+'#paper,#paper.pp-day{--pp-bg:#ece5d3;--pp-sheet:#f7f2e8;--pp-ink:#1b1915;--pp-mute:#5c5547;--pp-rule:#1b1915;--pp-hair:rgba(27,25,21,.16);--c-law:#7a1f2e;--c-fin:#1d3a6b;--c-ai:#0d6665;--c-trd:#2a5d2c;--c-cur:#8a5600;--c-def:#5c5547;--pp-up:#1b6a39;--pp-down:#a32323;--pp-pill:rgba(27,25,21,.07);--pp-gold:#7a4e00;--pp-shadow:0 1px 18px rgba(60,45,20,.22)}',
+'#paper.pp-night{--pp-bg:#100f0d;--pp-sheet:#1c1a16;--pp-ink:#efe9dc;--pp-mute:#b3ab9b;--pp-rule:#efe9dc;--pp-hair:rgba(239,233,220,.17);--c-law:#f0909e;--c-fin:#97b8f0;--c-ai:#5fcfc6;--c-trd:#91d28d;--c-cur:#f0c35a;--c-def:#b3ab9b;--pp-up:#6fd194;--pp-down:#ff8f86;--pp-pill:rgba(239,233,220,.09);--pp-gold:#e8b85c;--pp-shadow:0 1px 18px rgba(0,0,0,.5)}',
 '#paper *{box-sizing:border-box}',
 '.pp-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:6px 16px;background:var(--pp-bg);border-bottom:1px solid var(--pp-hair);backdrop-filter:blur(6px)}',
 '.pp-bar .pp-bt{margin-right:0;font:600 12px var(--font-body);font-variant:small-caps;letter-spacing:.14em;color:var(--pp-mute);display:none}',
@@ -155,7 +155,7 @@
 '@media print{',
  'html,body{background:#fff!important;height:auto!important;overflow:visible!important}',
  'body>*:not(#paper){display:none!important}',
- '#paper,#paper.pp-night{--pp-gold:#7a4e00;--pp-bg:#fff;--pp-sheet:#fff;--pp-ink:#1b1915;--pp-mute:#4d473b;--pp-rule:#1b1915;--pp-hair:rgba(27,25,21,.3);--c-law:#7a1f2e;--c-fin:#1d3a6b;--c-ai:#0d6665;--c-trd:#2a5d2c;--c-def:#4d473b;--pp-up:#1b6a39;--pp-down:#a32323;--pp-pill:rgba(27,25,21,.07)}',
+ '#paper,#paper.pp-night{--pp-gold:#7a4e00;--pp-bg:#fff;--pp-sheet:#fff;--pp-ink:#1b1915;--pp-mute:#4d473b;--pp-rule:#1b1915;--pp-hair:rgba(27,25,21,.3);--c-law:#7a1f2e;--c-fin:#1d3a6b;--c-ai:#0d6665;--c-trd:#2a5d2c;--c-cur:#8a5600;--c-def:#4d473b;--pp-up:#1b6a39;--pp-down:#a32323;--pp-pill:rgba(27,25,21,.07)}',
  '#paper{position:static!important;inset:auto;overflow:visible;display:block;animation:none!important}',
  '.pp-sheet,.pp-sheet>*{animation:none!important}',
  '.pp-bar,.pp-index,.pp-rd{display:none!important}',
@@ -188,7 +188,7 @@
   }catch(e){}
 
   /* ---------- Today card ---------- */
-  const SEC_NIGHT={'Law & regulation':'#f0909e','Finance':'#97b8f0','AI':'#5fcfc6','Trading':'#91d28d'};
+  const SEC_NIGHT={'Current affairs':'#f0c35a','Law & regulation':'#f0909e','Finance':'#97b8f0','AI':'#5fcfc6','Trading':'#91d28d'};
   const isSun=r=>!!(r&&r.weekly&&typeof r.weekly==='object');
   function card(){
     const t=todayStr();let v=t;try{if(typeof state!=='undefined'&&state&&state.date)v=state.date}catch(e){}
@@ -284,7 +284,7 @@
   const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   const longDate=d=>{const x=parse(d);return WD[x.getDay()]+', '+x.getDate()+' '+MON[x.getMonth()]+' '+x.getFullYear()};
   const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const SC={'Law & regulation':'law','Finance':'fin','AI':'ai','Trading':'trd'};
+  const SC={'Current affairs':'cur','Law & regulation':'law','Finance':'fin','AI':'ai','Trading':'trd'};
   const cv=s=>'--c:var(--c-'+(SC[s]||'def')+')';
   const slug=s=>'pp-s-'+(SC[s]||String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-'));
   function mode(){
