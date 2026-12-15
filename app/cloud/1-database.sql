@@ -173,13 +173,14 @@ begin
     if jsonb_typeof(fitkeys) is distinct from 'array' then fitkeys := '[]'::jsonb; end if;
     -- The Shortcut runs whenever he opens an app, so the same date can arrive many times a day with rolling 24-hour
     -- numbers. Steps keep the highest count seen for a date (today's count only grows; the Shortcut sends today's steps so far, 7 Dec 2026).
-    -- The first sync for a date keeps resting HR and active energy; sleep keeps the longest night seen.
+    -- The first sync for a date keeps resting HR and active energy. Sleep: the latest value of 30 minutes or more always replaces
+    -- the stored one (the morning run is the right one); a value under 30 (e.g. 0 from a run before he wakes) is ignored.
     if found then
       if fitkeys ? 'steps' and data ? 'steps' and coalesce((cur.flat->>'steps')::numeric, 0) >= (data->>'steps')::numeric then data := data - 'steps'; end if;
       if fitkeys ? 'restHR' and cur.flat->>'restHR' is not null then data := data - 'restHR'; end if;
       if fitkeys ? 'activeKcal' and cur.flat->>'activeKcal' is not null then data := data - 'activeKcal'; end if;
-      if fitkeys ? 'sleepMin' and data ? 'sleepMin' and coalesce((cur.flat->>'sleepMin')::numeric, 0) >= (data->>'sleepMin')::numeric then data := data - 'sleepMin'; end if;
     end if;
+    if data ? 'sleepMin' and (data->>'sleepMin')::numeric < 30 then data := data - 'sleepMin'; end if;
     -- service_put stamps every key of one call with the same time, so compare against the key time of fit/at
     fitat := coalesce(case when found then (cur.ft->>('fit' || chr(9) || 'at'))::numeric end, 0);
     if jsonb_typeof(d->'weight') = 'number' then v := (d->>'weight')::numeric;
