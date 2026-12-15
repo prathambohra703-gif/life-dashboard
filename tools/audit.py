@@ -3,7 +3,7 @@ exec(open('./tools/test.py').read().split("R=[]")[0].replace("PORT=8766","PORT=8
 JS="""()=>{const out=[];document.querySelectorAll('button,a[href],select,input:not([type=hidden]),summary,label.btn,label.chip').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width||!r.height)return;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none')return;if(el.type==='range'||el.type==='checkbox'||el.type==='radio')return;if(r.height<43.5||r.width<43.5)out.push((el.dataset.act||el.dataset.x||el.dataset.change||el.tagName)+'|'+(el.className||'').toString().slice(0,30)+'|'+Math.round(r.width)+'x'+Math.round(r.height)+'|'+(el.textContent||'').trim().slice(0,18))});return out}"""
 async def main():
   async with async_playwright() as pw:
-    b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await pw.chromium.launch(args=['--no-sandbox'],**({'executable_path':_cp} if (_cp:=os.environ.get('CHROME_PATH') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)) else {}))
     c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata',has_touch=True,is_mobile=True);p=await c.new_page()
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.evaluate("s=>LD.importPayload(s)",seed);await p.wait_for_timeout(600)
     tot=0

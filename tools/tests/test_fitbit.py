@@ -1,5 +1,6 @@
 """Fitbit sync: private link, iPhone Shortcut POST (real service_health SQL in the stand-in), ring, sleep line, Recovery card, Fitbit-tagged activities."""
-import sys,os,asyncio,json,urllib.request,urllib.error
+import sys,os,asyncio,json,urllib.request,urllib.error,datetime
+from zoneinfo import ZoneInfo
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
 import _h
@@ -14,13 +15,33 @@ def post(tok,body,raw=None):
         try: return e.code,json.loads(e.read())
         except Exception: return e.code,None
 
+# The browser clock starts at a pinned time so the suite gives the same result at any hour. FIT_CLOCK=HH:MM (India time) picks the start time, default 15:00.
+# The cloud function files days by the calendar date in India (the real clock of the stand-in database); the app's logical day ends at 4 AM.
+# So the start time sits on today's real India calendar date: at 01:30 the app's day is still yesterday (the case that used to fail), at 15:00 it is today.
+IST=ZoneInfo('Asia/Kolkata')
+CLOCK=os.environ.get('FIT_CLOCK','15:00')
+CAL=datetime.datetime.now(IST).date()   # the calendar date the cloud function treats as today
+FROZEN=datetime.datetime.combine(CAL,datetime.time(*map(int,CLOCK.split(':'))),tzinfo=IST)
+LOGICAL=CAL-datetime.timedelta(days=1) if FROZEN.hour<4 else CAL   # the app's day ends at 4 AM
+
+async def fresh_frozen(b):
+    """Same as _h.fresh, but the page clock starts at FROZEN before the app loads."""
+    c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata')
+    await c.clock.install(time=FROZEN)   # starts at FROZEN and then ticks normally (a fully pinned start time makes later edits tie with earlier ones in sync)
+    p=await c.new_page();p.errs=[]
+    p.on('pageerror',lambda e:p.errs.append(str(e)))
+    await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(500)
+    return c,p
+
 async def main():
     b=await _h.launch()
-    c,p=await fresh(b)
+    c,p=await fresh_frozen(b)
     ev=p.evaluate
     p.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
     t=await ev("todayStr()");y=await ev("addDays(todayStr(),-1)");d2=await ev("addDays(todayStr(),-2)");d3=await ev("addDays(todayStr(),-3)");d4=await ev("addDays(todayStr(),-5)")
-    fut=await ev("addDays(todayStr(),1)");old=await ev("addDays(todayStr(),-20)")
+    cal=CAL.isoformat()   # calendar date in India: what the cloud function files "stepsToday" under and treats as "today" for the future check
+    fut=await ev("d=>addDays(d,1)",cal);old=await ev("d=>addDays(d,-20)",cal)
+    ok('clock: the pinned time gives the expected app day (%s at %s India time)'%(LOGICAL,CLOCK),t==LOGICAL.isoformat(),(t,LOGICAL))
 
     # ---------- the sheet, before and after connecting
     await ev("sheet(xMenu())")
@@ -115,10 +136,10 @@ async def main():
     code,r=post(tok,{'date':y,'steps':99999,'sleepMin':350,'stepsToday':3000})
     ok('stepsToday: accepted and files two days (yesterday sleep, today steps)',code==200 and r['days']==2,(code,r))
     code,r=post(tok,{'date':y,'steps':99999,'stepsToday':'5,200'});await ev("LD.sync()");await p.wait_for_timeout(600)
-    x=await ev("d=>[state.days[d].steps,state.days[y0].steps]".replace('y0',"'"+y+"'"),t)
+    x=await ev("d=>[state.days[d].steps,state.days[y0].steps]".replace('y0',"'"+y+"'"),cal)
     ok('stepsToday: 3000 then 5200 leaves today at 5200, yesterday steps untouched by the rolling 24 h number',code==200 and x==[5200,ys],(code,x,ys))
     post(tok,{'date':y,'stepsToday':4000});await ev("LD.sync()");await p.wait_for_timeout(600)
-    ok('stepsToday: a lower later value (4000) does not reduce today',await ev("d=>state.days[d].steps",t)==5200)
+    ok('stepsToday: a lower later value (4000) does not reduce today',await ev("d=>state.days[d].steps",cal)==5200)
 
     # ---------- his own weight is not replaced; a device weight is
     await ev("d=>{dbSetDay(d,{weight:71.2})}",d4);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)
@@ -129,7 +150,13 @@ async def main():
     ok('weight: the one he typed is kept, steps from the device win',w['w']==71.2 and w['s']==1000,w)
     post(tok,{'date':y,'weight':'69.4'});await ev("LD.sync()");await p.wait_for_timeout(500)
     ok('weight: a previous device weight is updated',(await ev("d=>state.days[d].weight",y))==69.4)
-    await ev("d=>{dbSetDay(d,{weight:70.1})}",y);await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)
+    # The stand-in database stamps its own writes with the real clock, so his edit must be stamped with the real clock too ("he edited after the last device write").
+    # Everything else keeps the pinned page clock: only this one edit borrows real time, then Date.now goes back.
+    skew=int(datetime.datetime.now().timestamp()*1000)-await ev("Date.now()")
+    await ev("k=>{window.__dn=Date.now;Date.now=()=>window.__dn()+k}",skew)
+    await ev("d=>{dbSetDay(d,{weight:70.1})}",y)
+    await ev("()=>{Date.now=window.__dn}")
+    await p.wait_for_timeout(200);await ev("LD.sync()");await p.wait_for_timeout(500)
     post(tok,{'date':y,'weight':'68.0'});await ev("LD.sync()");await p.wait_for_timeout(500)
     ok('weight: a device weight he later edited is kept',(await ev("d=>state.days[d].weight",y))==70.1)
 

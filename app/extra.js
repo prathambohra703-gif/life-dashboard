@@ -32,7 +32,8 @@ const HD_FIX={
   paper:'Check the Morning paper task on claude.ai (Scheduled). It runs at 5:45 AM.',
   wispr:'Check the Wispr logger task on claude.ai (Scheduled) and the Drive inbox script.',
   backup:'Open script.google.com and run the backup once to see the error.',
-  health:'The daily check runs in your database at 7:07 AM. Ask Claude to re-run the health SQL.'};
+  health:'The daily check runs in your database at 7:07 AM. Ask Claude to re-run the health SQL.',
+  chrome:'On your Mac, open Chrome and turn on the Claude in Chrome extension, then leave the Mac awake.'};
 /* each feed: {key,label,st:'ok'|'late'|'off',at,text,fix}. A feed that has never written anything is 'off' and never turns the dot amber. */
 function healthFeeds(now){
   now=now||Date.now();const out=[],H=36e5,get=id=>{try{return window.LD&&LD.get('meta',id)}catch(e){return null}};
@@ -75,7 +76,17 @@ function healthProblems(items){
   if(chrome.length)out.unshift({key:'chrome',short:'Claude in Chrome is off',line:chrome.join(' and ')+' could not run: Claude in Chrome was not connected on your Mac.',fix:'On your Mac: open Chrome, click the Claude icon in the toolbar and check it says Connected. Leave Chrome open in the evening (they run around 9:15 PM).'});
   return out;
 }
-window.HEALTH={feeds:healthFeeds,problems:healthProblems};
+/* one plain-English fix for any background agent (used by My village). a={key,name,st:'bad'|'quiet',summary,detail,ago} */
+function agentFix(a){
+  a=a||{};const k=a.key||'',nm=a.name||k||'this',txt=(a.summary||'')+' '+(a.detail||'');
+  if(a.st==='quiet')return 'It has not run since '+(a.ago||'a while ago')+'. Ask Claude to check its schedule.';
+  if(a.st!=='bad')return '';
+  if(/claude in chrome|chrome not connected/i.test(txt))return HD_FIX.chrome;
+  if(k==='lawfeed'&&/athens|sign ?in/i.test(txt))return 'On your Mac, open Chrome and sign in to MyAthens once with your law school login.';
+  if(HD_FIX[k]&&k!=='chrome'&&k!=='sync'&&k!=='steps')return HD_FIX[k];
+  return 'Ask Claude to look at the '+nm+' agent.';
+}
+window.HEALTH={feeds:healthFeeds,problems:healthProblems,agentFix};
 (function(){try{const st=document.createElement('style');st.id='hdot-css';st.textContent=
   '#sync.pill.hdot{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center;background:transparent;border-color:transparent;box-shadow:none}'+
   '#sync.pill.hdot>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'+

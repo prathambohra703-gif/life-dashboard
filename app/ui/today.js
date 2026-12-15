@@ -387,7 +387,7 @@
 
     const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
     const nd=needsCard(d,t);
-    return hero+nd+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
+    return hero+nd+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+(window.VILLAGE&&VILLAGE.card?VILLAGE.card(per,d):'')+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+
       (t3?'<div class="grid">'+t3+'</div>':'')+'<!--td:paper-->'+more;
