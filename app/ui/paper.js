@@ -50,6 +50,13 @@
 '.pp-mast h1{font:700 clamp(40px,11vw,84px)/1 var(--font-display);margin:6px 0 0;letter-spacing:.005em;color:var(--pp-ink)}',
 '.pp-ed{margin:12px 8px 6px;font:600 12px/1.6 var(--font-body);font-variant:all-small-caps;letter-spacing:.14em;color:var(--pp-mute)}',
 '@media (min-width:700px){.pp-ed{font-size:14px}}',
+/* Learn Claude tip */
+'.pp-tip{max-width:60ch;margin:0 auto 22px;padding:12px 16px 13px;border:1px solid var(--pp-hair);border-left:3px solid var(--c-ai);border-radius:6px;background:var(--pp-pill);text-align:left}',
+'.pp-tip h3{margin:0 0 6px;font:700 12px var(--font-body);font-variant:all-small-caps;letter-spacing:.16em;color:var(--c-ai)}',
+'.pp-tip h4{margin:0 0 4px;font:700 17px/1.3 var(--font-display);color:var(--pp-ink)}',
+'.pp-tip p{margin:0 0 6px;font:14px/1.5 var(--font-body);color:var(--pp-ink)}',
+'.pp-tip .pp-try b{font-weight:700}',
+'.pp-tip a{display:inline-block;font:600 13px var(--font-body);color:var(--c-ai);padding:6px 0}',
 /* quote */
 '.pp-quote{position:relative;margin:26px auto 22px;max-width:60ch;text-align:center;padding:0 8px}',
 '.pp-quote:before{content:"\\201C";display:block;font:700 72px/.6 var(--font-display);color:var(--c-law);height:34px}',
@@ -162,6 +169,7 @@
  '.pp-sheet{max-width:none;width:100%;margin:0;padding:0;box-shadow:none;background:#fff;font-size:8pt;line-height:1.28;max-height:276mm;overflow:hidden;break-inside:avoid}',
  '.pp-mast{padding:4px 0 3px;margin-bottom:4px}.pp-mast h1{font-size:30pt;margin-top:3px}.pp-ed{font-size:7pt;margin:3px 0 0}',
  '.pp-quote{margin:5px auto 5px;max-width:none}.pp-quote:before{display:none}.pp-quote q{font-size:9pt;line-height:1.3}.pp-quote b{font-size:6.5pt;margin-top:2px}.pp-quote b:before{display:none}',
+ '.pp-tip{margin:0 auto 5px;max-width:none;padding:3px 8px 4px}.pp-tip h3{font-size:6.5pt;margin:0 0 1px}.pp-tip h4{font-size:8.5pt;margin:0 0 1px}.pp-tip p{font-size:7.5pt;line-height:1.28;margin:0}.pp-tip a{display:none}',
  '.pp-mk{margin:0 0 5px;padding:0;gap:6px;overflow:visible}.pp-mk>div{flex:1;padding:3px 6px;border-top-width:2px}.pp-mk .nm{font-size:6.5pt}.pp-mk b{font-size:11pt}.pp-mk .ch{font-size:7pt}.pp-mk .as{font-size:6pt;margin:0}',
  '.pp-body{display:block}.pp-lead{padding:0 0 5px;margin-bottom:6px}.pp-kick{font-size:6.5pt;margin-bottom:3px}.pp-lead h2{font-size:19pt;margin-bottom:3px}',
  '.pp-lead .pp-gist{font-size:9pt;line-height:1.3;margin-bottom:2px;max-width:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.pp-lead .pp-gist:first-letter{font-size:3em}',
@@ -311,6 +319,8 @@
     const words=news.reduce((n,x)=>n+((x.head||'')+' '+(x.gist||'')).split(/\s+/).filter(Boolean).length,0),mins=Math.max(2,Math.ceil(words/220));
     const ed=Math.max(1,papers().filter(m=>m.id<='paper-'+d).length);
     const q=r.quote&&r.quote.text?'<figure class="pp-quote" style="margin-left:auto;margin-right:auto"><q>'+esc(r.quote.text)+'</q>'+(r.quote.by?'<b>'+esc(r.quote.by)+'</b>':'')+'</figure>':'';
+    const T=r.tip,tipOk=T&&typeof T==='object'&&['title','what','try'].every(k=>typeof T[k]==='string'&&T[k].trim());
+    const tip=tipOk?'<aside class="pp-tip" data-pp="tip" aria-label="Learn Claude"><h3>Learn Claude</h3><h4>'+esc(T.title)+'</h4><p>'+esc(T.what)+'</p><p class="pp-try"><b>Try today:</b> '+esc(T.try)+'</p>'+(typeof T.url==='string'&&/^https:\/\//i.test(T.url)?'<a class="pp-a" href="'+esc(T.url)+'" target="_blank" rel="noopener" aria-label="Read more about '+esc(T.title)+'">Read more →</a>':'')+'</aside>':'';
     const mkOf=L=>(L.length?'<div class="pp-mk" data-pp="markets" role="list">'+L.map(m=>{const c=String(m.chg||'').trim(),dn=/^[-−–]/.test(c),up=/^\+/.test(c);return '<div role="listitem"><span class="nm">'+esc(m.name)+'</span><b>'+esc(m.value)+'</b><span class="ch '+(dn?'dn':up?'up':'')+'">'+(dn?'▼ ':up?'▲ ':'')+esc(c.replace(/^[-+−–]\s*/,dn?'−':'+'))+'</span><span class="as">'+esc(m.asof||'')+'</span></div>'}).join('')+'</div>':'<div class="pp-mk pp-empty" data-pp="markets"><p class="pp-none" style="padding:0">Market figures could not be confirmed this morning.</p></div>');
     const mk=Array.isArray(r.markets)?mkOf(r.markets):'';
     const cal=(r.calendar||[]).length?r.calendar.map(e=>row(e.title,e.time)).join(''):none('Nothing on the calendar today.');
@@ -330,7 +340,7 @@
     const noNews=!news.length&&!rv.length;
     return '<div class="pp-bar">'+navB('p',pv,'Previous paper','‹')+'<span class="pp-bt">'+title+' · '+esc(dl(d))+'</span>'+navB('n',nx,'Next paper','›').replace('<button ','<button class="pp-nx" ')+'<button data-pp="mode" aria-label="Switch reading mode">'+(m==='night'?'Day':'Night')+'</button><button data-pp="print" data-d="'+d+'">Save as PDF</button><button class="pri" data-pp="close">Close</button></div>'+
       '<div class="pp-sheet'+(W?' pp-sun':'')+'" role="document"><header class="pp-mast"><h1>'+title+'</h1><div class="pp-ed" data-pp="edition">Vol. I · No. '+ed+' · '+esc(longDate(d))+(W&&W.range?' · <span class="pp-wk-r">Week of '+esc(W.range)+'</span>':'')+' · '+mins+' min read</div></header>'+
-      mkAll+q+
+      mkAll+q+tip+
       (idxAll?'<nav class="pp-index" data-pp="index" aria-label="In this edition"><h2>In this edition</h2><ul>'+idxAll+'</ul></nav>':'')+
       '<div class="pp-body"><main class="pp-main">'+wkH+(W&&(lead||secs)?'<h2 class="pp-nh" data-pp="dailyhd">Today’s news</h2>':'')+
       (lead?'<section class="pp-lead" id="pp-lead" data-pp="lead" style="'+cv(lead.sec)+'"><div class="pp-kick">Lead story'+(lead.sec?' · '+esc(lead.sec):'')+'</div><h2>'+lnk(lead)+'</h2>'+(lead.gist?'<p class="pp-gist">'+esc(lead.gist)+'</p>':'')+'<div class="pp-foot">'+meta(lead)+rd(lead)+'</div></section>':'')+
@@ -398,7 +408,7 @@
       const content=Math.max(...[...c.querySelectorAll('.pp-sheet')].map(B));
       const end=Math.min(H,Math.ceil(content)+4);
       /* page cuts: forced after the week block (Sunday), then at the last whole block that fits */
-      const marks=[...c.querySelectorAll('.pp-week,.pp-wsec,.pp-mast,.pp-mk,.pp-quote,.pp-nh,.pp-lead,.pp-side>section')].filter(n=>!n.closest('.pp-secs')&&n.offsetHeight).map(B).sort((a,b)=>a-b);
+      const marks=[...c.querySelectorAll('.pp-week,.pp-wsec,.pp-mast,.pp-mk,.pp-quote,.pp-tip,.pp-nh,.pp-lead,.pp-side>section')].filter(n=>!n.closest('.pp-secs')&&n.offsetHeight).map(B).sort((a,b)=>a-b);
       const cuts=[0],first=c.querySelector('.pp-week');
       let y=0;
       if(sun&&first){y=B(first)+1;cuts.push(y)}

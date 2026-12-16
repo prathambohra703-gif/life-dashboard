@@ -14,6 +14,7 @@ Collection `meta`, id `paper-YYYY-MM-DD` (the date the paper is for, Asia/Kolkat
   "date": "2026-11-20",
   "at": 1795100000000,
   "quote": {"text": "...", "by": "Author name"},
+  "tip": {"title": "...", "what": "...", "try": "...", "url": "https://..."},
   "markets": [
     {"name": "Nifty 50", "value": "24,350.10", "chg": "+0.42%", "asof": "19 Nov close"},
     {"name": "Sensex", "value": "...", "chg": "...", "asof": "..."},
@@ -34,6 +35,7 @@ Rules:
 - `markets`: previous close values as text, exactly as found; leave the array empty if they cannot be confirmed. Never estimate.
 - `calendar`: today's events from Google Calendar, 24 h time, `"All day"` for all-day events. Empty array if none.
 - `quote`: one real, correctly attributed quote (motivation, discipline, law, markets). Do not repeat a quote used in the last 30 papers (read the earlier `paper-*` records).
+- `tip` (optional): one lesser-known Claude feature, shown as a small "Learn Claude" box under the quote. `title` at most 60 characters (feature name), `what` at most 260 (what it does and why it is useful), `try` at most 160 (one concrete thing to try today), `url` an official source (docs.claude.com, support.claude.com, anthropic.com or code.claude.com), https only. If `tip` is missing or malformed the paper shows no box; a `url` that does not start with `https://` shows no link. Do not repeat a feature used in recent papers.
 - Status record after every run: `meta/agent-paper` `{at, ok, summary, detail}`.
 
 ## 2. What the app adds (live)
