@@ -31,7 +31,7 @@ async def main():
     sub=await p.inner_text('.sec-hero__sub')
     ok('hero sub: spent of limit, days left, pace',re.search(r'of ₹20,000 spent · \d+ days? left',sub) is not None,sub)
     ok('sub-nav has 5 tabs incl. Gambling',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Gambling|Manage')
-    ok('overview: stat row with 4 tiles and add-expense card',await p.evaluate("document.querySelectorAll('.statrow .stat-t').length")==4 and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
+    ok('overview: no stat tiles repeating the hero (Spent, Left, Per day); add-expense card present',await p.evaluate("![...document.querySelectorAll('.statrow .stat-t .lbl')].some(l=>/^(Spent|Left|Over|Per day)$/.test(l.textContent))") and 'My share' in await p.inner_text('.sec-hero__sub') and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
     # ---- add current-month data: expenses on three days
     await p.evaluate("""()=>{const t=todayStr(),y=t.slice(0,7);
       addEntry({type:'txn',kind:'expense',amount:300,category:'Food',account:'cash',note:'Lunch '.repeat(30),date:y+'-01'});
@@ -103,7 +103,7 @@ async def main():
     await go('spend')
     await p.click('[data-act=mhidet]');await p.wait_for_timeout(150)
     ok('hide amounts masks the hero',(await p.inner_text('.mm-ring__n')).startswith('₹ ••••') and '₹ ••••' in await p.inner_text('.sec-hero__sub'))
-    ok('hide amounts masks stat row',not re.search(r'₹\d',await p.inner_text('.statrow')))
+    ok('hide amounts masks stat row',not re.search(r'₹\d',(await p.inner_text('.statrow')) if await p.locator('.statrow').count() else ''))
     await p.click('[data-act=mhidet]');await p.wait_for_timeout(150)
     ok('show amounts again',not (await p.inner_text('.mm-ring__n')).startswith('₹ ••'))
     # ---- over the limit

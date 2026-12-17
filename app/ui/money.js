@@ -212,7 +212,7 @@
     const chips=[];
     if(over)chips.push({text:s.pool<=0?'Over this month’s limit':'Over today by '+inr(-s.leftToday),tone:'bad'});
     owedList().filter(o=>o.v>0.01).slice(0,2).forEach(o=>chips.push({text:o.p+' owes '+inr(o.v),tone:'acc'}));
-    const sub=inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left'+(pace?' · on pace for '+pace:'');
+    const sub='My share '+inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left'+(pace?' · on pace for '+pace:'');
     const h=secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
       number:over?inr(-s.leftToday):inr(s.leftToday),unit:over?'over':'today',sub,chips});
     return +cfg.limit>0?h.replace(/<div class="sec-hero__num mono">[\s\S]*?<\/div>/,function(){return safeRing(cfg,ms,s)}):h;
@@ -247,12 +247,7 @@
   function overview(cfg,ms,P){
     const s=safeSpend(),left=cfg.limit-ms.total,pct=ms.total/cfg.limit,ot=owedTotals();
     const D=parse(todayStr()),dim=new Date(D.getFullYear(),D.getMonth()+1,0).getDate(),dleft=dim-D.getDate()+1;
-    const rows=statRow([
-      {label:'Spent',value:inr(ms.total),sub:'my share this month'},
-      {label:left>=0?'Left':'Over',value:inr(Math.abs(left)),sub:'of '+inr(cfg.limit),tone:left<0?'bad':pct>.8?'warn':''},
-      {label:'Per day',value:inr(left>0?left/dleft:0),sub:left>0?'for '+dleft+' day'+(dleft===1?'':'s'):'over the limit'},
-      {label:'Owed to you',value:inr(ot.get),sub:ot.get>0?'across '+ot.all.filter(o=>o.v>0).length+' people':'nobody',tone:ot.get>0?'good':''}
-    ]);
+    const rows=ot.get>0?statRow([{label:'Owed to you',value:inr(ot.get),sub:'across '+ot.all.filter(o=>o.v>0).length+' people',tone:'good'}]):'';
     const tone=pct>1?'bad':pct>.8?'warn':'';
     const tick=clamp((D.getDate()/dim)*100,0,100).toFixed(1);
     const month='<section class="card"><h2>Spend against the limit<small>'+esc(monthName())+'</small></h2>'+
