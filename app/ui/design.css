@@ -174,7 +174,7 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);margin-top:var(--s2)}
 .bn-grid>*{min-width:0}
 .bn-span{grid-column:1/-1}
-.bn-clear,.bn-close,.bn-weekc{grid-column:1/-1}
+.bn-clear,.bn-close,.bn-weekc,.bn-coming,.bn-sleep{grid-column:1/-1}
 .bn-card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r2);padding:var(--s4);box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:var(--s3)}
 .bn-card.bn-head{background:var(--surface)}
 .bn-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
@@ -222,7 +222,6 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-ring.big .bn-small{font:500 12px/1.2 var(--font-body)}
 
 /* clear your head */
-.bn-dayring{display:flex;align-items:center;gap:var(--s4)}
 .bn-capwrap{display:flex;flex-direction:column;gap:var(--s3);flex:1}
 .bn-cap{width:100%;min-height:96px;flex:1;resize:vertical;background:var(--surface2);border:1px solid var(--hair);border-radius:var(--r1);padding:var(--s3) var(--s4);line-height:1.6;font-size:16px;color:var(--fg);font-family:var(--font-body)}
 .bn-cap::placeholder{color:var(--mute)}
@@ -257,7 +256,10 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-lbl{flex:1;min-width:0;display:flex;flex-direction:column}
 .bn-sub{font-size:12px;color:var(--mute);font-weight:400}
 .bn-item.done .bn-lbl>span:first-child{text-decoration:line-through;text-decoration-color:rgba(178,173,159,.6);color:var(--mute)}
-.bn-streak{font-size:12px;font-weight:600;color:var(--good);background:rgba(134,197,160,.12);border-radius:99px;padding:3px 10px;white-space:nowrap;flex:none}
+.bn-streak{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--good);background:rgba(134,197,160,.12);border-radius:99px;padding:3px 9px;white-space:nowrap;flex:0 1 auto;min-width:0;max-width:52%}
+.bn-streak>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bn-streak .bn-ico{width:13px;height:13px}
+.bn-streak.medal{color:var(--accent2);background:rgba(var(--accent-rgb),.14)}
 .bn-moreb{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;background:none;border:1px dashed var(--hair2);border-radius:12px;color:var(--mute);font:600 14px var(--font-body);cursor:pointer}
 
 /* sleep */
@@ -272,6 +274,36 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-tline span{position:absolute;right:0;top:-17px;font-size:11px;color:var(--mute)}
 .bn-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:11px;color:var(--mute)}
 .bn-days b{display:block;color:var(--fg);font-weight:600}
+
+/* sleep dial */
+.bn-dialw{display:flex;flex-direction:column;align-items:center;gap:var(--s1);margin-top:var(--s2)}
+.bn-dial{width:100%;max-width:260px;height:auto;display:block;overflow:visible}
+.bn-dz{fill:none;stroke-width:14}
+.bn-dz.poor{stroke:var(--warn);opacity:.9}
+.bn-dz.fair{stroke:var(--faint)}
+.bn-dz.good{stroke:var(--good);opacity:.9}
+.bn-needle{stroke:var(--fg);stroke-width:3;stroke-linecap:round}
+.bn-hub{fill:var(--fg)}
+.bn-dialt{font-size:14px;color:var(--mute)}.bn-dialt b{color:var(--fg);font-weight:600}
+
+/* coming up */
+.bn-chero{display:flex;flex-direction:column;gap:var(--s1)}
+.bn-chero .bn-big.now{color:var(--accent)}
+.bn-cht{font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.bn-clist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.bn-clist li{display:flex;gap:var(--s3);align-items:baseline;padding:var(--s2) 0;border-top:1px solid var(--hair);font-size:14px;line-height:1.4;min-width:0}
+.bn-cd{flex:none;min-width:3.6em;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}
+.bn-ct{min-width:0;overflow-wrap:anywhere}
+
+/* year strip */
+.bn-yscroll{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;padding-bottom:var(--s1);-webkit-overflow-scrolling:touch}
+.bn-yg{display:grid;grid-template-rows:repeat(7,var(--ys,11px));grid-auto-flow:column;grid-auto-columns:var(--ys,11px);gap:3px;flex:none;margin-left:auto}
+.bn-yg i{display:block;border-radius:3px;background:var(--surface2)}
+.bn-yg i.bn-yp{background:none}
+.bn-yg i.l1{background:rgba(var(--accent-rgb),.28)}
+.bn-yg i.l2{background:rgba(var(--accent-rgb),.5)}
+.bn-yg i.l3{background:rgba(var(--accent-rgb),.75)}
+.bn-yg i.l4{background:var(--accent)}
 
 /* money */
 .bn-money{padding:0}
@@ -357,15 +389,16 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
   .bn-card{padding:var(--s5)}
   .bn-money{padding:0}.bn-tile{padding:var(--s5)}
   .bn-head{display:grid;grid-template-columns:1fr auto;align-items:end;padding:28px var(--s5)}
-  .bn-head__r{align-items:flex-end}.bn-pills{justify-content:flex-end}
-  .bn-clear{grid-column:1/6;grid-row:2}
-  .bn-water{grid-column:6/9;grid-row:2}
-  .bn-prot{grid-column:9/13;grid-row:2}
-  .bn-close{grid-column:1/5;grid-row:3/5}
-  .bn-sleep{grid-column:5/9;grid-row:3}
-  .bn-money{grid-column:9/13;grid-row:3}
-  .bn-weekc{grid-column:5/13;grid-row:4}
-  .bn-needs{grid-row:5}
+  .bn-head__r{align-items:flex-end}
+  .bn-weekc{grid-column:1/9}
+  .bn-coming{grid-column:9/13}
+  .bn-water{grid-column:1/4}
+  .bn-prot{grid-column:4/8}
+  .bn-clear{grid-column:8/13}
+  .bn-close{grid-column:1/7}
+  .bn-sleep{grid-column:7/13}
+  .bn-yg{--ys:15px}
+  .bn-yscroll{display:block}
   .bn-clear{display:flex}
   .bn-wbody{flex-direction:column;align-items:flex-start}
   .bn-dots{width:100%;flex:none;grid-template-columns:repeat(6,1fr)}
@@ -379,7 +412,7 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 @media (max-width:599px){
   .bn-card{padding:14px}
   .bn-money{padding:0}.bn-tile{padding:14px}
-  .bn-water,.bn-prot,.bn-sleep,.bn-money{grid-column:span 1}
+  .bn-water,.bn-prot,.bn-money{grid-column:span 1}
   .bn-btns .btn{padding:0 var(--s2);font-size:13px}
   .bn-ring.big{width:110px;height:110px}.bn-ring.big .c{font-size:32px}
   .bn-pbody{justify-content:center}
