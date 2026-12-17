@@ -252,7 +252,7 @@
     const tick=clamp((D.getDate()/dim)*100,0,100).toFixed(1);
     const month='<section class="card"><h2>Spend against the limit<small>'+esc(monthName())+'</small></h2>'+
       '<div class="pace"><div class="bar thick '+tone+'"><i style="width:'+clamp(pct*100,0,100)+'%"></i></div><b class="tick" title="Where an even pace would be today" style="left:'+tick+'%"></b></div>'+
-      '<div class="row sp" style="margin-top:8px;font-size:12px"><span class="muted">'+inr(ms.total)+' of '+inr(cfg.limit)+'</span><span class="muted mono">'+Math.round(pct*100)+'%</span></div>'+
+      '<div class="row sp" style="margin-top:8px;font-size:12px"><span class="muted">Even-pace marker shows today</span><span class="muted mono">'+Math.round(pct*100)+'%</span></div>'+
       forecastLine(cfg,ms)+
       (s.up>0?'<p class="muted" style="font-size:12px;margin:10px 0 0">'+inr(s.up)+' is set aside for recurring bills still to post.</p>':'')+
       gbLine()+
