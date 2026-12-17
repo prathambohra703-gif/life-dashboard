@@ -212,7 +212,7 @@
     const chips=[];
     if(over)chips.push({text:s.pool<=0?'Over this month’s limit':'Over today by '+inr(-s.leftToday),tone:'bad'});
     owedList().filter(o=>o.v>0.01).slice(0,2).forEach(o=>chips.push({text:o.p+' owes '+inr(o.v),tone:'acc'}));
-    const sub='My share '+inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left'+(pace?' · on pace for '+pace:'');
+    const sub='My share '+inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left';
     const h=secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
       number:over?inr(-s.leftToday):inr(s.leftToday),unit:over?'over':'today',sub,chips});
     return +cfg.limit>0?h.replace(/<div class="sec-hero__num mono">[\s\S]*?<\/div>/,function(){return safeRing(cfg,ms,s)}):h;
