@@ -344,14 +344,14 @@
     /* deload card is a plain card here: the hero above is the only hero */
     const notes=Array.from(root.querySelectorAll('section.card')).filter(s=>{const h=s.querySelector('h2');return h&&/^(Deload week|Stalled for)/.test(h.textContent.trim())})
       .map(s=>html(s).replace('class="card hero"','class="card"')).join('');
-    const week=html(root.querySelector('.week'));
+    const wkEl=root.querySelector('.week'),wkNote=weekDots(wkEl),week=html(wkEl)+wkNote;
     const restBar=html(root.querySelector('.restbar'));
     const ex=exDecorate(part(root,'section.card','Exercises'),d,plan0);
     let cardio=html(part(root,'section.card','Cardio log'));
     if(cardio&&plan.cardio)cardio=cardio.replace('</h2>','</h2><p style="margin:0 0 12px;font-size:14px">'+esc(plan.cardio)+'</p>');
     const at=actTotals(d);
     if(cardio&&at.n)cardio=cardio.replace('</h2>','</h2><p class="muted" style="margin:0 0 12px;font-size:13px">Plus '+at.min+' min from activities'+(at.kcal?' (about '+Math.round(at.kcal)+' kcal)':'')+'. Cardio total '+((+dd.cardioMin||0)+at.min)+' min.</p>');
-    return hero+seg('train')+dateNav()+gymWeek()+swapCard(d,plan,rest)+notes+recoveryCard(d)+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
+    return hero+seg('train')+dateNav()+swapCard(d,plan,rest)+notes+recoveryCard(d)+'<div class="card" style="margin-top:14px">'+week+'</div>'+restBar+
       '<div class="grid w2"><div class="col">'+ex+cardio+'</div><div class="col">'+quiet(prNamed(prCard()))+quiet(libCard2())+'</div></div>';
   }
 
@@ -604,15 +604,18 @@
 
   /* ---------- Fuel ---------- */
   try{const st=document.createElement('style');st.textContent='.fuelpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);align-items:start;margin-top:var(--s4)}.fuelpair .statrow{margin-top:0;display:block}.macros{min-width:0;padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--tint)}.macros summary{position:relative;padding:0;display:flex;flex-direction:column;gap:var(--s1);min-height:44px;cursor:pointer;list-style:none}.macros summary::-webkit-details-marker{display:none}.macros summary .lbl{padding-right:20px}.macros summary .mono{font-size:14px;line-height:1.1;min-height:30.8px;display:flex;align-items:center;overflow-wrap:anywhere}.macros summary small{font-size:12px;color:var(--mute)}.macros .chev{position:absolute;top:2px;right:2px;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s}.macros[open] .mxhint{display:none}.macros[open] .chev{transform:rotate(-135deg);top:6px}.macros .mrow{padding:var(--s3) 0 0}.mrow__h{display:flex;flex-direction:column;gap:2px;font-size:14px;margin-bottom:6px}.mrow__h .mono{color:var(--mute);font-size:12px}.macros .bar{height:6px}';document.head.appendChild(st);document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.classList&&d.classList.contains('macros')){try{localStorage.setItem('ld.macrosOpen',d.open?'1':'0')}catch(e){}}},true)}catch(e){}
-  try{if(!document.getElementById('r2-body')){const st=document.createElement('style');st.id='r2-body';st.textContent='.mxbar{height:8px;border-radius:99px;background:var(--hair);overflow:hidden}.mxbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}.mx-over{font-weight:500;color:var(--warn)}.gymwk{margin-top:var(--s4);padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--tint)}.gymwk__row{max-width:360px;display:grid;grid-template-columns:repeat(7,1fr);gap:var(--s2);justify-items:center}.gymwk__c{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mute)}.gymwk__d{width:18px;height:18px;border-radius:50%;border:2px solid var(--hair2);box-sizing:border-box}.gymwk__d.done{background:var(--accent);border-color:var(--accent)}.gymwk__d.plan{border-color:var(--accent);background:transparent}.gymwk__d.fut{border-color:var(--hair)}.gymwk__d.today{box-shadow:0 0 0 2px var(--bg,#000),0 0 0 4px var(--mute)}.gymwk__n{margin:var(--s2) 0 0;font-size:13px;color:var(--mute)}';document.head.appendChild(st)}}catch(e){}
-  function gymWeek(){
-    const t=todayStr(),mon=addDays(t,-((parse(t).getDay()+6)%7)),L=['M','T','W','T','F','S','S'];
-    let done=0,pl=0;
-    const cells=L.map((l,i)=>{const x=addDays(mon,i),pn=PLAN[DOW[parse(x).getDay()]],planned=!!(pn&&pn.name!=='Rest'),g=!!(day(x).habits||{}).gym,isT=x===t;
+  try{if(!document.getElementById('r2-body')){const st=document.createElement('style');st.id='r2-body';st.textContent='.mxbar{height:8px;border-radius:99px;background:var(--hair);overflow:hidden}.mxbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}.mx-over{font-weight:500;color:var(--warn)}.week button{position:relative;padding-top:16px}.wkdot{position:absolute;top:6px;left:50%;margin-left:-4px;width:8px;height:8px;border-radius:50%;box-sizing:border-box}.wkdot.done{background:var(--accent)}.wkdot.missed{border:1.5px solid var(--accent)}.wkn{margin:var(--s2) 0 0;font-size:13px;color:var(--mute)}';document.head.appendChild(st)}}catch(e){}
+  function weekDots(w){
+    if(!w)return '';
+    const t=todayStr();let done=0,pl=0;
+    w.querySelectorAll('button[data-d]').forEach(b=>{const x=b.dataset.d,pn=PLAN[DOW[parse(x).getDay()]],planned=!!(pn&&pn.name!=='Rest'),g=!!(day(x).habits||{}).gym;
       if(planned)pl++;if(g)done++;
-      const cls=g?'done':(x>t?'fut':(planned&&x<t?'plan':'fut'));
-      return '<div class="gymwk__c"><i class="gymwk__d '+cls+(isT?' today':'')+'" aria-hidden="true"></i><span aria-hidden="true">'+l+'</span></div>'}).join('');
-    return '<div class="gymwk" role="img" aria-label="Gym this week: '+done+' of '+pl+' planned sessions done"><div class="gymwk__row">'+cells+'</div><p class="gymwk__n">'+done+' of '+pl+' this week</p></div>';
+      const st=g?'done':(planned&&x<t?'missed':'');
+      const nm=Array.from(b.children).map(c=>c.textContent.trim()).filter(Boolean).join(' ');
+      if(st){const i=document.createElement('i');i.className='wkdot '+st;i.setAttribute('aria-hidden','true');b.appendChild(i)}
+      b.setAttribute('aria-label',nm+(g?', done':(st==='missed'?', planned, not done':(planned?', planned':', rest'))));
+    });
+    return '<p class="wkn">'+done+' of '+pl+' this week</p>';
   }
   function mealRow2(e){
     return '<div class="li"><div class="m"><b>'+esc(e.name)+'</b><span>'+(e.portion?esc(e.portion)+' · ':'')+Math.round(e.kcal||0)+' kcal · P '+Math.round(e.p||0)+' · C '+Math.round(e.c||0)+' · F '+Math.round(e.f||0)+'</span></div><button class="btn sm ghost" data-act="entedit" data-id="'+e.id+'">Edit</button><button class="btn sm ghost" data-act="mxstar" data-id="'+e.id+'" aria-label="Save as usual meal" title="Save as usual meal">★</button><button class="x" data-act="entdel" data-id="'+e.id+'" aria-label="Delete">×</button></div>';
