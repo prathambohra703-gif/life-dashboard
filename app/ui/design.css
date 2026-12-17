@@ -277,7 +277,8 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 
 /* sleep dial */
 .bn-dialw{display:flex;flex-direction:column;align-items:center;gap:var(--s1);margin-top:var(--s2)}
-.bn-dial{width:100%;max-width:260px;height:auto;display:block;overflow:visible}
+#app .bn-card svg.bn-dial{max-width:200px}
+.bn-dial{width:100%;max-width:200px;margin:0 auto;height:auto;display:block;overflow:visible}
 .bn-dz{fill:none;stroke-width:14}
 .bn-dz.poor{stroke:var(--warn);opacity:.9}
 .bn-dz.fair{stroke:var(--faint)}
@@ -297,7 +298,7 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 
 /* year strip */
 .bn-yscroll{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;padding-bottom:var(--s1);-webkit-overflow-scrolling:touch}
-.bn-yg{display:grid;grid-template-rows:repeat(7,var(--ys,11px));grid-auto-flow:column;grid-auto-columns:var(--ys,11px);gap:3px;flex:none;margin-left:auto}
+.bn-yg{display:grid;grid-template-rows:repeat(7,var(--ys,11px));grid-auto-flow:column;grid-auto-columns:var(--ys,11px);gap:3px;flex:none;margin-right:auto}
 .bn-yg i{display:block;border-radius:3px;background:var(--surface2)}
 .bn-yg i.bn-yp{background:none}
 .bn-yg i.l1{background:rgba(var(--accent-rgb),.28)}
@@ -398,7 +399,9 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
   .bn-close{grid-column:1/7}
   .bn-sleep{grid-column:7/13}
   .bn-yg{--ys:15px}
-  .bn-yscroll{display:block}
+  .bn-yscroll{display:block;overflow:visible}
+  .bn-yg{width:100%;grid-template-rows:repeat(7,auto);grid-auto-columns:minmax(0,1fr)}
+  .bn-yg i{aspect-ratio:1/1}
   .bn-clear{display:flex}
   .bn-wbody{flex-direction:column;align-items:flex-start}
   .bn-dots{width:100%;flex:none;grid-template-columns:repeat(6,1fr)}

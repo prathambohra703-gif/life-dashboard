@@ -665,21 +665,19 @@
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={
-      wake:()=>wakeCard(d),plan:()=>per==='night'?onDate(addDays(d,1),planToday):planToday(),mob:()=>mobBlock(d),rate:()=>rateCard(),weigh:()=>weighCard(d),gym:()=>gymCard(d),
+      wake:()=>wakeCard(d),plan:()=>per==='night'?onDate(addDays(d,1),planToday):planToday(),mob:()=>mobBlock(d),rate:()=>rateCard().replace(/<small>slept about [\d.]+ h<\/small>/,'<small>tap one for each</small>'),weigh:()=>weighCard(d),gym:()=>gymCard(d),
       next:()=>'',creatine:()=>creatineCard(d),close:()=>reviewDayCard(d),week:()=>ritual?ritualCard(d):weekCard(),
       top3:()=>top3Card(),trackers:()=>trackersCard(d),habits:()=>habitsCard(d,H),body:()=>bodyCard(d),coming:()=>comingCard(),note:()=>noteCard(dd),life:()=>lifeTile()
     };
     /* How are you? only at night, after 8 PM, or when looking at another day */
     const nowH=new Date().getHours(),rateOk=per==='night'||d!==t||(nowH>=20&&nowH<24);
     let top=per==='morning'?(ex?['plan','wake','gym']:['wake','plan','gym'])
-      :per==='night'?['close','plan']:['plan','gym','creatine'];
+      :per==='night'?['close']:['plan','gym','creatine'];
     if(rateOk)top.push('rate');
     if(sun)top.unshift('week');
     const ALL=['trackers','rate','body','mob','plan','life','note','week','wake','weigh','gym','creatine','close'];
-    const rest=ALL.filter(k=>!top.includes(k));
+    const rest=ALL.filter(k=>!top.includes(k)&&!(per==='night'&&k==='plan'));
     const html=a=>lookSort(a).map(k=>reg[k]()).filter(Boolean).join('');
-
-    const t3=!LOOK.hidden.includes('top3')?top3Card():'';
 
     const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
     const nd=needsCard(d,t),H1=!LOOK.hidden.includes('habits');
@@ -687,7 +685,7 @@
     return bento+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+
-      (t3?'<div class="grid">'+t3+'</div>':'')+'<!--td:paper-->'+more;
+      '<!--td:paper-->'+more;
   };
 
   /* ---------- Progress ---------- */
