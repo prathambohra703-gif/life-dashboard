@@ -606,24 +606,6 @@
       (hero||rows?hero+(rows?'<ul class="bn-clist">'+rows+'</ul>':''):'<p class="bn-empty">Nothing coming up.</p>')+'</section>';
   }
 
-  /* ---- Year strip: one square a day for the last 365 days, shaded by the share of habits done ---- */
-  function bnYear(d){
-    const t=todayStr(),start=addDays(t,-364),pad=(parse(start).getDay()+6)%7;
-    let n=0;const cells=[];
-    for(let i=0;i<pad;i++)cells.push('<i class="bn-yp" aria-hidden="true"></i>');
-    for(let i=0;i<365;i++){
-      const x=addDays(t,i-364);let done=0,tot=0;
-      try{const H=habits(x);done=H.done;tot=H.total}catch(e){}
-      const lv=done>0&&tot>0?Math.min(4,Math.max(1,Math.ceil(done/tot*4-1e-9))):0;if(lv)n++;
-      const dt=parse(x);
-      cells.push('<i class="bn-yd l'+lv+'" data-d="'+x+'" title="'+esc(DOW[dt.getDay()]+' '+dt.getDate()+' '+MON[dt.getMonth()]+' '+dt.getFullYear()+(lv?': '+done+' of '+tot:': nothing logged'))+'"></i>');
-    }
-    const h='<section class="card bn-card bn-year bn-span" data-bn="year" aria-labelledby="bn-h-year">'+bnEye('check','Year','bn-h-year')+
-      '<div class="bn-yscroll"><div class="bn-yg" role="img" aria-label="Year: '+n+' days logged in the last 365">'+cells.join('')+'</div></div>'+
-      '<div class="bn-small">'+n+' of the last 365 days logged. Darker means more habits done.</div></section>';
-    return h;
-  }
-
   /* own clicks: Week or Month, month arrows, day select, "+N more", and the Clear your head Send button (calls the existing vxSend on this textarea) */
   document.addEventListener('click',ev=>{
     const s=ev.target.closest&&ev.target.closest('[data-bn="send"]');
@@ -681,7 +663,7 @@
 
     const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
     const nd=needsCard(d,t),H1=!LOOK.hidden.includes('habits');
-    const bento='<i class="td-hero" hidden aria-hidden="true"></i><div class="bn-grid" data-bn="grid">'+hero+bnWeek(d)+bnComing(d)+bnWater(d,tot,T)+bnProtein(d,tot,T,cfg)+bnClear(d,per,cfg)+(H1?bnClose(d,t,H):'')+bnSleep(d)+(nd?'<div class="bn-needs bn-span">'+nd+'</div>':'')+bnYear(d)+'</div>';
+    const bento='<i class="td-hero" hidden aria-hidden="true"></i><div class="bn-grid" data-bn="grid">'+hero+bnWeek(d)+bnComing(d)+bnWater(d,tot,T)+bnProtein(d,tot,T,cfg)+bnClear(d,per,cfg)+(H1?bnClose(d,t,H):'')+bnSleep(d)+(nd?'<div class="bn-needs bn-span">'+nd+'</div>':'')+'</div>';
     return bento+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+

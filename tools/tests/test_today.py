@@ -43,7 +43,7 @@ async def main():
     order=await p.evaluate("(()=>{const k=[...document.querySelector('#app').children].map(e=>e.classList.contains('bn-grid')?'bento':e.matches('div.grid.w2')?'body':e.dataset&&e.dataset.det==='more'?'more':'');return k.filter(Boolean).join('>')})()")
     ok('order: bento, body, More',order=='bento>body>more',order)
     bn=await p.evaluate("[...document.querySelectorAll('.bn-grid > *')].map(e=>e.dataset.bn||(e.classList.contains('bn-needs')?'needs':'?')).join('>')")
-    ok('390 phone order in the bento: head, week, coming, water, protein, clear, close, sleep, (needs), year',bn in ('head>week>coming>water>protein>clear>close>sleep>year','head>week>coming>water>protein>clear>close>sleep>needs>year'),bn)
+    ok('390 phone order in the bento: head, week, coming, water, protein, clear, close, sleep, (needs)',bn in ('head>week>coming>water>protein>clear>close>sleep','head>week>coming>water>protein>clear>close>sleep>needs'),bn)
     ok('390: no horizontal overflow',await p.evaluate("document.documentElement.scrollWidth")==390)
     rows=await p.evaluate("(()=>{const r=document.querySelector('[data-bn=week] .bn-pills');const ys=new Set([...r.children].map(x=>Math.round(x.getBoundingClientRect().top)));return ys.size})()")
     ok('390: week pills use at most 3 lines',rows<=3,rows)
@@ -364,7 +364,7 @@ async def main():
           setAcad('bnd',{custom:true,c:Object.keys(COURSES)[0],t:'Memo due',date:addDays(T,2),k:'Submission'});
           state.view='today';state.date=T;render()}""");await p.wait_for_timeout(500)
         tag='%d: '%w
-        ok(tag+'bento holds header, week, coming, water, protein, clear, close, sleep, year cards (no money)',await p.evaluate("['head','week','coming','water','protein','clear','close','sleep','year'].every(k=>document.querySelectorAll('.bn-grid > [data-bn='+k+']').length===1)") and await p.evaluate("!document.querySelector('[data-bn=money]')"))
+        ok(tag+'bento holds header, week, coming, water, protein, clear, close, sleep cards (no money, no year)',await p.evaluate("['head','week','coming','water','protein','clear','close','sleep'].every(k=>document.querySelectorAll('.bn-grid > [data-bn='+k+']').length===1)") and await p.evaluate("!document.querySelector('[data-bn=money],[data-bn=year]')"))
         ok(tag+'header: no week pills, one summary line with real facts only',await p.evaluate("(()=>{const h=document.querySelector('.bn-head');const l=h.querySelector('[data-td=heroline]').textContent;return !h.querySelector('.bn-pills')&&document.querySelectorAll('[data-td=heroline]').length===1&&/\\d+ of \\d+ done/.test(l)&&/water \\d+ ml to go/.test(l)})()"))
         ok(tag+'no duplicates: one Coming up, no td-next, no day ring, one week line',await p.evaluate("document.querySelectorAll('[data-bn=coming]').length===1&&!document.querySelector('.td-next,.bn-dayring')&&document.querySelectorAll('[data-td=weekline]').length===1"))
         ok(tag+'coming up: hero is the next deadline (2 days) with its title, rows are dated',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=coming]');const h=c.querySelector('.bn-chero');return !!h&&/^2\\s*days$/.test(h.querySelector('.bn-big').textContent.trim())&&h.textContent.includes('Memo due')&&[...c.querySelectorAll('.bn-clist li')].every(li=>/^[A-Z][a-z]{2} \\d+/.test(li.textContent))})()"))
@@ -372,11 +372,6 @@ async def main():
         ok(tag+'sleep dial is compact (<= 210 px wide, centred)',await p.evaluate("(()=>{const r=document.querySelector('svg.bn-dial').getBoundingClientRect();return r.width<=210&&r.width>100})()"))
         ok(tag+'no Top 3 card on Today, and at night no Study plan card beside Review the day',await p.evaluate("(()=>{const t=document.querySelector('#app').textContent;return !document.querySelector('.td-top3')&&!/Top 3 today/.test(t)&&/Review the day/.test(t)&&!/Study plan/.test(t)})()"))
         ok(tag+'How are you? header no longer repeats "slept about"',await p.evaluate("!document.querySelector('#app').textContent.includes('slept about')"))
-        yr=await p.evaluate("(()=>{const g=document.querySelector('[data-bn=year] .bn-yg');const sq=[...g.querySelectorAll('.bn-yd')],t=todayStr();let n=0;for(let i=0;i<365;i++){const H=habits(addDays(t,i-364));if(H.done>0&&H.total>0)n++}return [sq.length,sq.filter(x=>!x.classList.contains('l0')).length,n,g.getAttribute('aria-label'),document.documentElement.scrollWidth]})()")
-        ok(tag+'year strip: 365 squares, logged count matches habits(), label says so, no page overflow',yr[0]==365 and yr[1]==yr[2] and yr[3]=='Year: %d days logged in the last 365'%yr[2] and yr[4]==w,yr)
-        await p.evaluate("()=>{const T=todayStr();[20,21,22,23,24].forEach(i=>dbSetDay(addDays(T,-i),{habits:{gym:true}}))}");await p.wait_for_timeout(300)
-        yr2=await p.evaluate("[...document.querySelectorAll('.bn-yd')].filter(x=>!x.classList.contains('l0')).length")
-        ok(tag+'year strip: logging habits on earlier days adds squares',yr2>yr[1],(yr[1],yr2))
         ok(tag+'header: serif "Dec 16" and the greeting',await p.evaluate("document.querySelector('.bn-date').textContent.trim()")=='Dec 16' and 'Good evening' in await p.evaluate("document.querySelector('.bn-greet').textContent"))
         ok(tag+'water: 0.75 of 3 L, 12 dots, 3 filled',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=water]');return c.querySelector('[data-td=water-n]').textContent.trim()==='0.75 of 3 L'&&c.querySelectorAll('.bn-dots i').length===12&&c.querySelectorAll('.bn-dots i.on').length===3&&!!c.querySelector('svg.bn-glass')})()"))
         ok(tag+'water: Bottle 1 L adds 1000 ml, Undo removes 250 ml (existing nudge action)',await p.evaluate("""(async()=>{const T=todayStr(),a=totals(T).water;
