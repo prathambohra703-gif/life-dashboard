@@ -24,28 +24,30 @@ async def main():
     first=await p.evaluate(TOPFIRST)
     ok('morning 08:30: wake card ("Start the day") is the first card',"Start the day" in first and await p.evaluate("!!document.querySelector('#app > div.grid.w2 > :first-child [data-act=stamp][data-key=wake]')"),first[:80])
     hl=await p.evaluate("[...document.querySelectorAll('[data-td=heroline]')].map(x=>x.textContent)")
-    ok('morning: ONE hero line, today\'s session and time (no big number, no second line)',len(hl)==1 and __import__('re').search(r' · \d+:\d\d (AM|PM)$',hl[0]) and await p.evaluate("!document.querySelector('.sec-hero__num,.sec-hero__sub')"),hl)
-    ok('hero: date shown once on Today (hero eyebrow; header date hidden)',await p.evaluate("getComputedStyle(document.querySelector('.top .eyebrow')).display")=='none' and 'Wed 2 Dec' in await p.evaluate("document.querySelector('.td-hero .sec-hero__eyebrow').textContent"))
-    qb=await p.evaluate("[...document.querySelectorAll('.td-quick button')].map(b=>b.textContent.trim())")
-    ok('hero: three quick-log buttons carry the numbers (Water x of y L, Protein x of y g, Log)',len(qb)==3 and __import__('re').match(r'^Water [\d.]+ of 3 L ＋$',qb[0]) and __import__('re').match(r'^Protein \d+ of 150 g',qb[1]) and qb[2]=='Log …',qb)
-    ok('hero water button keeps an aria-label with the litres so far',__import__('re').match(r'^Add 250 ml of water\. [\d.]+ of 3 litres so far$',await p.evaluate("document.querySelector('[data-td=qwater]').getAttribute('aria-label')") or ''))
+    ok('morning: ONE hero line, today\'s session and time (no big number, no second line)',len(hl)==1 and __import__('re').search(r' · \d+:\d\d (AM|PM)',hl[0]) and await p.evaluate("!document.querySelector('.sec-hero__num,.sec-hero__sub')"),hl)
+    ok('hero: date shown once on Today (header card; top-bar date and title hidden)',await p.evaluate("getComputedStyle(document.querySelector('.top .eyebrow')).display")=='none' and 'Wed 2 Dec' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')") and await p.evaluate("document.querySelector('.bn-date').textContent.trim()")=='Dec 2')
+    wn=await p.evaluate("[...document.querySelectorAll('[data-bn=water] .btn')].map(b=>b.textContent.trim())")
+    ok('Water card: +250 ml, + Bottle 1 L and Undo buttons; "x of 3 L" with the real total',wn==['+250 ml','+ Bottle 1 L','Undo'] and __import__('re').match(r'^[\d.]+ of 3 L$',await p.evaluate("document.querySelector('[data-td=water-n]').textContent.trim()")),wn)
+    ok('Protein card: ring, "x g to go" tip, +20 g (data-act=prot) and Log meal (opens Fuel)',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=protein]');return !!c.querySelector('.bn-ring')&&!!c.querySelector('[data-act=prot][data-g=\"20\"]')&&!!c.querySelector('[data-act=tab][data-v=fuel]')&&/g to go|Target reached/.test(c.querySelector('[data-td=prot-tip]').textContent)})()"))
     ok('hero: no duplicate stat chips or at-a-glance tiles',await p.evaluate("!document.querySelector('#app .statrow,.td-streak')"))
-    ok('morning: eyebrow says Morning',"Morning" in await p.evaluate("document.querySelector('.sec-hero__eyebrow').textContent"))
+    ok('morning: header says Morning',"Morning" in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')"))
     ok('no old .heroC hero on Today',await p.evaluate("!document.querySelector('#app .heroC')"))
     ok('no progress strip (rings) and no exam banner any more',await p.evaluate("!document.querySelector('.td-glance,[data-td=ring],[data-td=exam]')"))
-    ok('one week line under the hero line',await p.evaluate("document.querySelectorAll('.td-hero [data-td=weekline]').length")==1 and 'Gym ' in await p.evaluate("document.querySelector('[data-td=weekline]').textContent.replace(/\\u00a0/g,' ')"))
+    ok('one week line of pills, inside This week (not the header)',await p.evaluate("document.querySelectorAll('[data-td=weekline]').length")==1 and await p.evaluate("!document.querySelector('.bn-head .bn-pills,.bn-head [data-td=weekline]')") and await p.evaluate("document.querySelectorAll('[data-bn=week] [data-td=weekline]').length")==1 and 'Gym ' in await p.evaluate("[...document.querySelectorAll('[data-bn=week] [data-td=weekline] .bn-pill')].map(x=>x.textContent).join(' · ')"))
     ok('More fold: streak is one small line "Day streak N"',__import__('re').match(r'^Day streak \d+( · best \d+)?$',await p.evaluate("document.querySelector('[data-td=streak]').textContent")) is not None,await p.evaluate("document.querySelector('[data-td=streak]').textContent"))
     ok('morning grid holds 4 cards at most (mobility and weigh-in moved to All of today)',await p.evaluate("document.querySelectorAll('#app > div.grid.w2 > *').length")<=4 and await p.evaluate("!document.querySelector('#app > div.grid.w2 #wt2')"))
     ok('More row holds Progress link, streak line and All of today (links, not cards)',await p.evaluate("(()=>{const m=document.querySelector('details[data-det=more]');return !!m&&!!m.querySelector('[data-act=tab][data-v=progress]')&&!!m.querySelector('[data-td=streak]')&&!!m.querySelector('details[data-det=alltoday]')&&m.parentElement.id==='app'&&m===document.querySelector('#app').lastElementChild})()"))
     ok('morning: no Mood/sleep card before 8 PM',not await p.evaluate("document.querySelector('#app > div.grid.w2').textContent.includes('How are you?')"))
     ok('Finish setting up is inside More, not a card',await p.evaluate("!document.querySelector('#app > .card.flat')&&(!document.querySelector('#app').textContent.includes('Finish setting up')||!!document.querySelector('details[data-det=more] details[data-det=setup]'))"))
     ok('Review link to Progress kept',await p.evaluate("!!document.querySelector('#app [data-act=tab][data-v=progress]')"))
-    order=await p.evaluate("(()=>{const k=[...document.querySelector('#app').children].map(e=>e.classList.contains('td-hero')?'hero':e.id==='needs'?'needs':e.matches('div.grid.w2')?'body':e.dataset&&e.dataset.det==='more'?'more':'');return k.filter(Boolean).join('>')})()")
-    ok('order: hero, (needs), body, More',order in ('hero>body>more','hero>needs>body>more'),order)
+    order=await p.evaluate("(()=>{const k=[...document.querySelector('#app').children].map(e=>e.classList.contains('bn-grid')?'bento':e.matches('div.grid.w2')?'body':e.dataset&&e.dataset.det==='more'?'more':'');return k.filter(Boolean).join('>')})()")
+    ok('order: bento, body, More',order=='bento>body>more',order)
+    bn=await p.evaluate("[...document.querySelectorAll('.bn-grid > *')].map(e=>e.dataset.bn||(e.classList.contains('bn-needs')?'needs':'?')).join('>')")
+    ok('390 phone order in the bento: head, week, coming, water, protein, clear, close, sleep, (needs)',bn in ('head>week>coming>water>protein>clear>close>sleep','head>week>coming>water>protein>clear>close>sleep>needs'),bn)
     ok('390: no horizontal overflow',await p.evaluate("document.documentElement.scrollWidth")==390)
-    rows=await p.evaluate("(()=>{const r=document.querySelector('.sec-hero__chips');const ys=new Set([...r.children].map(x=>Math.round(x.getBoundingClientRect().top)));return ys.size})()")
-    ok('390: hero chips use at most 3 lines',rows<=3,rows)
-    ok('hero chips are 44 px tall',await p.evaluate("[...document.querySelectorAll('.td-quick > *')].every(x=>x.getBoundingClientRect().height>=44)"))
+    rows=await p.evaluate("(()=>{const r=document.querySelector('[data-bn=week] .bn-pills');const ys=new Set([...r.children].map(x=>Math.round(x.getBoundingClientRect().top)));return ys.size})()")
+    ok('390: week pills use at most 3 lines',rows<=3,rows)
+    ok('bento buttons are 44 px tall',await p.evaluate("[...document.querySelectorAll('.bn-grid button:not([disabled]),.bn-grid textarea')].every(x=>x.getBoundingClientRect().height>=43.5)"))
     # Appearance hide list still applies
     await p.evaluate("lookSave({hidden:['wake']})");await p.wait_for_timeout(200)
     ok('Appearance hide list hides the wake card',not await p.evaluate("document.querySelector('#app').textContent.includes('Start the day')"))
@@ -54,10 +56,10 @@ async def main():
     await p.evaluate("lookSave({order:[],hidden:[]})")
     # water chip writes to the viewed date
     r=await p.evaluate("""(async()=>{const y=addDays(todayStr(),-1);state.date=y;render();const w0=totals(y).water,t0=totals(todayStr()).water;
-      document.querySelector('.sec-hero__chips [data-act=nudge][data-key=water][data-n="250"]').click();await new Promise(r=>setTimeout(r,300));
+      document.querySelector('[data-bn=water] [data-act=nudge][data-key=water][data-n="250"]').click();await new Promise(r=>setTimeout(r,300));
       const out=[totals(y).water-w0,totals(todayStr()).water-t0];state.date=todayStr();render();return out})()""")
-    ok('hero water chip adds 250 ml to the viewed date',r==[250,0],r)
-    ok('hero protein chip keeps data-act=prot data-g=20',await p.evaluate("!!document.querySelector('.sec-hero__chips [data-act=prot][data-g=\"20\"]')"))
+    ok('Water +250 ml adds 250 ml to the viewed date',r==[250,0],r)
+    ok('Protein +20 g keeps data-act=prot data-g=20',await p.evaluate("!!document.querySelector('[data-bn=protein] [data-act=prot][data-g=\"20\"]')"))
     # Progress sub-nav
     await p.evaluate("state.view='progress';state.progView='';render()");await p.wait_for_timeout(200)
     ok('Progress: ridge hero with weight in kg',await p.evaluate("(()=>{const h=document.querySelector('#app .sec-hero');return h&&h.dataset.scene==='ridge'&&h.querySelector('.sec-hero__num small').textContent==='kg'})()"))
@@ -75,7 +77,7 @@ async def main():
 
     # ---- day: creatine waits for 17:00
     c,p=await at(b,WED+'T14:00:00+05:30')
-    ok('day 14:00: eyebrow Daytime and no creatine card yet','Daytime' in await p.evaluate("document.querySelector('.sec-hero__eyebrow').textContent") and not await p.evaluate("document.querySelector('#app').textContent.includes('g is due')"))
+    ok('day 14:00: eyebrow Daytime and no creatine card yet','Daytime' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')") and not await p.evaluate("document.querySelector('#app').textContent.includes('g is due')"))
     errs+=p.errs;await c.close()
     c,p=await at(b,WED+'T17:10:00+05:30')
     ok('day 17:10: creatine card shows in the mode cards',await p.evaluate("document.querySelector('#app > div.grid.w2').textContent.includes('g is due')"))
@@ -83,11 +85,12 @@ async def main():
 
     # ---- night
     c,p=await at(b,WED+'T23:00:00+05:30')
-    ok('night 23:00: "Close the day" is first',"Close the day" in await p.evaluate(TOPFIRST))
-    ok('night: eyebrow says Night','Night' in await p.evaluate("document.querySelector('.sec-hero__eyebrow').textContent"))
+    ok('night 23:00: "Review the day" is first (habits and nudges live in the bento Close the day)',"Review the day" in await p.evaluate(TOPFIRST)
+       and not await p.evaluate("!!document.querySelector('#app > div.grid.w2 .hgrid, #app > div.grid.w2 [data-act=nudge]')"))
+    ok('night: eyebrow says Night','Night' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')"))
     ok('night: hero line is the wind-down',(await p.evaluate("document.querySelector('[data-td=heroline]').textContent")).startswith('Wind down · bed by '))
     ok('night: How are you? (mood and sleep) is shown',await p.evaluate("document.querySelector('#app').textContent.includes('How are you?')"))
-    ok('night: same structure (week line, habits via Close the day, More)',await p.evaluate("!!document.querySelector('[data-td=weekline]')&&!document.querySelector('.td-glance')&&!!document.querySelector('details[data-det=more]')"))
+    ok('night: same structure (week line, Close the day, More)',await p.evaluate("!!document.querySelector('[data-bn=week] [data-td=weekline]')&&!document.querySelector('.td-glance')&&!!document.querySelector('[data-bn=close]')&&!!document.querySelector('details[data-det=more]')"))
     ok('night: no Morning paper card',await p.evaluate("!document.querySelector('[data-pp=card]')"))
     await p.evaluate("state.det.alltoday=true;render()");await p.wait_for_timeout(150)
     ok('"All of today" fold holds the gym card at 23:00',await p.evaluate("!!document.querySelector('details[data-det=alltoday] [data-act=habit][data-key=gym]')"))
@@ -99,16 +102,16 @@ async def main():
 
     # ---- exam week
     c,p=await at(b,WED+'T10:00:00+05:30',exam='on')
-    ok('exam week: week line reads "Exam week · CFA 30 min · gym optional", no banner card',await p.evaluate("document.querySelector('[data-td=weekline]').textContent.replace(/\\u00a0/g,' ').startsWith('Exam week · CFA 30 min · gym optional')") and await p.evaluate("!document.querySelector('#app [data-td=exam]')") and 'Exam week' in await p.evaluate("document.querySelector('.sec-hero__eyebrow').textContent"))
+    ok('exam week: week line reads "Exam week · CFA 30 min · gym optional", no banner card',await p.evaluate("([...document.querySelectorAll('[data-bn=week] [data-td=weekline] .bn-pill')].map(x=>x.textContent).join(' · ')).startsWith('Exam week · CFA 30 min · Gym optional')") and await p.evaluate("!document.querySelector('#app [data-td=exam]')") and 'Exam week' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')"))
     order=await p.evaluate("[...document.querySelectorAll('#app > div.grid.w2 > section')].map(s=>s.textContent.includes('Study plan')?'plan':s.querySelector('[data-key=gym]')?'gym':'').filter(Boolean)")
     ok('exam week: plan before gym',order.index('plan')<order.index('gym') if 'plan' in order and 'gym' in order else 'gym' in order or 'plan' in order,order)
     errs+=p.errs;await c.close()
     c,p=await at(b,'2026-11-12T10:00:00+05:30',exam='on')
-    wl=await p.evaluate("document.querySelector('[data-td=weekline]').textContent.replace(/\\u00a0/g,' ')")
-    nx=wl.split(' · Next: ')[1].split(', ') if ' · Next: ' in wl else []
+    wl=await p.evaluate("[...document.querySelectorAll('[data-bn=week] [data-td=weekline] .bn-pill')].map(x=>x.textContent).join(' · ')")
+    nx=wl.split(' · ')[3:] if wl.startswith('Exam week') else []
     ok('exam week: week line lists the next exams (up to 3)',1<=len(nx)<=3 and all(__import__('re').search(r' (today|\d+ d)$',x) for x in nx),wl)
     await p.evaluate("window.STUDY_RUNWAY={next:()=>'Contracts in 9 days: 2 topics today'};render()");await p.wait_for_timeout(150)
-    ok('exam week: top line uses STUDY_RUNWAY.next(d) when present',await p.evaluate("document.querySelector('[data-td=heroline]').textContent")=='Contracts in 9 days: 2 topics today')
+    ok('exam week: top line uses STUDY_RUNWAY.next(d) when present',(await p.evaluate("document.querySelector('[data-td=heroline]').textContent")).startswith('Contracts in 9 days: 2 topics today'))
     await p.evaluate("delete window.STUDY_RUNWAY;render()")
     errs+=p.errs;await c.close()
 
@@ -179,7 +182,8 @@ async def main():
     await p.evaluate("state.moneyHide=false;render()");await p.wait_for_timeout(200)
     ok('Today 390: no horizontal overflow with the nudge',await p.evaluate("document.documentElement.scrollWidth")==390)
     await p.evaluate("state.det.needs=true;render()");await p.wait_for_timeout(200)
-    await p.click('[data-td=settle-go]');await p.wait_for_timeout(400)
+    if await p.evaluate("!!document.querySelector('[data-td=settle-go]')"):await p.click('[data-td=settle-go]')
+    await p.wait_for_timeout(400)
     ok('settle-up button lands on Money with state.mm=people',await p.evaluate("state.view+'|'+state.mm")=='money|people')
     errs+=p.errs;await c.close()
 
@@ -241,17 +245,17 @@ async def main():
     ok('week line: Monday before any protein day omits Protein',('Protein' not in await p.evaluate("TODAY.weekLine('2026-11-23')")))
     # protein pace on the button (wake 06:05, bed 22:30, 14:00 -> 48% of the day: pace 72 g)
     await p.evaluate("state.view='today';state.date='2026-12-10';render()");await p.wait_for_timeout(200)
-    ok('protein button on another day shows no pace',(await p.evaluate("document.querySelector('[data-td=qprot]').textContent"))=='Protein 0 of 150 g ＋')
+    ok('protein tip on another day shows no pace',(await p.evaluate("document.querySelector('[data-td=prot-tip]').textContent"))=='150 g to go')
     await p.evaluate("state.date=todayStr();render()");await p.wait_for_timeout(200)
-    ok('protein met: button turns good with no pace',await p.evaluate("(()=>{const b=document.querySelector('[data-td=qprot]');return b.classList.contains('good')&&b.textContent==='Protein 160 of 150 g ＋'})()"))
+    ok('protein met: tip says target reached and the ring reads 160 of 150 g',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=protein]');return c.querySelector('[data-td=prot-tip]').textContent==='Target reached for today'&&c.querySelector('.bn-ring').getAttribute('aria-label')==='Protein 160 of 150 grams'})()"))
     errs+=p.errs;await c.close()
     c,p=await fresh_at('2026-12-09T14:00:00+05:30')
     await p.evaluate("state.view='today';state.date=todayStr();render()");await p.wait_for_timeout(200)
-    pt=await p.evaluate("document.querySelector('[data-td=qprot]').textContent")
-    ok('protein pace: "0 of 150 g · 72 behind" at 14:00',pt=='Protein 0 of 150 g · 72 behind ＋',pt)
+    pt=await p.evaluate("document.querySelector('[data-td=prot-tip]').textContent")
+    ok('protein pace: "150 g to go · 72 behind pace" at 14:00',pt=='150 g to go · 72 behind pace',pt)
     await p.evaluate("addEntry({type:'meal',name:'Paneer',kcal:400,p:70,c:5,f:20,date:todayStr()})");await p.wait_for_timeout(300)
-    pt=await p.evaluate("document.querySelector('[data-td=qprot]').textContent")
-    ok('protein pace: within 5 g reads "on pace"',pt=='Protein 70 of 150 g · on pace ＋',pt)
+    pt=await p.evaluate("document.querySelector('[data-td=prot-tip]').textContent")
+    ok('protein pace: within 5 g reads "on pace"',pt=='80 g to go · on pace',pt)
     # finished exam is not overdue; one dated yesterday still is (fallback rule)
     await p.evaluate("""()=>{const c=Object.keys(COURSES)[0];setAcad('exold',{custom:true,c,t:'Old exam',date:addDays(todayStr(),-2),k:'Exam'});setAcad('exy',{custom:true,c,t:'Yday exam',date:addDays(todayStr(),-1),k:'Exam'})}""");await p.wait_for_timeout(400)
     await p.evaluate("state.det.needs=true;render()");await p.wait_for_timeout(200)
@@ -283,7 +287,7 @@ async def main():
     # ---- above the fold at 390x844 in all five modes
     for nm,when,ex in [('morning',WED+'T08:30:00+05:30','off'),('day',WED+'T14:00:00+05:30','off'),('night',WED+'T23:00:00+05:30','off'),('exam',WED+'T10:00:00+05:30','on'),('sunday','2026-12-06T10:00:00+05:30','off')]:
         c,p=await at(b,when,exam=ex)
-        tp=await p.evaluate("(()=>{const h=document.querySelector('#app > .td-hero');const n=h&&h.nextElementSibling;return n?Math.round(n.getBoundingClientRect().top):9999})()")
+        tp=await p.evaluate("(()=>{const h=document.querySelector('.bn-head');const n=h&&h.nextElementSibling;return n?Math.round(n.getBoundingClientRect().top):9999})()")
         ok('390x844 %s: the first card after the hero starts above the fold (%s px)'%(nm,tp),tp<844-60,tp)
         ok('390 %s: no horizontal overflow'%nm,await p.evaluate("document.documentElement.scrollWidth")==390)
         errs+=p.errs;await c.close()
@@ -349,6 +353,48 @@ async def main():
     await p.evaluate("state.view='money';render();location.hash='#sunday'");await p.wait_for_timeout(400)
     ok('#sunday opens Today with the review',await p.evaluate("state.view==='today'&&!!document.querySelector('[data-td=ritual]')"))
     errs+=p.errs;await c.close()
+
+    # ---- Night bento: every card shows real numbers and keeps its existing actions (clock Wed 2026-12-16, 21:30)
+    for w in (1366,390):
+        c,p=await fresh_at('2026-12-16T21:30:00+05:30',w=w)
+        await p.evaluate("""()=>{const T=todayStr();dbSetDay(T,{habits:{gym:true,mobility:true}});
+          [0,1,2,3,4,5,6].forEach(i=>dbSetDay(addDays(T,-i),{sleepMin:[450,300,420,480,390,360,440][i]}));
+          addEntry({type:'water',ml:750,date:T});addEntry({type:'meal',name:'Dal',kcal:300,p:45,date:T});
+          saveCfg({limit:20000});addEntry({type:'txn',kind:'expense',amount:1500,category:'Food',date:T});
+          setAcad('bnd',{custom:true,c:Object.keys(COURSES)[0],t:'Memo due',date:addDays(T,2),k:'Submission'});
+          state.view='today';state.date=T;render()}""");await p.wait_for_timeout(500)
+        tag='%d: '%w
+        ok(tag+'bento holds header, week, coming, water, protein, clear, close, sleep cards (no money, no year)',await p.evaluate("['head','week','coming','water','protein','clear','close','sleep'].every(k=>document.querySelectorAll('.bn-grid > [data-bn='+k+']').length===1)") and await p.evaluate("!document.querySelector('[data-bn=money],[data-bn=year]')"))
+        ok(tag+'header: no week pills, one summary line with real facts only',await p.evaluate("(()=>{const h=document.querySelector('.bn-head');const l=h.querySelector('[data-td=heroline]').textContent;return !h.querySelector('.bn-pills')&&document.querySelectorAll('[data-td=heroline]').length===1&&/\\d+ of \\d+ done/.test(l)&&/water \\d+ ml to go/.test(l)})()"))
+        ok(tag+'no duplicates: one Coming up, no td-next, no day ring, one week line',await p.evaluate("document.querySelectorAll('[data-bn=coming]').length===1&&!document.querySelector('.td-next,.bn-dayring')&&document.querySelectorAll('[data-td=weekline]').length===1"))
+        ok(tag+'coming up: hero is the next deadline (2 days) with its title, rows are dated',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=coming]');const h=c.querySelector('.bn-chero');return !!h&&/^2\\s*days$/.test(h.querySelector('.bn-big').textContent.trim())&&h.textContent.includes('Memo due')&&[...c.querySelectorAll('.bn-clist li')].every(li=>/^[A-Z][a-z]{2} \\d+/.test(li.textContent))})()"))
+        ok(tag+'sleep: semicircle dial with zone and hours, role img',await p.evaluate("(()=>{const s=document.querySelector('[data-bn=sleep] svg.bn-dial');return !!s&&s.getAttribute('role')==='img'&&/^(Poor|Fair|Good), \\d\\.\\d hours last night$/.test(s.getAttribute('aria-label'))&&s.querySelectorAll('.bn-dz').length===3&&!!s.querySelector('.bn-needle')&&/(Poor|Fair|Good) · \\d\\.\\d h/.test(document.querySelector('.bn-dialt').textContent)})()"))
+        ok(tag+'sleep dial is compact (<= 210 px wide, centred)',await p.evaluate("(()=>{const r=document.querySelector('svg.bn-dial').getBoundingClientRect();return r.width<=210&&r.width>100})()"))
+        ok(tag+'no Top 3 card on Today, and at night no Study plan card beside Review the day',await p.evaluate("(()=>{const t=document.querySelector('#app').textContent;return !document.querySelector('.td-top3')&&!/Top 3 today/.test(t)&&/Review the day/.test(t)&&!/Study plan/.test(t)})()"))
+        ok(tag+'How are you? header no longer repeats "slept about"',await p.evaluate("!document.querySelector('#app').textContent.includes('slept about')"))
+        ok(tag+'header: serif "Dec 16" and the greeting',await p.evaluate("document.querySelector('.bn-date').textContent.trim()")=='Dec 16' and 'Good evening' in await p.evaluate("document.querySelector('.bn-greet').textContent"))
+        ok(tag+'water: 0.75 of 3 L, 12 dots, 3 filled',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=water]');return c.querySelector('[data-td=water-n]').textContent.trim()==='0.75 of 3 L'&&c.querySelectorAll('.bn-dots i').length===12&&c.querySelectorAll('.bn-dots i.on').length===3&&!!c.querySelector('svg.bn-glass')})()"))
+        ok(tag+'water: Bottle 1 L adds 1000 ml, Undo removes 250 ml (existing nudge action)',await p.evaluate("""(async()=>{const T=todayStr(),a=totals(T).water;
+          document.querySelector('[data-bn=water] [data-n="1000"]').click();await new Promise(r=>setTimeout(r,300));const b=totals(T).water;
+          document.querySelector('[data-bn=water] [data-n="-250"]').click();await new Promise(r=>setTimeout(r,300));return b-a===1000&&totals(T).water-b===-250})()"""))
+        ok(tag+'protein: ring and "x g to go" tip from the real total',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=protein]');return c.querySelector('.bn-ring').getAttribute('aria-label')==='Protein 45 of 150 grams'&&/^105 g to go/.test(c.querySelector('[data-td=prot-tip]').textContent)})()"))
+        ok(tag+'close the day: "x of N done" matches habits(), first 7 rows then +N more',await p.evaluate("""(()=>{const H=habits(todayStr()),c=document.querySelector('[data-bn=close]'),n=H.items.filter(i=>!i.skipped&&!(i.optional&&!i.done)).length;
+          return c.querySelector('[data-td=close-n]').textContent===H.done+' of '+H.total+' done'&&c.querySelectorAll('.bn-item').length===Math.min(7,n)&&(n<=7||c.querySelector('[data-bn=more]').textContent==='+'+(n-7)+' more')})()"""))
+        ok(tag+'close the day: tap rows use data-act=habit, done rows are struck through, no emoji icons',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=close]');return !!c.querySelector('button.bn-item[data-act=habit][data-key=gym].done')&&!/[\\u{1F300}-\\u{1FAFF}]/u.test(c.textContent)})()"))
+        await p.evaluate("document.querySelector('[data-bn=more]').click()");await p.wait_for_timeout(200)
+        ok(tag+'close the day: "+N more" opens all rows and "Show fewer" closes them',await p.evaluate("document.querySelectorAll('[data-bn=close] .bn-item').length")>7 and await p.evaluate("document.querySelector('[data-bn=more]').textContent")=='Show fewer')
+        await p.evaluate("document.querySelector('[data-bn=more]').click()");await p.wait_for_timeout(200)
+        await p.evaluate("()=>{const T=todayStr();for(let i=0;i<9;i++)dbSetDay(addDays(T,-i),{habits:{gym:true,mobility:true}})}");await p.wait_for_timeout(300)
+        ok(tag+'close the day: a 7+ day streak shows the medal and the next step',await p.evaluate("(()=>{const b=document.querySelector('[data-bn=close] .bn-streak.medal');return !!b&&/^7-day medal · \\d+ days · next at 14$/.test(b.textContent.trim())&&!!b.querySelector('svg')})()"))
+        ok(tag+'sleep: last night 7.3 h from the real data, 7 bars, a bar under 6 h is low',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=sleep]');return /^\\d\\.\\d h last night$/.test(c.querySelector('[data-td=sleep-n]').textContent.trim())&&c.querySelectorAll('.bn-bc').length===7&&c.querySelectorAll('.bn-b.low').length>=1&&!!c.querySelector('.bn-tline')})()"))
+        ok(tag+'week: 7 day cards Mon to Sun, today outlined, the deadline chip is oxblood',await p.evaluate("(()=>{const c=document.querySelector('[data-bn=week]');const d=[...c.querySelectorAll('.bn-dc')];return d.length===7&&d[0].querySelector('.bn-dn span').textContent==='Mon'&&d[6].querySelector('.bn-dn span').textContent==='Sun'&&d[2].classList.contains('today')&&!!c.querySelector('.bn-chip.k-dl')})()"))
+        ok(tag+'week: no Week/Month toggle, no month grid on Today',await p.evaluate("!document.querySelector('[data-bn=view],.bn-seg,.bn-month')"))
+        await p.evaluate("()=>{state.todos.push({id:'tmx',title:'Call clerk',due:todayStr(),time:'07:00',done:false});render()}");await p.wait_for_timeout(200)
+        ok(tag+'week: chips with a time read "Call clerk · 7:00 AM"',await p.evaluate("[...document.querySelectorAll('[data-bn=week] .bn-chip')].some(c=>c.textContent==='Call clerk · 7:00 AM')"))
+        ok(tag+'clear your head: textarea + Send run the existing vxSend and log through it',await p.evaluate("""(async()=>{const ta=document.getElementById('bn-vx'),b=document.querySelector('[data-bn=send]');
+          if(!ta||!b)return false;const w0=totals(todayStr()).water;ta.value='drank 500 ml water';b.click();await new Promise(r=>setTimeout(r,900));return totals(todayStr()).water-w0===500})()"""))
+        ok(tag+'no horizontal overflow, no text under 11 px, nothing emoji in the bento',await p.evaluate("document.documentElement.scrollWidth")==w and await p.evaluate("[...document.querySelectorAll('.bn-grid *')].filter(e=>e.children.length===0&&e.textContent.trim()&&parseFloat(getComputedStyle(e).fontSize)<11).length")==0)
+        errs+=p.errs;await c.close()
 
     ok('no page errors',not errs,errs[:3])
     await close();finish()

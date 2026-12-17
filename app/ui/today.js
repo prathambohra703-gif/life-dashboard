@@ -332,11 +332,300 @@
       '@@REST@@</div></details>';
   }
 
+  /* ---------- Night bento (look B): header, Clear your head, Water, Protein, Close the day, Sleep, Money, This week, Needs you ----------
+     Every number comes from the existing data helpers; every action keeps its existing data-act or data-x name. */
+  const BI={
+    drop:'<path d="M12 3.5c3.5 4 6 7 6 10.2a6 6 0 01-12 0C6 10.5 8.5 7.5 12 3.5z"/>',
+    prot:'<path d="M7 4c3-1 6 0 8 2l3 3c2 2 2 5 0 7l-1 1c-2 2-5 2-7 0L6 13C4 11 4 7 7 4z"/><path d="M10 9l5 5"/>',
+    check:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/>',
+    pen:'<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14.5 6.5l3 3"/>',
+    moon:'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+    money:'<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5"/>',
+    cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+    clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    tick:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    medal:'<circle cx="12" cy="15" r="5"/><path d="M8.5 3.5L10.8 10M15.5 3.5L13.2 10M12 12.8v4.4"/>'
+  };
+  const bnIco=k=>'<svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true">'+BI[k]+'</svg>';
+  const bnEye=(k,t,id)=>'<div class="bn-eyebrow"'+(id?' id="'+id+'"':'')+'>'+bnIco(k)+t+'</div>';
+  const fmtL=ml=>String(Math.round(ml/10)/100);
+  const bnRing=(f,cls,inner,aria)=>{
+    const C0=263.9,off=(C0*(1-clamp(f,0,1))).toFixed(1);
+    return '<div class="bn-ring '+cls+'" role="img" aria-label="'+esc(aria)+'"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="42"/><circle class="v" cx="50" cy="50" r="42" stroke-dasharray="'+C0+'" stroke-dashoffset="'+off+'"/></svg><div class="c">'+inner+'</div></div>';
+  };
+  /* the Week/Month toggle is gone from Today (the month grid moves to a Calendar tab later): clear the old choice */
+  try{localStorage.removeItem('ld.bn.view')}catch(e){}
+  const bnMem={off:0,sel:null};
+
+  /* share of the waking day gone: wake to bed from Settings; past days read 100%, future days 0% */
+  function bnDayFrac(d,cfg){
+    const t=todayStr();if(d<t)return 1;if(d>t)return 0;
+    let w=tmin(cfg.wake),b=tmin(cfg.bed);if(w==null)w=360;if(b==null)b=1440;if(b<=w)b+=1440;
+    const n=new Date();let m=n.getHours()*60+n.getMinutes();if(n.getHours()<DAYEND)m+=1440;if(m<w&&m+1440<=b)m+=1440;
+    return clamp((m-w)/(b-w),0,1);
+  }
+  function bnSyncInfo(){
+    let n=0;try{n=unsynced()}catch(e){}
+    const s=state.sync,m={idle:['Ready','acc'],saving:['Saving','warn'],saved:[n?n+' change'+(n===1?'':'s')+' not yet synced':'Saved',n?'warn':'good'],failed:['Save failed'+(n?' · '+n+' unsent':''),'bad'],local:['On this device only','warn'],loading:['Loading','acc']}[s]||['Ready','acc'];
+    return m;
+  }
+  const bnSyncHtml=()=>{const m=bnSyncInfo();return '<i class="bn-dot '+m[1]+'"></i><span>'+esc(m[0])+'</span>'};
+  try{
+    const _ss=setSync;
+    setSync=function(s){_ss.apply(this,arguments);try{const el=document.querySelector('.bn-sync');if(el)el.innerHTML=bnSyncHtml()}catch(e){}};
+  }catch(e){}
+
+  function bnPills(d){
+    const P=[];
+    if(examOn(d)){
+      P.push('Exam week','CFA 30 min','Gym optional');
+      examsFrom(d).slice(0,3).forEach(a=>{const n=diff(a.d,d);P.push(cshort(a.c)+' '+(n===0?'today':n+' d'))});
+    }else{
+      if(prog(d)){const w=PROGRAM.week(d);if(w>=1&&w<=8)P.push('Week '+w+' of 8'+(PROGRAM.deloadOn&&PROGRAM.deloadOn(w)?' (lighter)':''));else if(w===9)P.push('Maintenance week')}
+      const W=weeklyCfg(),mon=mondayOf(d),ds=[];for(let x=mon;x<=d;x=addDays(x,1))ds.push(x);
+      const cnt=k=>ds.filter(x=>metOn(k,x)).length;
+      P.push('Gym '+cnt('gym')+' of '+W.gym);
+      const pe=ds.filter(x=>x<d||metOn('protein',x));
+      if(pe.length)P.push('Protein '+pe.filter(x=>metOn('protein',x)).length+' of '+pe.length+(pe.length===1?' day':' days'));
+      P.push('CFA '+cnt('cfa')+' of '+W.cfa);
+    }
+    return P.map(x=>'<span class="bn-pill">'+esc(x)+'</span>').join('')+stepsPill(d).replace('class="pill td-steps"','class="bn-pill td-steps"');
+  }
+  function bnHead(d,x){
+    const dt=parse(d),pl=pokerLine(d);
+    return '<section class="card bn-card bn-head bn-span" data-bn="head" data-scene="coast"><div class="bn-head__l">'+
+      '<div class="bn-headtop"><div class="bn-date" data-td="date" aria-label="'+esc(dlabel(d)+' · '+x.mode)+'">'+esc(MON[dt.getMonth()])+' <b>'+dt.getDate()+'</b></div>'+x.nav+'</div>'+
+      '<h2 class="bn-greet">'+esc(greet()+', Pratham')+'</h2><p class="bn-line" data-td="heroline">'+esc(x.line)+'</p></div>'+
+      '<div class="bn-head__r">'+
+      '<div class="bn-sync" data-td="sync" role="status">'+bnSyncHtml()+'</div>'+(pl?'<p class="bn-small" data-td="poker">'+esc(pl)+'</p>':'')+'</div></section>';
+  }
+
+  function bnClear(d,per,cfg){
+    let draft='';try{if(typeof vxGet==='function')draft=vxGet('ld.voice.draft')||''}catch(e){}
+    return '<section class="card bn-card bn-clear" data-bn="clear" aria-labelledby="bn-h-clear">'+
+      '<div class="bn-capwrap">'+bnEye('pen','Clear your head','bn-h-clear')+
+      '<textarea class="bn-cap" id="bn-vx" rows="4" maxlength="3000" aria-label="Tell the dashboard" placeholder="Say or type anything. One thought per line works well.">'+esc(draft)+'</textarea>'+
+      '<div class="bn-row"><button type="button" class="btn pri" data-bn="send">Send</button><span class="bn-small">Tell the dashboard. It logs what it understands; money waits for your OK.</span></div></div></section>';
+  }
+
+  function bnWater(d,tot,T){
+    const ml=tot.water,tg=T.waterMl,f=clamp(ml/tg,0,1),n=Math.min(24,Math.ceil(tg/250)),on=Math.min(n,Math.floor(ml/250+1e-9));
+    const h=86*f,y=90-h,dots=[];for(let i=0;i<n;i++)dots.push('<i'+(i<on?' class="on"':'')+'></i>');
+    return '<section class="card bn-card bn-water" data-bn="water" aria-labelledby="bn-h-water">'+bnEye('drop','Water','bn-h-water')+
+      '<div class="bn-big" data-td="water-n">'+fmtL(ml)+' <span>of '+fmtL(tg)+' L</span></div>'+
+      '<div class="bn-wbody"><svg class="bn-glass" viewBox="0 0 64 92" role="img" aria-label="Glass '+Math.round(f*100)+' percent full"><defs><clipPath id="bn-gc"><path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z"/></clipPath></defs>'+
+      '<g clip-path="url(#bn-gc)"><rect x="0" y="0" width="64" height="92" class="bn-gbg"/>'+(h>0?'<rect x="0" y="'+y.toFixed(1)+'" width="64" height="'+(h+2).toFixed(1)+'" class="bn-gfill"/><rect x="0" y="'+y.toFixed(1)+'" width="64" height="2" class="bn-gtop"/>':'')+'</g>'+
+      '<path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z" class="bn-gline"/></svg>'+
+      '<div class="bn-dots" role="img" aria-label="'+n+' glasses of 250 ml, '+on+' filled">'+dots.join('')+'</div></div>'+
+      '<div class="bn-btns"><button class="btn pri" data-act="nudge" data-key="water" data-n="250">+250 ml</button>'+
+      '<button class="btn" data-act="nudge" data-key="water" data-n="1000">+ Bottle 1 L</button>'+
+      '<button class="btn ghost" data-act="nudge" data-key="water" data-n="-250" aria-label="Undo: remove 250 ml"'+(ml<250?' disabled':'')+'>Undo</button></div></section>';
+  }
+
+  function bnProtein(d,tot,T,cfg){
+    const p=Math.round(tot.p),f=clamp(tot.p/T.protein,0,1),pace=proteinPace(d,tot.p,T,cfg),left=Math.max(0,Math.round(T.protein-tot.p));
+    const tip=left===0?'Target reached for today':left+' g to go'+(pace?' · '+(pace==='on pace'?'on pace':pace+' pace'):'');
+    return '<section class="card bn-card bn-prot" data-bn="protein" aria-labelledby="bn-h-prot">'+bnEye('prot','Protein','bn-h-prot')+
+      '<div class="bn-pbody">'+bnRing(f,'big','<span>'+p+'</span><span class="bn-small">of '+T.protein+' g</span>','Protein '+p+' of '+T.protein+' grams')+
+      '<div class="bn-pct"><div class="bn-big">'+Math.round(f*100)+'<span>%</span></div><div class="bn-small">of today’s target</div></div></div>'+
+      '<div class="bn-tip" data-td="prot-tip">'+esc(tip)+'</div>'+
+      '<div class="bn-btns"><button class="btn pri" data-act="prot" data-g="20">+20 g</button><button class="btn" data-act="tab" data-v="fuel">Log meal</button></div></section>';
+  }
+
+  function bnClose(d,t,H){
+    const items=H.items.filter(i=>!(i.optional&&!i.done)),all=!!state.det.bnclose,show=all?items.length:7;
+    const pct=Math.round(H.score*100);
+    const row=i=>{
+      const sk=habitStreak(i.k,d),lab=hlabel(i),priv=masked(i.k),dd=day(d);
+      let act='',cls='bn-item'+(i.done?' done':'')+(i.skipped?' skipped':'');
+      const more='<button type="button" class="bn-hm" data-act="hmore" data-key="'+i.k+'" aria-label="Note, icon or skip for '+esc(lab)+'">⋯</button>';
+      const sub=i.skipped?'<span class="bn-sub">Skipped today</span>':(i.type&&!priv?'<span class="bn-sub">'+esc(i.sub)+'</span>':'');
+      let badge='';
+      if(sk>=2&&!i.skipped){
+        const mt=sk>=30?30:sk>=14?14:sk>=7?7:0,nx=sk<7?7:sk<14?14:sk<30?30:0;
+        const txt=(mt?mt+'-day medal · ':'')+sk+' days'+(nx?' · next at '+nx:'');
+        badge='<span class="bn-streak'+(mt?' medal':'')+'" title="'+esc(txt)+'">'+(mt?bnIco('medal'):'')+'<span>'+esc(txt)+'</span></span>';
+      }
+      const tick='<span class="bn-tick">'+bnIco('tick')+'</span>',txt='<span class="bn-lbl"><span>'+esc(lab)+'</span>'+sub+'</span>';
+      if(i.skipped)return '<div class="bn-row2"><div class="'+cls+' static">'+tick+txt+'</div>'+more+'</div>';
+      if(i.type==='time'){
+        const key=i.k==='wake'?'wake':'bed';
+        const tb=i.done?'<span class="bn-tickb">'+tick+'</span>':'<button type="button" class="bn-tickb" data-act="stamp" data-key="'+key+'" aria-label="'+esc(lab)+': log the time now">'+tick+'</button>';
+        return '<div class="bn-row2"><div class="'+cls+' timed">'+tb+txt+badge+'<input type="time" id="t-'+key+'" value="'+esc(dd[key]||'')+'" data-change="time" data-key="'+key+'" aria-label="'+esc(lab)+' time"></div>'+more+'</div>';
+      }
+      if(!i.type)act='data-act="habit" data-key="'+i.k+'" aria-pressed="'+!!i.done+'"';
+      else if(!i.done&&i.type==='min')act='data-act="min" data-key="'+(i.k==='cfa'?'cfaMin':'studyMin')+'" data-n="15" aria-label="'+esc(lab)+': add 15 minutes"';
+      else if(!i.done&&i.k==='water')act='data-act="nudge" data-key="water" data-n="250" aria-label="'+esc(lab)+': add 250 ml"';
+      else if(!i.done&&i.k==='protein')act='data-act="prot" data-g="20" aria-label="'+esc(lab)+': add 20 g"';
+      const body=tick+txt+badge;
+      return '<div class="bn-row2">'+(act?'<button type="button" class="'+cls+'" '+act+'>'+body+'</button>':'<div class="'+cls+' static">'+body+'</div>')+more+'</div>';
+    };
+    return '<section class="card bn-card bn-close" data-bn="close" aria-labelledby="bn-h-close">'+bnEye('check','Close the day','bn-h-close')+
+      '<div class="bn-cprog"><div class="bn-ctop"><strong data-td="close-n">'+H.done+' of '+H.total+' done</strong><span class="bn-small">'+pct+'%</span></div><div class="bn-bar" role="img" aria-label="'+pct+' percent of today’s items done"><i style="width:'+pct+'%"></i></div></div>'+
+      '<div class="bn-list">'+items.slice(0,show).map(row).join('')+'</div>'+
+      (items.length>7?'<button type="button" class="bn-moreb" data-bn="more" aria-expanded="'+all+'">'+(all?'Show fewer':'+'+(items.length-7)+' more')+'</button>':'')+'</section>';
+  }
+
+  /* "Review the day": the night review card. Habits and water/protein/study nudges live in the bento Close the day card, so this keeps only tomorrow, the two notes and the reviewed mark. */
+  function reviewDayCard(d){
+    const dd=day(d),tm=planFor(addDays(d,1))[0];
+    let o='<section class="card hero"><h2>Review the day</h2>';
+    if(!dd.bed&&d===todayStr())o+='<div class="row sp wrap"><span>Target bed time <b class="mono">'+esc(C().bed)+'</b></span><button class="btn pri" data-act="stamp" data-key="bed">In bed now</button></div><div class="sep"></div>';
+    if(tm)o+='<div class="lbl">Tomorrow starts with</div><div style="margin-top:4px;font-size:14px"><b>'+esc(cshort(tm.c))+' · '+tm.min+' min</b><div class="muted" style="font-size:12px">'+esc(tm.label)+'</div></div><div class="sep"></div>';
+    o+='<div class="stack"><label class="fld"><span>What went well today?</span><input type="text" data-change="well" value="'+esc(dd.well||'')+'" maxlength="160"></label><label class="fld"><span>What needs attention tomorrow?</span><input type="text" data-change="tmr" value="'+esc(dd.tmr||'')+'" maxlength="160"></label><div class="row wrap"><button class="btn'+(dd.reviewed?'':' pri')+'" data-act="reviewed">'+(dd.reviewed?'Reviewed. Tap to undo':'Mark day reviewed')+'</button><span class="muted" style="font-size:12px">Optional. Skipping it never changes your score.</span></div></div>';
+    return o+'</section>';
+  }
+
+  function bnSleepH(x){
+    try{const m=window.FIT&&FIT.sleep(x);if(m!=null)return m/60}catch(e){}
+    const m=+day(x).sleepMin;if(m>=30)return m/60;
+    let s=null;try{s=sleepHours(x)}catch(e){}
+    return s;
+  }
+  /* semicircle dial: Poor under 6 h, Fair up to target minus half an hour, Good from there; needle at last night */
+  function bnDial(h,tg){
+    const mx=Math.max(10,Math.ceil(tg+1.5)),g0=Math.min(Math.max(tg-0.5,6),mx),cx=100,cy=98,r=78;
+    const ang=v=>Math.PI*(1-clamp(v,0,mx)/mx),pt=(v,rr)=>[(cx+rr*Math.cos(ang(v))).toFixed(1),(cy-rr*Math.sin(ang(v))).toFixed(1)];
+    const arc=(a,b,c)=>{if(b<=a)return '';const p0=pt(a,r),p1=pt(b,r);return '<path class="bn-dz '+c+'" d="M'+p0[0]+' '+p0[1]+' A'+r+' '+r+' 0 0 1 '+p1[0]+' '+p1[1]+'"/>'};
+    const zone=h<6?'Poor':h<g0?'Fair':'Good',np=pt(h,r-12),lab=zone+', '+h.toFixed(1)+' hours last night';
+    return '<div class="bn-dialw" data-td="sleep-dial"><svg class="bn-dial" viewBox="0 0 200 112" role="img" aria-label="'+esc(lab)+'">'+
+      arc(0,6,'poor')+arc(6,g0,'fair')+arc(g0,mx,'good')+
+      '<line class="bn-needle" x1="'+cx+'" y1="'+cy+'" x2="'+np[0]+'" y2="'+np[1]+'"/><circle class="bn-hub" cx="'+cx+'" cy="'+cy+'" r="5"/></svg>'+
+      '<div class="bn-dialt"><b>'+zone+'</b> · '+h.toFixed(1)+' h</div></div>';
+  }
+  function bnSleep(d){
+    const tg=+C().sleepTarget>0?+C().sleepTarget:8,nights=[];
+    for(let i=6;i>=0;i--){const x=addDays(d,-i);nights.push({x,h:bnSleepH(x)})}
+    const got=nights.filter(n=>n.h!=null),last=nights[6].h;
+    const head=bnEye('moon','Sleep','bn-h-sleep');
+    if(!got.length)return '<section class="card bn-card bn-sleep" data-bn="sleep" aria-labelledby="bn-h-sleep">'+head+'<p class="bn-empty">No sleep logged yet. It appears here once you log it or Fitbit syncs.</p></section>';
+    const avg=got.reduce((a,n)=>a+n.h,0)/got.length,sc=Math.max(tg,...got.map(n=>n.h))*1.08;
+    const bars=nights.map((n,i)=>{
+      const hh=n.h==null?0:n.h/sc*100,c=n.h==null?'bn-b none':'bn-b'+(n.h<6?' low':'')+(i===6?' last':'');
+      return '<div class="bn-bc"><div class="'+c+'" style="height:'+(n.h==null?3:Math.max(4,hh))+'%"></div></div>';
+    }).join('');
+    const dial=last!=null?bnDial(last,tg):'';
+    const labs=nights.map(n=>'<div><b>'+(n.h==null?'–':n.h.toFixed(1))+'</b>'+DOW[parse(n.x).getDay()]+'</div>').join('');
+    return '<section class="card bn-card bn-sleep" data-bn="sleep" aria-labelledby="bn-h-sleep">'+head+
+      (last!=null?'<div class="bn-big" data-td="sleep-n">'+last.toFixed(1)+'<span> h last night</span></div>':'<div class="bn-big bn-dim" data-td="sleep-n">–<span> last night not logged</span></div>')+dial+
+      (got.length>=2?'<div class="bn-small">Avg '+avg.toFixed(1)+' h over '+got.length+' nights</div>':'')+
+      '<div class="bn-chart" role="img" aria-label="Sleep, last 7 nights, target '+tg+' hours"><div class="bn-bars">'+bars+'<div class="bn-tline" style="bottom:'+(tg/sc*100).toFixed(1)+'%"><span>'+tg+' h target</span></div></div></div>'+
+      '<div class="bn-days">'+labs+'</div></section>';
+  }
+
+  function bnMoney(d){
+    const cfg=C(),t=todayStr(),s=safeSpend(),ym=t.slice(0,7),ms=monthSpend(ym),lim=+cfg.limit;
+    const over=s.leftToday<0,dt=parse(t),dim=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate(),mf=dt.getDate()/dim;
+    let bar='',pace='';
+    if(lim>0){
+      const sp=ms.total/lim,bad=ms.total>lim;
+      bar='<div class="bn-mbar'+(bad?' bad':'')+'" role="img" aria-label="'+Math.round(sp*100)+' percent of the monthly budget spent, '+Math.round(mf*100)+' percent of the month gone"><i style="width:'+clamp(sp*100,0,100)+'%"></i><u style="left:'+(mf*100).toFixed(1)+'%"></u><em style="left:'+clamp(mf*100,12,88).toFixed(1)+'%">Today</em></div>'+
+        '<div class="bn-small"><b>'+inr(ms.total)+'</b> of '+inr(lim)+' this month</div>';
+      pace=sp>mf+.05?'<div class="bn-pace warn">'+bnIco('clock')+'Ahead of pace</div>':'<div class="bn-pace good">'+bnIco('clock')+'On pace</div>';
+    }
+    return '<section class="card bn-card bn-money" data-bn="money"><button type="button" class="bn-tile" data-act="tab" data-v="money" aria-label="Money: '+(s.pool<=0?'over this month’s limit':over?'over today by '+inr(-s.leftToday):inr(s.leftToday)+' safe to spend today')+'. Open Money">'+
+      bnEye('money','Money')+'<span class="bn-safe" data-td="safe">'+inr(Math.abs(s.leftToday))+'</span>'+
+      '<span class="bn-small">'+(s.pool<=0?'over this month’s limit':over?'over today':'safe to spend today')+'</span>'+bar+pace+'</button></section>';
+  }
+
+  /* ---- week and month ---- */
+  const bnHm=m=>m>=60?String(Math.round(m/6)/10).replace(/\.0$/,'')+'h':Math.round(m)+'m';
+  const BN_CAT={Study:'dl',Writing:'dl',Semester:'hol',Career:'ev',Renewals:'ev',People:'ev'};
+  function bnCtx(){let items=[];try{if(typeof calItems==='function')items=calItems().filter(i=>!i.done)}catch(e){}return {items,t:todayStr(),todos:state.todos.filter(x=>!x.done&&x.due)}}
+  function bnDayItems(x,c){
+    const out=[],ord={dl:0,ev:1,hol:2,gym:3,gymp:3,cfa:4};
+    const wt=(t,tm)=>tkTm(tm)?t+' · '+bnT12(tm):t;
+    c.items.forEach(i=>{if(i.every==='year'?i.d.slice(5)===x.slice(5):i.d===x)out.push({t:wt(i.t,i.time),k:BN_CAT[i.cat]||'ev',a:(BN_CAT[i.cat]==='dl'?'Deadline: ':'')+wt(i.t,i.time)})});
+    c.todos.forEach(o=>{if(o.due===x)out.push({t:wt(o.title,o.time),k:'ev',a:'To-do: '+wt(o.title,o.time)})});
+    const dd=day(x);
+    if((dd.habits||{}).gym)out.push({t:'Gym',k:'gym',a:'Gym done'});
+    else if(x>=c.t&&PLAN[DOW[parse(x).getDay()]].name!=='Rest'&&!examOn(x))out.push({t:'Gym',k:'gymp',a:'Gym planned'});
+    if((dd.cfaMin||0)>0)out.push({t:'CFA '+bnHm(dd.cfaMin),k:'cfa',a:'CFA '+bnHm(dd.cfaMin)});
+    if(parse(x).getDay()===0)out.push({t:'Weekly review',k:'ev',a:'Weekly review'});
+    return out.map((o,i)=>[o,i]).sort((a,b)=>(ord[a[0].k]-ord[b[0].k])||(a[1]-b[1])).map(z=>z[0]);
+  }
+  const bnT12=t=>{const m=tkMin(t),h=Math.floor(m/60);return ((h+11)%12+1)+':'+String(m%60).padStart(2,'0')+(h>=12?' PM':' AM')};
+  const bnChip=o=>'<span class="bn-chip k-'+o.k+'" title="'+esc(o.a)+'">'+esc(o.t)+'</span>';
+  const BN_MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function bnWeekBody(d,c){
+    const mon=mondayOf(d),cells=[];
+    for(let i=0;i<7;i++){
+      const x=addDays(mon,i),it=bnDayItems(x,c),dt=parse(x);
+      cells.push('<div class="bn-dc'+(x===d?' today':'')+'" data-d="'+x+'"'+(x===d?' aria-current="date"':'')+'><div class="bn-dn"><span>'+DOW[dt.getDay()]+'</span><b>'+dt.getDate()+'</b></div><div class="bn-chips">'+(it.length?it.map(bnChip).join(''):'<span class="bn-none">Nothing</span>')+'</div></div>');
+    }
+    return '<div class="bn-week" data-td="weekgrid">'+cells.join('')+'</div>';
+  }
+  function bnMonthBody(d,c){
+    const first=parse(d.slice(0,7)+'-01');
+    const y=first.getFullYear(),m=first.getMonth()+bnMem.off,fm=new Date(y,m,1),ym=fm.getFullYear()+'-'+String(fm.getMonth()+1).padStart(2,'0'),dim=new Date(fm.getFullYear(),fm.getMonth()+1,0).getDate();
+    const ymd=n=>ym+'-'+String(n).padStart(2,'0'),start=mondayOf(ymd(1)),endD=ymd(dim),cells=[];
+    let sel=bnMem.sel&&bnMem.sel.slice(0,7)===ym?bnMem.sel:(d.slice(0,7)===ym?d:ymd(1));
+    for(let x=start,g=0;(x<=endD||parse(x).getDay()!==1)&&g<42;x=addDays(x,1),g++){
+      const it=bnDayItems(x,c),out=x.slice(0,7)!==ym,dt=parse(x),mx=it.slice(0,2);
+      const lab=DOW[dt.getDay()]+' '+dt.getDate()+' '+BN_MON[dt.getMonth()]+(it.length?': '+it.map(o=>o.a).join(', '):'');
+      cells.push('<button type="button" class="bn-md'+(out?' out':'')+(x===d?' today':'')+(x===sel?' sel':'')+'" data-bn="sel" data-d="'+x+'" aria-label="'+esc(lab)+'"'+(x===d?' aria-current="date"':'')+'><span class="bn-mn">'+dt.getDate()+'</span>'+
+        '<span class="bn-chips">'+mx.map(bnChip).join('')+(it.length>2?'<span class="bn-plus">+'+(it.length-2)+'</span>':'')+'</span>'+
+        '<span class="bn-mdots" aria-hidden="true">'+it.slice(0,4).map(o=>'<i class="k-'+o.k+'"></i>').join('')+'</span></button>');
+    }
+    const selIt=bnDayItems(sel,c),sdt=parse(sel);
+    const list='<div class="bn-daylist" data-td="daylist"><h3>'+DOW[sdt.getDay()]+' '+sdt.getDate()+' '+BN_MON[sdt.getMonth()]+'</h3>'+(selIt.length?'<ul>'+selIt.map(o=>'<li class="k-'+o.k+'"><i></i>'+esc(o.t)+'</li>').join('')+'</ul>':'<p class="bn-small">Nothing planned.</p>')+'</div>';
+    /* highlights: only numbers the app can compute */
+    let gym=0,cfa=0,dl=0;
+    for(let n=1;n<=dim;n++){const x=ymd(n),dd=day(x);if((dd.habits||{}).gym)gym++;cfa+=+dd.cfaMin||0;dl+=c.items.filter(i=>i.cat==='Study'&&i.d===x).length}
+    const ms=monthSpend(ym),lim=+C().limit,hl=[
+      '<div class="bn-hl k-gym"><div class="bn-hll">Gym</div><div class="bn-hlv">'+gym+'</div><div class="bn-small">'+(gym===1?'session':'sessions')+'</div></div>',
+      '<div class="bn-hl k-cfa"><div class="bn-hll">CFA</div><div class="bn-hlv">'+(Math.round(cfa/6)/10)+' h</div><div class="bn-small">logged</div></div>',
+      '<div class="bn-hl k-dl"><div class="bn-hll">Deadlines</div><div class="bn-hlv">'+dl+'</div><div class="bn-small">open</div></div>',
+      '<div class="bn-hl k-ev"><div class="bn-hll">Spent</div><div class="bn-hlv">'+inr(ms.total)+'</div><div class="bn-small">'+(lim>0?'of '+inr(lim):'this month')+'</div></div>'].join('');
+    return {title:BN_MON[fm.getMonth()]+' '+fm.getFullYear(),
+      html:'<div class="bn-dow" aria-hidden="true">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(s=>'<span><span class="bn-dl">'+s+'</span><span class="bn-ds">'+s[0]+'</span></span>').join('')+'</div><div class="bn-month" role="group" aria-label="'+BN_MON[fm.getMonth()]+' '+fm.getFullYear()+'" data-td="monthgrid">'+cells.join('')+'</div>'+list+
+        '<div class="bn-hls" data-td="highlights"><div class="bn-hlh">This month</div>'+hl+'</div>'};
+  }
+  function bnWeek(d){
+    const c=bnCtx();
+    return '<section class="card bn-card bn-weekc" data-bn="week" aria-labelledby="bn-h-week">'+bnEye('cal','This week','bn-h-week')+
+      '<div class="bn-pills" data-td="weekline">'+bnPills(d)+'</div>'+bnWeekBody(d,c)+'</section>';
+  }
+
+  /* ---- Coming up: the next open deadline as a big number, then the next three dated items ---- */
+  function bnNextDeadline(t){return acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)>=0).sort((a,b)=>a.d<b.d?-1:1)[0]}
+  function bnComing(d){
+    const t=todayStr(),nx=bnNextDeadline(t),c=bnCtx(),L=[];
+    c.items.forEach(i=>{
+      let dt=i.d;if(i.every==='year'){dt=t.slice(0,4)+'-'+i.d.slice(5);if(dt<t)dt=(+t.slice(0,4)+1)+'-'+i.d.slice(5)}
+      if(dt<t||(nx&&i.id==='acad-'+nx.id))return;
+      L.push({d:dt,tm:tkTm(i.time)?i.time:'',t:i.t})});
+    c.todos.forEach(o=>{if(o.due>=t)L.push({d:o.due,tm:tkTm(o.time)?o.time:'',t:o.title})});
+    L.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.tm<b.tm?-1:a.tm>b.tm?1:0);
+    const rows=L.slice(0,3).map(o=>{const dt=parse(o.d);
+      return '<li><span class="bn-cd">'+DOW[dt.getDay()]+' '+dt.getDate()+'</span><span class="bn-ct">'+esc(short(o.t,48))+(o.tm?' · '+esc(bnT12(o.tm)):'')+'</span></li>'}).join('');
+    let hero='';
+    if(nx){const n=diff(nx.d,t);
+      hero='<div class="bn-chero" data-td="coming-next"><div class="bn-big '+(n<=1?'now':'')+'">'+(n===0?'Today':n===1?'Tomorrow':n+' <span>days</span>')+'</div><div class="bn-cht">'+esc(short(nx.t,60))+'</div></div>'}
+    return '<section class="card bn-card bn-coming" data-bn="coming" aria-labelledby="bn-h-coming">'+bnEye('clock','Coming up','bn-h-coming')+
+      (hero||rows?hero+(rows?'<ul class="bn-clist">'+rows+'</ul>':''):'<p class="bn-empty">Nothing coming up.</p>')+'</section>';
+  }
+
+  /* own clicks: Week or Month, month arrows, day select, "+N more", and the Clear your head Send button (calls the existing vxSend on this textarea) */
+  document.addEventListener('click',ev=>{
+    const s=ev.target.closest&&ev.target.closest('[data-bn="send"]');
+    if(s){ev.preventDefault();ev.stopPropagation();const ta=document.getElementById('bn-vx');if(ta&&typeof vxSend==='function'){ta.id='vx-text';try{vxSend()}finally{setTimeout(()=>{ta.id='bn-vx'},0)}}return}
+  },true);
+  document.addEventListener('click',ev=>{
+    const b=ev.target.closest&&ev.target.closest('[data-bn]');if(!b)return;const a=b.dataset.bn;
+    if(a==='more'){state.det.bnclose=!state.det.bnclose;render();return}
+    if(a==='mon'){bnMem.off+=+b.dataset.n;bnMem.sel=null;render();return}
+    if(a==='sel'){bnMem.sel=b.dataset.d;render();return}
+  });
+  document.addEventListener('input',ev=>{
+    const t=ev.target;if(!t||!t.classList||!t.classList.contains('bn-cap'))return;
+    try{if(typeof vxSet==='function')vxSet('ld.voice.draft',t.value)}catch(e){}
+  });
+
   /* A new Today card must name the card it replaces. */
   vToday=function(){
     const d=state.date,cfg=C(),T=cfg.targets,H=habits(d),dd=day(d),tot=totals(d),t=todayStr();
     const plan=PLAN[DOW[parse(d).getDay()]];
-    const nx=acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)>=0).sort((a,b)=>a.d<b.d?-1:1)[0];
     const per=dayPeriod(),ex=examOn(d),sun=parse(d).getDay()===0,ritual=sun&&d===t;
     const ne=ex?examsFrom(d)[0]:null,si=streakInfo(),run=si.run,left=H.total-H.done;
 
@@ -350,47 +639,35 @@
     else if(ritual)line='Sunday review today';
     else if(per==='morning')line=plan.name==='Rest'?'Rest day':(prog(d)?PROGRAM.label(d,plan):plan.name)+' · '+h12(cfg.gymTime);
     else line=left?left+(left===1?' habit left':' habits left'):'All habits done';
+    {const f=[];if(H.total>0)f.push(H.done+' of '+H.total+' done');
+      const wl=Math.round(T.waterMl-tot.water);if(T.waterMl>0&&wl>0&&tot.water>=0)f.push('water '+wl+' ml to go');
+      if(f.length)line+=' · '+f.join(' · ')}
     const nav='<div class="td-nav"><button class="btn sm icon-btn" data-act="day" data-n="-1" aria-label="Previous day">‹</button>'+(d!==t?'<button class="btn sm" data-act="day" data-n="0">Today</button>':'')+'<button class="btn sm icon-btn" data-act="day" data-n="1" aria-label="Next day">›</button></div>';
-    const wL=L1(tot.water)+' of '+L1(T.waterMl)+' L',pg=Math.round(tot.p),pace=proteinPace(d,tot.p,T,cfg);
-    const quick='<div class="sec-hero__chips td-quick">'+
-      '<button class="pill'+(tot.water>=T.waterMl?' good':'')+'" data-act="nudge" data-key="water" data-n="250" data-td="qwater" aria-label="Add 250 ml of water. '+L1(tot.water)+' of '+L1(T.waterMl)+' litres so far"><span>Water '+wL+' ＋</span></button>'+
-      '<button class="pill'+(tot.p>=T.protein?' good':'')+'" data-act="prot" data-g="20" data-td="qprot" aria-label="Add 20 g protein. '+pg+' of '+T.protein+' g so far'+(pace?', '+pace:'')+'"><span>Protein '+pg+' of '+T.protein+' g'+(pace?' · '+pace:'')+' ＋</span></button>'+
-      '<button class="pill" data-act="qadd" aria-label="Log something"><span>Log …</span></button>'+stepsPill(d)+'</div>';
-    const pl=pokerLine(d);
-    const wline='<p class="td-week" data-td="weekline">'+weekLine(d).split(' · ').map(x=>esc(x.length<=22?x.replace(/ /g,'\u00a0'):x)).join(' · ')+'</p>'+(pl?'<p class="td-week" data-td="poker">'+esc(pl)+'</p>':'');
-    const hero='<section class="sec-hero td-hero" data-scene="coast"><div class="sec-hero__shade" aria-hidden="true"></div><div class="sec-hero__in">'+
-      '<div class="td-top"><div class="sec-hero__eyebrow">'+esc(dlabel(d)+' · '+mode)+'</div>'+nav+'</div>'+
-      '<h2 class="sec-hero__title">'+esc(greet()+', Pratham')+'</h2><p class="td-line" data-td="heroline">'+esc(line)+'</p>'+wline+quick+'</div></section>';
+    const hero=bnHead(d,{mode,line,nav});
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={
-      wake:()=>wakeCard(d),plan:()=>per==='night'?onDate(addDays(d,1),planToday):planToday(),mob:()=>mobBlock(d),rate:()=>rateCard(),weigh:()=>weighCard(d),gym:()=>gymCard(d),
-      next:()=>'',creatine:()=>creatineCard(d),close:()=>closeCard(d),week:()=>ritual?ritualCard(d):weekCard(),
+      wake:()=>wakeCard(d),plan:()=>per==='night'?onDate(addDays(d,1),planToday):planToday(),mob:()=>mobBlock(d),rate:()=>rateCard().replace(/<small>slept about [\d.]+ h<\/small>/,'<small>tap one for each</small>'),weigh:()=>weighCard(d),gym:()=>gymCard(d),
+      next:()=>'',creatine:()=>creatineCard(d),close:()=>reviewDayCard(d),week:()=>ritual?ritualCard(d):weekCard(),
       top3:()=>top3Card(),trackers:()=>trackersCard(d),habits:()=>habitsCard(d,H),body:()=>bodyCard(d),coming:()=>comingCard(),note:()=>noteCard(dd),life:()=>lifeTile()
     };
     /* How are you? only at night, after 8 PM, or when looking at another day */
     const nowH=new Date().getHours(),rateOk=per==='night'||d!==t||(nowH>=20&&nowH<24);
-    let top=per==='morning'?(ex?['plan','wake','habits','gym']:['wake','habits','plan','gym'])
-      :per==='night'?['close','plan']:['habits','plan','gym','creatine'];
+    let top=per==='morning'?(ex?['plan','wake','gym']:['wake','plan','gym'])
+      :per==='night'?['close']:['plan','gym','creatine'];
     if(rateOk)top.push('rate');
     if(sun)top.unshift('week');
-    const ALL=['trackers','habits','rate','body','mob','plan','coming','life','note','week','wake','weigh','gym','creatine','close'];
-    const rest=ALL.filter(k=>!top.includes(k));
+    const ALL=['trackers','rate','body','mob','plan','life','note','week','wake','weigh','gym','creatine','close'];
+    const rest=ALL.filter(k=>!top.includes(k)&&!(per==='night'&&k==='plan'));
     const html=a=>lookSort(a).map(k=>reg[k]()).filter(Boolean).join('');
 
-    /* Top 3 and the next deadline share one small card */
-    let nextLine='';
-    if(nx&&!LOOK.hidden.includes('next')){const n=diff(nx.d,t);nextLine='<div class="td-next" data-td="next"><span class="td-h">Next deadline</span><b>'+esc(short(nx.t,40))+'</b><span class="days '+(n<=1?'now':n<=4?'soon':'')+'">'+(n===0?'Today':n+' d')+'</span></div>'}
-    let t3=!LOOK.hidden.includes('top3')?top3Card():'';
-    if(t3)t3=t3.replace(/<\/section>$/,nextLine+'</section>');
-    else if(nextLine)t3='<section class="card">'+nextLine+'</section>';
-
     const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
-    const nd=needsCard(d,t);
-    return hero+nd+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
+    const nd=needsCard(d,t),H1=!LOOK.hidden.includes('habits');
+    const bento='<i class="td-hero" hidden aria-hidden="true"></i><div class="bn-grid" data-bn="grid">'+hero+bnWeek(d)+bnComing(d)+bnWater(d,tot,T)+bnProtein(d,tot,T,cfg)+bnClear(d,per,cfg)+(H1?bnClose(d,t,H):'')+bnSleep(d)+(nd?'<div class="bn-needs bn-span">'+nd+'</div>':'')+'</div>';
+    return bento+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+
-      (t3?'<div class="grid">'+t3+'</div>':'')+'<!--td:paper-->'+more;
+      '<!--td:paper-->'+more;
   };
 
   /* ---------- Progress ---------- */
