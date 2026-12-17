@@ -367,6 +367,18 @@ async def main():
     ok('programme day: PLAN itself is left untouched',await ev("([d,n])=>window.PROGRAM.withDate(d,()=>PLAN[DOW[parse(d).getDay()]].ex.some(e=>e.n===n))",[pd,f0['n']]))
     ok('no page errors (programme day)',not p.errs,p.errs)
 
+
+    # ---------- R2: macro bars and gym week dots
+    await ev("()=>{try{localStorage.setItem('ld.macrosOpen','1')}catch(e){};state.date=todayStr();state.view='fuel';render()}");await p.wait_for_timeout(300)
+    ok('fuel: open Macros shows three bars with aria-label',await ev("()=>{const b=document.querySelectorAll('details.macros[open] .mxbar[role=img]');return b.length===3&&Array.from(b).every(x=>/ g/.test(x.getAttribute('aria-label')))}"))
+    await ev("()=>{state.view='train';render()}");await p.wait_for_timeout(300)
+    ok('body: 7 gym dots, labelled M T W T F S S',await ev("()=>{const c=document.querySelectorAll('.gymwk__c');return c.length===7&&Array.from(c).map(x=>x.textContent).join('')==='MTWTFSS'}"))
+    exp=await ev("()=>{const t=todayStr(),m=addDays(t,-((parse(t).getDay()+6)%7));let n=0;for(let i=0;i<7;i++)if((day(addDays(m,i)).habits||{}).gym)n++;return n}")
+    got=await ev("()=>document.querySelectorAll('.gymwk__d.done').length")
+    ok('body: done dots match gym habits this week',got==exp,(got,exp))
+    ok('body: gym week text',await ev("()=>/^\\d+ of \\d+ this week$/.test(document.querySelector('.gymwk__n').textContent)"))
+    ok('body: no overflow with gym week',await ev("()=>document.documentElement.scrollWidth")==390)
+
     # segment switches
     await p.click('.subnav button[data-v=train]');await p.wait_for_timeout(300)
     ok('segment: Train button switches view',await ev("()=>state.view==='train'&&document.querySelector('.sec-hero').dataset.scene==='gym'"))
