@@ -90,6 +90,11 @@ async def main():
     ok('night: eyebrow says Night','Night' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')"))
     ok('night: hero line is the wind-down',(await p.evaluate("document.querySelector('[data-td=heroline]').textContent")).startswith('Wind down · bed by '))
     ok('night: How are you? (mood and sleep) is shown',await p.evaluate("document.querySelector('#app').textContent.includes('How are you?')"))
+    EMO=r'[\u2600-\u27BF\u{1F300}-\u{1FAFF}]'
+    ok('How are you? card: 5 mood + 5 sleep line icons, no emoji, aria-labels kept',await p.evaluate("(()=>{const c=[...document.querySelectorAll('#app .card')].find(x=>x.textContent.includes('How are you?'));if(!c)return false;const b=[...c.querySelectorAll('.rate button')];return b.length===10&&b.every(x=>x.querySelector('svg.r2i')&&x.getAttribute('aria-label')&&!/"+EMO+"/u.test(x.textContent))})()"))
+    ok('default habit icons are line SVGs; a custom icon the user set is kept',await p.evaluate("(()=>{const d=state.date,mk=(k,icon)=>habitRow({k,label:k,sub:'x',icon,done:false,skipped:false,note:'',type:''},d);const a=mk('water',HICON.water),b=mk('water','🍵');const emo=/"+EMO+"/u;return a.includes('r2i')&&!emo.test(a.replace(/[⋯]/g,''))&&b.includes('🍵')&&!b.includes('r2i')&&Object.keys(HICON).every(k=>mk(k,HICON[k]).includes('r2i'))})()"))
+    await p.evaluate("document.querySelector('.rate button[data-k=mood][data-v=\"4\"]').click()");await p.wait_for_timeout(250)
+    ok('mood button still saves (mood 4 stored, pressed)',await p.evaluate("day(state.date).mood===4&&document.querySelector('.rate button[data-k=mood][data-v=\"4\"]').getAttribute('aria-pressed')==='true'"))
     ok('night: same structure (week line, Close the day, More)',await p.evaluate("!!document.querySelector('[data-bn=week] [data-td=weekline]')&&!document.querySelector('.td-glance')&&!!document.querySelector('[data-bn=close]')&&!!document.querySelector('details[data-det=more]')"))
     ok('night: no Morning paper card',await p.evaluate("!document.querySelector('[data-pp=card]')"))
     await p.evaluate("state.det.alltoday=true;render()");await p.wait_for_timeout(150)

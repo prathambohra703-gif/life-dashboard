@@ -213,8 +213,27 @@
     if(over)chips.push({text:s.pool<=0?'Over this month’s limit':'Over today by '+inr(-s.leftToday),tone:'bad'});
     owedList().filter(o=>o.v>0.01).slice(0,2).forEach(o=>chips.push({text:o.p+' owes '+inr(o.v),tone:'acc'}));
     const sub=inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left'+(pace?' · on pace for '+pace:'');
-    return secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
+    const h=secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
       number:over?inr(-s.leftToday):inr(s.leftToday),unit:over?'over':'today',sub,chips});
+    return +cfg.limit>0?h.replace(/<div class="sec-hero__num mono">[\s\S]*?<\/div>/,function(){return safeRing(cfg,ms,s)}):h;
+  }
+  /* safe-to-spend ring: fills with what is left of this month's limit and empties as you spend */
+  function safeRing(cfg,ms,s){
+    try{
+      if(!document.getElementById('r2-money')){const st=document.createElement('style');st.id='r2-money';
+        st.textContent='.mm-ring{position:relative;width:148px;height:148px;margin:var(--s2) 0}.mm-ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block}'+
+          '.mm-ring circle{fill:none;stroke-width:9;stroke-linecap:round}.mm-ring .tr{stroke:var(--hair2)}.mm-ring .fg{stroke:var(--accent);transition:stroke-dashoffset .5s var(--ease)}.mm-ring.bad .fg{stroke:var(--oxblood)}'+
+          '.mm-ring__in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 22px;gap:2px}'+
+          '.mm-ring__n{font:500 28px/1 var(--font-display);font-variant-numeric:tabular-nums lining-nums}.mm-ring__s{font:500 var(--t-sm)/1.2 var(--font-body);color:var(--mute)}'+
+          '@media (prefers-reduced-motion:reduce){.mm-ring .fg{transition:none}}';
+        document.head.appendChild(st);}
+    }catch(e){}
+    const over=s.leftToday<0,lim=+cfg.limit,frac=clamp(1-ms.total/lim,0,1),R=62,C2=2*Math.PI*R;
+    const word=s.pool<=0?'over this month’s limit':over?'over today':'safe today';
+    const amt=inr(Math.abs(s.leftToday));
+    return '<div class="mm-ring'+(over?' bad':'')+'" role="img" aria-label="'+esc(amt+' '+word+'; '+Math.round(frac*100)+' percent of this month’s limit left')+'">'+
+      '<svg viewBox="0 0 148 148" aria-hidden="true"><circle class="tr" cx="74" cy="74" r="'+R+'"/><circle class="fg" cx="74" cy="74" r="'+R+'" stroke-dasharray="'+C2.toFixed(2)+'" stroke-dashoffset="'+(C2*(1-frac)).toFixed(2)+'"/></svg>'+
+      '<div class="mm-ring__in" aria-hidden="true"><span class="mm-ring__n mono">'+amt+'</span><span class="mm-ring__s">'+word+'</span></div></div>';
   }
   function navHtml(cur){
     const exam=examOn(todayStr())&&cur!=='poker';
