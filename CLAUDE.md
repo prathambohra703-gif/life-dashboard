@@ -14,6 +14,9 @@ Pratham is a law student, not a developer. Every step he must do himself has to 
 ## Think before following (his standing rule, 7 Dec 2026)
 Before every task he gives, do not follow his suggestion blindly. Think it through, say plainly whether his approach is the best one, and offer better or enhanced alternatives where they exist. Briefly, in his words: "tell me if it's the best option which I'm choosing or do you have alternate". Then build the recommended version unless the choice is genuinely his (cost, data, taste), in which case ask.
 
+## Checkpoints (his standing rule, 17 Dec 2026)
+Work must survive a usage-limit stop or a container swap. Every agent commits its own files with a "WIP:" message and pushes its feature branch (never main) each time a piece works, and at least every ~20 minutes. Run heavy agents one at a time, in the daytime, and leave room for the night jobs (Night shift 10:07 PM, paper 5:43 AM IST).
+
 ## Hard rules
 1. Never lose or overwrite his data. Imports are additive and verified per type. Do not touch or delete the old artifact until he confirms.
 2. Never hardcode keys or secrets. Env vars or Supabase secrets only. The publishable key may live on the device; secret and service keys never go in client code or the repo.
