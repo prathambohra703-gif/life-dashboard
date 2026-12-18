@@ -561,9 +561,9 @@
     c.todos.forEach(o=>{if(o.due===x)out.push({t:wt(o.title,o.time),k:'ev',a:'To-do: '+wt(o.title,o.time)})});
     const dd=day(x);
     if((dd.habits||{}).gym)out.push({t:'Gym',k:'gym',a:'Gym done'});
-    else if(x>=c.t&&PLAN[DOW[parse(x).getDay()]].name!=='Rest'&&!examOn(x))out.push({t:'Gym',k:'gymp',a:'Gym planned'});
+    else if(x>=c.t&&PLAN[DOW[parse(x).getDay()]].name!=='Rest'&&!examOn(x))out.push({t:'Gym',k:'gymp',a:'Gym planned',plan:1});
     if((dd.cfaMin||0)>0)out.push({t:'CFA '+bnHm(dd.cfaMin),k:'cfa',a:'CFA '+bnHm(dd.cfaMin)});
-    if(parse(x).getDay()===0)out.push({t:'Weekly review',k:'ev',a:'Weekly review'});
+    if(parse(x).getDay()===0)out.push({t:'Weekly review',k:'ev',a:'Weekly review',plan:1});
     return out.map((o,i)=>[o,i]).sort((a,b)=>(ord[a[0].k]-ord[b[0].k])||(a[1]-b[1])).map(z=>z[0]);
   }
   const bnT12=t=>{const m=tkMin(t),h=Math.floor(m/60);return ((h+11)%12+1)+':'+String(m%60).padStart(2,'0')+(h>=12?' PM':' AM')};
@@ -583,7 +583,7 @@
     const ymd=n=>ym+'-'+String(n).padStart(2,'0'),start=mondayOf(ymd(1)),endD=ymd(dim),cells=[];
     let sel=bnMem.sel&&bnMem.sel.slice(0,7)===ym?bnMem.sel:(d.slice(0,7)===ym?d:ymd(1));
     for(let x=start,g=0;(x<=endD||parse(x).getDay()!==1)&&g<42;x=addDays(x,1),g++){
-      const it=bnDayItems(x,c),out=x.slice(0,7)!==ym,dt=parse(x),mx=it.slice(0,2);
+      const it=bnDayItems(x,c).filter(o=>!(cal&&o.plan)),out=x.slice(0,7)!==ym,dt=parse(x),mx=it.slice(0,2);
       /* Calendar tab only: faint sage tint = how much of that day was closed (today and past days with something logged) */
       let tint=-1;if(cal&&x<=c.t){try{const sc=habits(x).score;if(sc>0)tint=Math.round(clamp(sc,0,1)*100)}catch(e){}}
       const lab=DOW[dt.getDay()]+' '+dt.getDate()+' '+BN_MON[dt.getMonth()]+(tint>=0?', '+tint+' percent closed':'')+(it.length?': '+it.map(o=>o.a).join(', '):'');

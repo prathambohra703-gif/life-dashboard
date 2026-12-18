@@ -438,7 +438,7 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .cal-nav{display:flex;align-items:center;gap:var(--s2)}
 .cal-nav .btn{min-height:44px;min-width:44px}
 .cal-page .bn-daylist{display:block;margin-top:var(--s4)}
-.bn-md.tint{background:color-mix(in srgb,var(--accent) calc(var(--tint)*.16%),var(--surface2))}
+.bn-md.tint{background:color-mix(in srgb,var(--accent) calc(var(--tint)*.34%),var(--surface2))}
 .cal-add{display:flex;gap:var(--s2);margin-top:var(--s3)}
 .cal-add input{flex:1;min-width:0;min-height:44px;padding:0 var(--s3);border-radius:12px;border:1px solid var(--hair);background:var(--surface2);color:var(--fg);font:inherit;font-size:16px}
 .cal-add .btn{min-height:44px;min-width:64px}
