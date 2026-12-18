@@ -367,6 +367,19 @@ async def main():
     ok('programme day: PLAN itself is left untouched',await ev("([d,n])=>window.PROGRAM.withDate(d,()=>PLAN[DOW[parse(d).getDay()]].ex.some(e=>e.n===n))",[pd,f0['n']]))
     ok('no page errors (programme day)',not p.errs,p.errs)
 
+
+    # ---------- R2: macro bars and gym week dots
+    await ev("()=>{try{localStorage.setItem('ld.macrosOpen','1')}catch(e){};state.date=todayStr();state.view='fuel';render()}");await p.wait_for_timeout(300)
+    ok('fuel: open Macros shows three bars with aria-label',await ev("()=>{const b=document.querySelectorAll('details.macros[open] .mxbar[role=img]');return b.length===3&&Array.from(b).every(x=>/ g/.test(x.getAttribute('aria-label')))}"))
+    await ev("()=>{state.view='train';render()}");await p.wait_for_timeout(300)
+    ok('body: no separate gym dot row',await ev("()=>!document.querySelector('.gymwk')"))
+    exp=await ev("()=>Array.from(document.querySelectorAll('.week button[data-d]')).filter(b=>(day(b.dataset.d).habits||{}).gym).length")
+    got=await ev("()=>document.querySelectorAll('.week button .wkdot.done').length")
+    ok('body: done dots sit in the day strip and match gym habits',got==exp,(got,exp))
+    ok('body: strip cells have aria-labels',await ev("()=>{const b=document.querySelectorAll('.week button');return b.length===7&&Array.from(b).every(x=>/\\d/.test(x.getAttribute('aria-label')||''))}"))
+    ok('body: week count text',await ev("()=>/^\\d+ of \\d+ this week$/.test(document.querySelector('.wkn').textContent)"))
+    ok('body: no overflow with week dots',await ev("()=>document.documentElement.scrollWidth")==390)
+
     # segment switches
     await p.click('.subnav button[data-v=train]');await p.wait_for_timeout(300)
     ok('segment: Train button switches view',await ev("()=>state.view==='train'&&document.querySelector('.sec-hero').dataset.scene==='gym'"))

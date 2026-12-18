@@ -212,9 +212,28 @@
     const chips=[];
     if(over)chips.push({text:s.pool<=0?'Over this month’s limit':'Over today by '+inr(-s.leftToday),tone:'bad'});
     owedList().filter(o=>o.v>0.01).slice(0,2).forEach(o=>chips.push({text:o.p+' owes '+inr(o.v),tone:'acc'}));
-    const sub=inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left'+(pace?' · on pace for '+pace:'');
-    return secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
+    const sub='My share '+inr(ms.total)+' of '+inr(cfg.limit)+' spent · '+s.dl+' day'+(s.dl===1?'':'s')+' left';
+    const h=secHero({scene:'arch',eyebrow:'Money · '+monthName(),title:over?'Over the limit':'Safe to spend',
       number:over?inr(-s.leftToday):inr(s.leftToday),unit:over?'over':'today',sub,chips});
+    return +cfg.limit>0?h.replace(/<div class="sec-hero__num mono">[\s\S]*?<\/div>/,function(){return safeRing(cfg,ms,s)}):h;
+  }
+  /* safe-to-spend ring: fills with what is left of this month's limit and empties as you spend */
+  function safeRing(cfg,ms,s){
+    try{
+      if(!document.getElementById('r2-money')){const st=document.createElement('style');st.id='r2-money';
+        st.textContent='.mm-ring{position:relative;width:148px;height:148px;margin:var(--s2) 0}.mm-ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block}'+
+          '.mm-ring circle{fill:none;stroke-width:9;stroke-linecap:round}.mm-ring .tr{stroke:var(--hair2)}.mm-ring .fg{stroke:var(--accent);transition:stroke-dashoffset .5s var(--ease)}.mm-ring.bad .fg{stroke:var(--oxblood)}'+
+          '.mm-ring__in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 22px;gap:2px}'+
+          '.mm-ring__n{font:500 28px/1 var(--font-display);font-variant-numeric:tabular-nums lining-nums}.mm-ring__s{font:500 var(--t-sm)/1.2 var(--font-body);color:var(--mute)}'+
+          '@media (prefers-reduced-motion:reduce){.mm-ring .fg{transition:none}}';
+        document.head.appendChild(st);}
+    }catch(e){}
+    const over=s.leftToday<0,lim=+cfg.limit,frac=clamp(1-ms.total/lim,0,1),R=62,C2=2*Math.PI*R;
+    const word=s.pool<=0?'over this month’s limit':over?'over today':'safe today';
+    const amt=inr(Math.abs(s.leftToday));
+    return '<div class="mm-ring'+(over?' bad':'')+'" role="img" aria-label="'+esc(amt+' '+word+'; '+Math.round(frac*100)+' percent of this month’s limit left')+'">'+
+      '<svg viewBox="0 0 148 148" aria-hidden="true"><circle class="tr" cx="74" cy="74" r="'+R+'"/><circle class="fg" cx="74" cy="74" r="'+R+'" stroke-dasharray="'+C2.toFixed(2)+'" stroke-dashoffset="'+(C2*(1-frac)).toFixed(2)+'"/></svg>'+
+      '<div class="mm-ring__in" aria-hidden="true"><span class="mm-ring__n mono">'+amt+'</span><span class="mm-ring__s">'+word+'</span></div></div>';
   }
   function navHtml(cur){
     const exam=examOn(todayStr())&&cur!=='poker';
@@ -228,17 +247,12 @@
   function overview(cfg,ms,P){
     const s=safeSpend(),left=cfg.limit-ms.total,pct=ms.total/cfg.limit,ot=owedTotals();
     const D=parse(todayStr()),dim=new Date(D.getFullYear(),D.getMonth()+1,0).getDate(),dleft=dim-D.getDate()+1;
-    const rows=statRow([
-      {label:'Spent',value:inr(ms.total),sub:'my share this month'},
-      {label:left>=0?'Left':'Over',value:inr(Math.abs(left)),sub:'of '+inr(cfg.limit),tone:left<0?'bad':pct>.8?'warn':''},
-      {label:'Per day',value:inr(left>0?left/dleft:0),sub:left>0?'for '+dleft+' day'+(dleft===1?'':'s'):'over the limit'},
-      {label:'Owed to you',value:inr(ot.get),sub:ot.get>0?'across '+ot.all.filter(o=>o.v>0).length+' people':'nobody',tone:ot.get>0?'good':''}
-    ]);
+    const rows=ot.get>0?statRow([{label:'Owed to you',value:inr(ot.get),sub:'across '+ot.all.filter(o=>o.v>0).length+' people',tone:'good'}]):'';
     const tone=pct>1?'bad':pct>.8?'warn':'';
     const tick=clamp((D.getDate()/dim)*100,0,100).toFixed(1);
     const month='<section class="card"><h2>Spend against the limit<small>'+esc(monthName())+'</small></h2>'+
       '<div class="pace"><div class="bar thick '+tone+'"><i style="width:'+clamp(pct*100,0,100)+'%"></i></div><b class="tick" title="Where an even pace would be today" style="left:'+tick+'%"></b></div>'+
-      '<div class="row sp" style="margin-top:8px;font-size:12px"><span class="muted">'+inr(ms.total)+' of '+inr(cfg.limit)+'</span><span class="muted mono">'+Math.round(pct*100)+'%</span></div>'+
+      '<div class="row sp" style="margin-top:8px;font-size:12px"><span class="muted">Even-pace marker shows today</span><span class="muted mono">'+Math.round(pct*100)+'%</span></div>'+
       forecastLine(cfg,ms)+
       (s.up>0?'<p class="muted" style="font-size:12px;margin:10px 0 0">'+inr(s.up)+' is set aside for recurring bills still to post.</p>':'')+
       gbLine()+

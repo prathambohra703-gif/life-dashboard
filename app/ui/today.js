@@ -4,6 +4,28 @@
 (function(){
   if(typeof vToday!=='function'||typeof secHero!=='function')return;
 
+  /* r2: line icons replace the default emoji (a custom habit icon the user chose is kept) */
+  try{
+    if(typeof window.r2Icon==='function'){
+      if(typeof habitRow==='function'&&typeof HICON==='object'){
+        const oldHabitRow=habitRow;
+        window.habitRow=function(it,d){
+          const def=it&&it.icon&&it.icon===HICON[it.k]&&window.r2Icon(it.k);
+          if(!def)return oldHabitRow(it,d);
+          const html=oldHabitRow(Object.assign({},it,{icon:''}),d);
+          return html.replace('<span class="t"><b>','<span class="t"><b><i class="hi">'+def+'</i> ');
+        };
+      }
+      if(typeof rateCard==='function'){
+        const oldRate=rateCard;
+        window.rateCard=function(){
+          return oldRate().replace(/(<button[^>]*data-k="(mood|sleepQ)"[^>]*data-v="(\d)"[^>]*>)[^<]*(<\/button>)/g,
+            function(m,a,k,v,z){return a+window.r2Icon((k==='mood'?'mood':'sleep')+v)+z});
+        };
+      }
+    }
+  }catch(e){}
+
   /* small layout rules for the pieces this layer adds (tokens from design.css) */
   try{
     if(!document.getElementById('td-css')){

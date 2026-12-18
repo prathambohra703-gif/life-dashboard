@@ -21,21 +21,25 @@ async def main():
     async def go(v):
         await p.click(f'.subnav [data-v="{v}"]');await p.wait_for_timeout(150)
     # ---- hero
-    hero=await p.inner_text('.sec-hero__num');want=await p.evaluate("inr(safeSpend().leftToday)")
-    ok('hero number equals inr(safeSpend().leftToday)',hero.replace('today','').strip()==want,(hero,want))
-    ok('hero title and unit',await p.evaluate("document.querySelector('.sec-hero__title').textContent")=='Safe to spend' and 'today' in hero)
+    hero=await p.inner_text('.mm-ring__n');want=await p.evaluate("inr(safeSpend().leftToday)")
+    ok('hero number equals inr(safeSpend().leftToday)',hero.strip()==want,(hero,want))
+    ok('hero title and unit',await p.evaluate("document.querySelector('.sec-hero__title').textContent")=='Safe to spend' and 'today' in await p.inner_text('.mm-ring__s'))
+    ring=await p.evaluate("(()=>{const r=document.querySelector('.sec-hero .mm-ring');if(!r)return null;const fg=r.querySelector('.fg');const c=2*Math.PI*62;return {role:r.getAttribute('role'),al:r.getAttribute('aria-label'),fill:1-parseFloat(fg.getAttribute('stroke-dashoffset'))/c,n:document.querySelectorAll('.sec-hero .mm-ring').length,dup:document.querySelectorAll('.sec-hero__num').length}})()")
+    ok('hero: safe-to-spend ring (role=img, aria-label with amount and wording, one ring, no duplicate number)',ring and ring['role']=='img' and 'safe today' in ring['al'] and ring['n']==1 and ring['dup']==0,ring)
+    exp=await p.evaluate("Math.max(0,Math.min(1,1-monthSpend(todayStr().slice(0,7)).total/+C().limit))")
+    ok('hero: ring fill = 1 - spent/limit',ring and abs(ring['fill']-exp)<0.01,(ring,exp))
     sub=await p.inner_text('.sec-hero__sub')
     ok('hero sub: spent of limit, days left, pace',re.search(r'of ₹20,000 spent · \d+ days? left',sub) is not None,sub)
     ok('sub-nav has 5 tabs incl. Gambling',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Gambling|Manage')
-    ok('overview: stat row with 4 tiles and add-expense card',await p.evaluate("document.querySelectorAll('.statrow .stat-t').length")==4 and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
+    ok('overview: no stat tiles repeating the hero (Spent, Left, Per day); add-expense card present',await p.evaluate("![...document.querySelectorAll('.statrow .stat-t .lbl')].some(l=>/^(Spent|Left|Over|Per day)$/.test(l.textContent))") and 'My share' in await p.inner_text('.sec-hero__sub') and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
     # ---- add current-month data: expenses on three days
     await p.evaluate("""()=>{const t=todayStr(),y=t.slice(0,7);
       addEntry({type:'txn',kind:'expense',amount:300,category:'Food',account:'cash',note:'Lunch '.repeat(30),date:y+'-01'});
       addEntry({type:'txn',kind:'expense',amount:150,category:'Food',account:'cash',note:'Chai',date:y+'-01'});
       addEntry({type:'txn',kind:'expense',amount:500,category:'Transport',account:'cash',note:'Cab',date:y+'-05'});
       addEntry({type:'txn',kind:'expense',amount:80,category:'Food',account:'cash',note:'Snack',date:t});render()}""");await p.wait_for_timeout(200)
-    hero2=await p.inner_text('.sec-hero__num');want2=await p.evaluate("inr(safeSpend().leftToday)")
-    ok('hero tracks new spend',hero2.replace('today','').strip()==want2,(hero2,want2))
+    hero2=await p.inner_text('.mm-ring__n');want2=await p.evaluate("inr(safeSpend().leftToday)")
+    ok('hero tracks new spend',hero2.strip()==want2,(hero2,want2))
     # ---- spending
     await go('list')
     days=await p.evaluate("[...document.querySelectorAll('.mm-day')].map(d=>({day:d.dataset.day,tot:+d.dataset.total,txt:d.textContent}))")
@@ -98,10 +102,10 @@ async def main():
     # ---- hide amounts
     await go('spend')
     await p.click('[data-act=mhidet]');await p.wait_for_timeout(150)
-    ok('hide amounts masks the hero',(await p.inner_text('.sec-hero__num')).startswith('₹ ••••') and '₹ ••••' in await p.inner_text('.sec-hero__sub'))
-    ok('hide amounts masks stat row',not re.search(r'₹\d',await p.inner_text('.statrow')))
+    ok('hide amounts masks the hero',(await p.inner_text('.mm-ring__n')).startswith('₹ ••••') and '₹ ••••' in await p.inner_text('.sec-hero__sub'))
+    ok('hide amounts masks stat row',not re.search(r'₹\d',(await p.inner_text('.statrow')) if await p.locator('.statrow').count() else ''))
     await p.click('[data-act=mhidet]');await p.wait_for_timeout(150)
-    ok('show amounts again',not (await p.inner_text('.sec-hero__num')).startswith('₹ ••'))
+    ok('show amounts again',not (await p.inner_text('.mm-ring__n')).startswith('₹ ••'))
     # ---- over the limit
     await p.evaluate("addEntry({type:'txn',kind:'expense',amount:30000,category:'Other',account:'cash',note:'big',date:todayStr()});render()");await p.wait_for_timeout(200)
     ok('over the limit: title and overspend number',await p.evaluate("document.querySelector('.sec-hero__title').textContent")=='Over the limit' and await p.evaluate("document.querySelector('.sec-hero__chips .pill.bad')!==null"))
