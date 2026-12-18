@@ -44,7 +44,7 @@ async def main():
     async with async_playwright() as pw:
         b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         for strength in (.5,1):
-            for v in ('today','money','study'):
+            for v in ('today','cal','money','study'):
                 c=await b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Kolkata');p=await c.new_page()
                 await p.goto(f'http://127.0.0.1:{PORT}/');await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'")
                 await p.evaluate("s=>LD.importPayload(s)",seed);await p.wait_for_timeout(500)

@@ -8,7 +8,7 @@ async def main():
     await p.goto(BASE);await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.evaluate("s=>LD.importPayload(s)",seed);await p.wait_for_timeout(600)
     tot=0
     await p.evaluate("()=>{const t=todayStr();[['idea','What if I wrote a note #writing'],['plan','I will finish the outline'],['question','Should I join?']].forEach(([k,x],i)=>{const id='aud'+i;state.entries.push({id,type:'thought',date:i?addDays(t,-i):t,text:x,kind:k,tags:thTags(x),keep:i===0,pin:i===1,ts:Date.now()-i*1000});wSet('entries',id)})}")
-    for v in ['today','train','fuel','money','poker','study','life','progress','thoughts']:
+    for v in ['today','cal','train','fuel','money','poker','study','life','progress','thoughts']:
         await p.evaluate("v=>{state.det.alltoday=true;state.view=v==='poker'?'money':v;state.mm=v==='poker'?'poker':'spend';render()}",v);await p.wait_for_timeout(400)
         small=await p.evaluate(JS);tot+=len(small)
         kinds={}
