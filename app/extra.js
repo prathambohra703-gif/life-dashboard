@@ -5,8 +5,9 @@
 const XS={props:[],heroImg:{},remT:null};
 const xq=(s,r)=>(r||document).querySelector(s);
 
-/* ---------- navigation: Today, Body, Money, Study, Career, Thoughts ---------- */
-TABS.splice(0,TABS.length,['today','Today'],['body','Body'],['money','Money'],['study','Study'],['life','Career'],['thoughts','Thoughts']);
+/* ---------- navigation: Today, Calendar, Body, Money, Study, Career, Thoughts ---------- */
+TABS.splice(0,TABS.length,['today','Today'],['cal','Calendar'],['body','Body'],['money','Money'],['study','Study'],['life','Career'],['thoughts','Thoughts']);
+IC.cal='<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>';
 IC.thoughts='<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7z"/><path d="M7 3v18M11 8h5M11 12h5M11 16h3"/>';
 IC.body=IC.train;
 IC.life='<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>';

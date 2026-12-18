@@ -29,7 +29,7 @@ async def main():
         c,p=await fresh_at(b,w,h);ev=p.evaluate
         r=await ev("""()=>{const bs=[...document.querySelectorAll('#tabs [role=tab]')];return {n:bs.length,labels:bs.map(x=>x.textContent.trim()).join('|'),
           small:bs.filter(x=>{const r=x.getBoundingClientRect();return r.width<44||r.height<44}).length,out:bs.filter(x=>{const r=x.getBoundingClientRect();return r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1}).length,svg:bs.every(x=>!!x.querySelector('svg'))}}""")
-        ok(f'{w}: six tabs, Thoughts last with an icon, all 44 px or more and on screen',r['n']==6 and r['labels'].endswith('Career|Thoughts') and r['small']==0 and r['out']==0 and r['svg'],r)
+        ok(f'{w}: seven tabs (Today|Calendar|Body|Money|Study|Career|Thoughts), each with an icon, all 44 px or more and on screen',r['n']==7 and r['labels']=='Today|Calendar|Body|Money|Study|Career|Thoughts' and r['small']==0 and r['out']==0 and r['svg'],r)
         await p.click('#tabs [data-v=thoughts]');await p.wait_for_timeout(400)
         ok(f'{w}: Thoughts opens with the Pages list',await ev("document.querySelector('#ttl').textContent")=='Thoughts' and await ev("document.querySelector('.th-lp h2').textContent")=='Pages')
         ok(f'{w}: empty list says how to start',await ev("document.querySelector('.th-rows').textContent.includes('Tap + to start one')"))

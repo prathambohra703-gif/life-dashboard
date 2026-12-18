@@ -561,9 +561,9 @@
     c.todos.forEach(o=>{if(o.due===x)out.push({t:wt(o.title,o.time),k:'ev',a:'To-do: '+wt(o.title,o.time)})});
     const dd=day(x);
     if((dd.habits||{}).gym)out.push({t:'Gym',k:'gym',a:'Gym done'});
-    else if(x>=c.t&&PLAN[DOW[parse(x).getDay()]].name!=='Rest'&&!examOn(x))out.push({t:'Gym',k:'gymp',a:'Gym planned'});
+    else if(x>=c.t&&PLAN[DOW[parse(x).getDay()]].name!=='Rest'&&!examOn(x))out.push({t:'Gym',k:'gymp',a:'Gym planned',plan:1});
     if((dd.cfaMin||0)>0)out.push({t:'CFA '+bnHm(dd.cfaMin),k:'cfa',a:'CFA '+bnHm(dd.cfaMin)});
-    if(parse(x).getDay()===0)out.push({t:'Weekly review',k:'ev',a:'Weekly review'});
+    if(parse(x).getDay()===0)out.push({t:'Weekly review',k:'ev',a:'Weekly review',plan:1});
     return out.map((o,i)=>[o,i]).sort((a,b)=>(ord[a[0].k]-ord[b[0].k])||(a[1]-b[1])).map(z=>z[0]);
   }
   const bnT12=t=>{const m=tkMin(t),h=Math.floor(m/60);return ((h+11)%12+1)+':'+String(m%60).padStart(2,'0')+(h>=12?' PM':' AM')};
@@ -577,20 +577,24 @@
     }
     return '<div class="bn-week" data-td="weekgrid">'+cells.join('')+'</div>';
   }
-  function bnMonthBody(d,c){
+  function bnMonthBody(d,c,cal){
     const first=parse(d.slice(0,7)+'-01');
     const y=first.getFullYear(),m=first.getMonth()+bnMem.off,fm=new Date(y,m,1),ym=fm.getFullYear()+'-'+String(fm.getMonth()+1).padStart(2,'0'),dim=new Date(fm.getFullYear(),fm.getMonth()+1,0).getDate();
     const ymd=n=>ym+'-'+String(n).padStart(2,'0'),start=mondayOf(ymd(1)),endD=ymd(dim),cells=[];
     let sel=bnMem.sel&&bnMem.sel.slice(0,7)===ym?bnMem.sel:(d.slice(0,7)===ym?d:ymd(1));
     for(let x=start,g=0;(x<=endD||parse(x).getDay()!==1)&&g<42;x=addDays(x,1),g++){
-      const it=bnDayItems(x,c),out=x.slice(0,7)!==ym,dt=parse(x),mx=it.slice(0,2);
-      const lab=DOW[dt.getDay()]+' '+dt.getDate()+' '+BN_MON[dt.getMonth()]+(it.length?': '+it.map(o=>o.a).join(', '):'');
-      cells.push('<button type="button" class="bn-md'+(out?' out':'')+(x===d?' today':'')+(x===sel?' sel':'')+'" data-bn="sel" data-d="'+x+'" aria-label="'+esc(lab)+'"'+(x===d?' aria-current="date"':'')+'><span class="bn-mn">'+dt.getDate()+'</span>'+
+      const it=bnDayItems(x,c).filter(o=>!(cal&&o.plan)),out=x.slice(0,7)!==ym,dt=parse(x),mx=it.slice(0,2);
+      /* Calendar tab only: faint sage tint = how much of that day was closed (today and past days with something logged) */
+      let tint=-1;if(cal&&x<=c.t){try{const sc=habits(x).score;if(sc>0)tint=Math.round(clamp(sc,0,1)*100)}catch(e){}}
+      const lab=DOW[dt.getDay()]+' '+dt.getDate()+' '+BN_MON[dt.getMonth()]+(tint>=0?', '+tint+' percent closed':'')+(it.length?': '+it.map(o=>o.a).join(', '):'');
+      cells.push('<button type="button" class="bn-md'+(out?' out':'')+(tint>=0?' tint':'')+(x===d?' today':'')+(x===sel?' sel':'')+'"'+(tint>=0?' style="--tint:'+tint+'"':'')+' data-bn="sel" data-d="'+x+'" aria-label="'+esc(lab)+'"'+(x===d?' aria-current="date"':'')+'><span class="bn-mn">'+dt.getDate()+'</span>'+
         '<span class="bn-chips">'+mx.map(bnChip).join('')+(it.length>2?'<span class="bn-plus">+'+(it.length-2)+'</span>':'')+'</span>'+
         '<span class="bn-mdots" aria-hidden="true">'+it.slice(0,4).map(o=>'<i class="k-'+o.k+'"></i>').join('')+'</span></button>');
     }
     const selIt=bnDayItems(sel,c),sdt=parse(sel);
     const list='<div class="bn-daylist" data-td="daylist"><h3>'+DOW[sdt.getDay()]+' '+sdt.getDate()+' '+BN_MON[sdt.getMonth()]+'</h3>'+(selIt.length?'<ul>'+selIt.map(o=>'<li class="k-'+o.k+'"><i></i>'+esc(o.t)+'</li>').join('')+'</ul>':'<p class="bn-small">Nothing planned.</p>')+'</div>';
+    const sl=DOW[sdt.getDay()]+' '+sdt.getDate()+' '+BN_MON[sdt.getMonth()];
+    const addRow=cal?'<form class="cal-add" data-bn-form="add" data-d="'+sel+'" autocomplete="off"><label for="cal-add" style="position:absolute;left:-9999px">Add to '+esc(sl)+'</label><input id="cal-add" type="text" maxlength="140" enterkeyhint="done" placeholder="Add to '+esc(sl)+', e.g. dentist 4pm"><button type="submit" class="btn pri" data-bn="add">Add</button></form><p class="bn-small cal-msg" id="cal-msg" role="status" hidden></p>':'';
     /* highlights: only numbers the app can compute */
     let gym=0,cfa=0,dl=0;
     for(let n=1;n<=dim;n++){const x=ymd(n),dd=day(x);if((dd.habits||{}).gym)gym++;cfa+=+dd.cfaMin||0;dl+=c.items.filter(i=>i.cat==='Study'&&i.d===x).length}
@@ -600,12 +604,12 @@
       '<div class="bn-hl k-dl"><div class="bn-hll">Deadlines</div><div class="bn-hlv">'+dl+'</div><div class="bn-small">open</div></div>',
       '<div class="bn-hl k-ev"><div class="bn-hll">Spent</div><div class="bn-hlv">'+inr(ms.total)+'</div><div class="bn-small">'+(lim>0?'of '+inr(lim):'this month')+'</div></div>'].join('');
     return {title:BN_MON[fm.getMonth()]+' '+fm.getFullYear(),
-      html:'<div class="bn-dow" aria-hidden="true">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(s=>'<span><span class="bn-dl">'+s+'</span><span class="bn-ds">'+s[0]+'</span></span>').join('')+'</div><div class="bn-month" role="group" aria-label="'+BN_MON[fm.getMonth()]+' '+fm.getFullYear()+'" data-td="monthgrid">'+cells.join('')+'</div>'+list+
+      html:'<div class="bn-dow" aria-hidden="true">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(s=>'<span><span class="bn-dl">'+s+'</span><span class="bn-ds">'+s[0]+'</span></span>').join('')+'</div><div class="bn-month" role="group" aria-label="'+BN_MON[fm.getMonth()]+' '+fm.getFullYear()+'" data-td="monthgrid">'+cells.join('')+'</div>'+list+addRow+
         '<div class="bn-hls" data-td="highlights"><div class="bn-hlh">This month</div>'+hl+'</div>'};
   }
   function bnWeek(d){
     const c=bnCtx();
-    return '<section class="card bn-card bn-weekc" data-bn="week" aria-labelledby="bn-h-week">'+bnEye('cal','This week','bn-h-week')+
+    return '<section class="card bn-card bn-weekc" data-bn="week" aria-labelledby="bn-h-week"><div class="bn-wkrow">'+bnEye('cal','This week','bn-h-week')+'<button type="button" class="bn-mlink" data-act="tab" data-v="cal">Month ›</button></div>'+
       '<div class="bn-pills" data-td="weekline">'+bnPills(d)+'</div>'+bnWeekBody(d,c)+'</section>';
   }
 
@@ -636,7 +640,7 @@
   document.addEventListener('click',ev=>{
     const b=ev.target.closest&&ev.target.closest('[data-bn]');if(!b)return;const a=b.dataset.bn;
     if(a==='more'){state.det.bnclose=!state.det.bnclose;render();return}
-    if(a==='mon'){bnMem.off+=+b.dataset.n;bnMem.sel=null;render();return}
+    if(a==='mon'){bnMem.off=+b.dataset.n?bnMem.off+ +b.dataset.n:0;bnMem.sel=null;render();return}
     if(a==='sel'){bnMem.sel=b.dataset.d;render();return}
   });
   document.addEventListener('input',ev=>{
@@ -771,6 +775,47 @@
   try{if(/sunday/i.test(location.hash||'')||/[?&]sunday\b/.test(location.search||'')){let g=0;const w=()=>{if(window.LD&&LD.ready)openSunday();else if(g++<100)setTimeout(w,100)};setTimeout(w,0)}}catch(e){}
   window.addEventListener('hashchange',()=>{if(/sunday/i.test(location.hash||''))openSunday()});
   window.TODAY={weekLine,proteinPace,runway,finished,openSunday};
+
+  /* ---------- Release 3: Calendar tab ----------
+     A page of its own: month grid (day tint = how much of that day was closed), the selected day's list, and a one-line add box. */
+  window.vCalendar=function(){
+    const t=todayStr(),m=bnMonthBody(t,bnCtx(),true);
+    return '<div class="cal-page"><section class="card bn-card bn-cal" data-bn="cal" aria-labelledby="cal-h"><div class="cal-top"><h2 id="cal-h">'+m.title+'</h2><div class="cal-nav">'+
+      '<button type="button" class="btn icon-btn" data-bn="mon" data-n="-1" aria-label="Previous month">‹</button>'+
+      '<button type="button" class="btn" data-bn="mon" data-n="0">Today</button>'+
+      '<button type="button" class="btn icon-btn" data-bn="mon" data-n="1" aria-label="Next month">›</button></div></div>'+m.html+'</section></div>';
+  };
+  /* render() in index.html has a fixed view map and cannot be hand-edited (build.py needs a missing source), so wrap it:
+     the Calendar view does the same steps render() does; every other view goes to the original. */
+  try{
+    const _render=render;
+    render=function(){
+      if(state.view!=='cal')return _render.apply(this,arguments);
+      pendingRender=false;EXC={};renderTabs();
+      $('#ttl').textContent='Calendar';
+      document.body.dataset.view='cal';applyHues();try{wallApply()}catch(e){}try{document.body.dataset.period=dayPeriod()}catch(e){}
+      $('#eyebrow').textContent=dlabel(state.date)+(state.date===todayStr()?' · today':'');
+      document.body.classList.remove('wmode');
+      try{localStorage.removeItem('lifeDash.mode')}catch(e){}
+      $('#app').innerHTML=vCalendar();
+      if(!$('#dock').contains(document.activeElement))renderDock();
+      setSync(state.sync);updateStill();checkWins();
+    };
+  }catch(e){}
+  /* the add box: the existing capture does the work (to-do with due date and time, Undo toast); money is not taken from here */
+  async function calAdd(form){
+    const inp=form.querySelector('input'),text=(inp.value||'').trim(),msg=document.getElementById('cal-msg');if(!text)return;
+    const say=m=>{if(msg){msg.textContent=m;msg.hidden=!m}};
+    const ts=Date.now();let money=false;
+    try{money=vxItems(text,ts).items.some(it=>it.kind!=='ask'&&it.kind!=='todo'&&wlIsMoney(it))}catch(e){}
+    if(money){say('Use Clear your head for money');return}
+    const w=vxWhen(text),title=wlUp(w.title.replace(/^to\s+/i,'')).slice(0,140);if(!title){say('Type what to add');return}
+    const it={kind:'todo',title,due:form.dataset.d,date:todayStr(),auto:true,src:'voice-'+ts+'#0'};
+    if(w.time){it.time=w.time;it.remind='at'}
+    inp.value='';say('');
+    const r=await vxApply([it],ts);vxToast(r,0);render();
+  }
+  document.addEventListener('submit',ev=>{const f=ev.target.closest&&ev.target.closest('[data-bn-form="add"]');if(!f)return;ev.preventDefault();calAdd(f)});
 
   document.addEventListener('change',ev=>{
     const el=ev.target.closest&&ev.target.closest('[data-change="revfix"],[data-change="revfocus"]');if(!el)return;
