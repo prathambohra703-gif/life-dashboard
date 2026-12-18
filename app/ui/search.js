@@ -143,6 +143,7 @@
     [['plan','Plan'],['exams','Exams'],['cfa','CFA'],['tasks','Tasks'],['revise','Revise'],['notes','Notes']].forEach(function(x){p('Study › '+x[1],'study',{view:'study',sv:x[0]})});
     p('Career','firms internships',{view:'life'});
     [['pipe','Pipeline','applications firms'],['people','People','contacts network'],['writing','Writing','publications books'],['goals','Goals','net worth renewals'],['intern','Log','internship work log']].forEach(function(x){p('Career › '+x[1],'career '+x[2],{view:'life',lv:x[0]})});
+    p('Calendar','month planner dates schedule agenda',{view:'cal'});
     p('Thoughts','notebook ideas journal',{view:'thoughts'});
     p('Thoughts › List','notebook filter search',{view:'thoughts',thv:'list'});
     p('Widgets','widget view',{view:'widget'});
