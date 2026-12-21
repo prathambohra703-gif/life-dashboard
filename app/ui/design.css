@@ -447,3 +447,103 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-wkrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
 .bn-mlink{min-height:44px;min-width:44px;padding:0 var(--s2);background:none;border:0;color:var(--accent);font:600 14px/1 var(--font-body);cursor:pointer}
 @media (max-width:599px){.cal-top h2{font-size:26px}}
+
+/* ===================== R4 polish ===================== */
+:root{
+  --r-card:24px;--pad:16px;
+  --r-in:max(8px,calc(var(--r-card) - var(--pad)));
+  --edge:rgba(255,255,255,.1);--edge-soft:rgba(255,255,255,.08);--edge-hi:rgba(255,255,255,.12);
+  --icon-sw:1.5;
+  /* elevation by lightness: page < card < raised < sheet */
+  --elev-1:color-mix(in srgb,var(--surface) 94%,#fff);
+  --elev-2:color-mix(in srgb,var(--surface2) 92%,#fff);
+  --elev-3:color-mix(in srgb,var(--surface2) 84%,#fff);
+}
+
+/* 6. dynamic viewport: stable bottom bar when Safari's bars move */
+.sheet .card{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
+
+/* 1. concentric radius: inner = outer - padding (floor 8px) */
+.card,.bn-card,.sec-hero{border-radius:var(--r-card)}
+.card{--pad:var(--s4)}
+.bn-card{--pad:16px}
+@media (min-width:600px){.bn-card{--pad:20px}}
+@media (min-width:860px){.card{--pad:var(--s5)}}
+@media (min-width:1024px){.bn-card{--pad:var(--s5)}}
+@media (max-width:599px){.bn-card{--pad:14px}}
+.bn-money{--pad:0px;overflow:hidden}
+.bn-tile{border-radius:var(--r-card)}
+.card .btn,.bn-card .btn,.card input[type=text],.card input[type=number],.card input[type=time],.card input[type=date],.card input[type=search],.card select,.card textarea,.bn-card textarea,.cal-add input{border-radius:var(--r-in)}
+.bn-item,.bn-dc,.stat-t,.li .btn,.th-row,.empty,.bn-cap,.bn-dayrow{border-radius:var(--r-in)}
+.th-row{border-radius:var(--r-in)}
+
+/* 2. alpha borders: blend over photos instead of solid greys */
+.card,.bn-card{border:1px solid var(--edge-soft)}
+.card.quiet{border-color:var(--edge-soft)}
+.card.flat{border-color:transparent}
+.btn{border-color:var(--edge-hi)}
+input[type=text],input[type=number],input[type=time],input[type=date],input[type=search],input[type=password],select,textarea,.cal-add input{border-color:var(--edge)}
+.bn-dc{border-color:var(--edge-soft)}.bn-dc.today{border-color:var(--accent)}
+.empty{border-color:var(--edge)}
+.th-tb{border-top-color:var(--edge-soft);border-bottom-color:var(--edge-soft)}
+.pill{box-shadow:inset 0 0 0 1px var(--edge-soft)}
+
+/* 4. depth by surface lightness, light shadows only */
+.card,.bn-card{background:var(--elev-1);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.card.quiet,.card.flat{background:var(--surface-quiet);box-shadow:none}
+.card.hero,.bn-card.bn-head{background:var(--elev-1)}
+.sec-hero{box-shadow:none}
+.btn,.bn-dc{background:var(--elev-2)}
+.btn.pri{background:var(--accent)}
+.btn.ghost{background:transparent}
+.bn-dc.today{background:var(--elev-1)}
+.sheet .card,.dock{background:var(--elev-3);box-shadow:0 8px 24px -16px rgba(0,0,0,.5);border-color:var(--edge-hi)}
+.toast{background:var(--elev-3);border:1px solid var(--edge-hi);box-shadow:0 6px 18px -10px rgba(0,0,0,.5)}
+nav.tabs{background:color-mix(in srgb,var(--elev-1) 88%,transparent)}
+
+/* 3. one icon stroke matched to text size */
+.r2i,.bn-ico,nav.tabs button svg,.th-ib svg,#fab svg{stroke-width:var(--icon-sw);stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-width:1.75}
+.bn-tick .bn-ico{stroke-width:2.5}
+.habit .ck svg{stroke-width:3}
+
+/* 5. masked edges, only while a row really overflows (class set by common.js) */
+.subnav.r4-mask,.week.r4-mask,.th-tb.r4-mask,.r4-mask{
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--r4-l,0px),#000 calc(100% - var(--r4-r,0px)),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 var(--r4-l,0px),#000 calc(100% - var(--r4-r,0px)),transparent 100%)}
+
+/* 7. odometer */
+.r4-odo{display:inline-flex;vertical-align:baseline;overflow:hidden;height:1.1em;line-height:1.1;margin-block:-.05em}
+.r4-odo>.r4-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.r4-col{display:inline-block;height:1.1em;overflow:hidden;position:relative}
+.r4-col>span{display:block;height:1.1em;transition:none}
+.r4-col.r4-roll>span{animation:r4roll .25s cubic-bezier(.2,.8,.2,1) both}
+.r4-col.r4-roll.r4-dn>span{animation-name:r4rolld}
+@keyframes r4roll{from{transform:translateY(1.1em)}to{transform:translateY(0)}}
+@keyframes r4rolld{from{transform:translateY(-1.1em)}to{transform:translateY(0)}}
+
+/* 8. checkmark draw */
+.r4-draw svg path,.r4-draw .bn-ico path{stroke-dasharray:30;stroke-dashoffset:30;animation:r4draw .22s ease-out forwards}
+@keyframes r4draw{to{stroke-dashoffset:0}}
+
+/* 9. blurred icon swaps */
+.r4-swap svg,.r4-swap .hi,.r4-swap>.r4-sw{animation:r4swap .18s ease-out both}
+@keyframes r4swap{from{opacity:0;filter:blur(4px);transform:scale(.7)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+
+/* 10. delete collapse and toast stack */
+.r4-out{overflow:hidden;pointer-events:none;animation:r4out .2s ease-out forwards}
+@keyframes r4out{from{opacity:1;max-height:var(--r4-h,64px)}to{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
+#r4-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:60;width:max-content;max-width:calc(100vw - 32px);display:grid;justify-items:center;pointer-events:none}
+@media (min-width:860px){#r4-toasts{bottom:28px}}
+#r4-toasts>.toast{grid-area:1/1;position:static;transform:translate(0,0) scale(1);bottom:auto;left:auto;pointer-events:auto;transition:transform .2s var(--ease),opacity .2s var(--ease);animation:r4tin .2s var(--ease) both;will-change:transform}
+#r4-toasts>.toast.r4-t1{transform:translate(0,-10px) scale(.95);opacity:.8}
+#r4-toasts>.toast.r4-t2{transform:translate(0,-20px) scale(.9);opacity:.55}
+#r4-toasts>.toast.r4-gone{opacity:0;transform:translate(0,8px) scale(.95)}
+@keyframes r4tin{from{opacity:0;transform:translate(0,10px) scale(.96)}}
+#toast.r4-hide{display:none!important}
+
+@media (prefers-reduced-motion:reduce){
+  .r4-col.r4-roll>span,.r4-draw svg path,.r4-draw .bn-ico path,.r4-swap svg,.r4-swap .hi,.r4-swap>.r4-sw,.r4-out,#r4-toasts>.toast{animation:none!important;transition:none!important}
+  .r4-out{display:none}
+  .r4-draw svg path,.r4-draw .bn-ico path{stroke-dashoffset:0}
+}
