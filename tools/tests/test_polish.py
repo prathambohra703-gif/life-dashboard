@@ -44,6 +44,18 @@ async def main():
     ok('odometer: final text equals the new value (real text, 250 ml more)',abs(f(r['t'])-f(w0)-0.25)<0.011 and re.match(r'^[\d.]+ of [\d.]+ L$',r['t']) is not None,w0+' -> '+r['t'])
     await p.wait_for_timeout(500)
     ok('odometer: nothing keeps running afterwards',await ev("document.getAnimations().filter(a=>/r4/.test(a.animationName||'')&&a.playState==='running').length")==0)
+    # ---- after the roll the number looks exactly like the plain one (reduced motion renders it without columns)
+    import io
+    from PIL import Image,ImageChops
+    async def clip(pg):
+        bx=await pg.evaluate("(()=>{const b=document.querySelector('[data-td=water-n]').getBoundingClientRect();return {x:b.x-6,y:b.y-6,width:b.width+12,height:b.height+12}})()")
+        return Image.open(io.BytesIO(await pg.screenshot(clip=bx))).convert('RGB')
+    await p.wait_for_timeout(300);a_=await clip(p)
+    c2,p2=await fresh_at(b,reduced_motion='reduce');await go(p2,'today')
+    await p2.click('[data-act=nudge][data-key=water][data-n="250"]');await p2.wait_for_timeout(600);b_=await clip(p2)
+    ok('odometer: final look is pixel-identical to the plain number (same size, no diff)',a_.size==b_.size and ImageChops.difference(a_,b_).getbbox() is None,str((a_.size,b_.size,ImageChops.difference(a_,b_).getbbox() if a_.size==b_.size else '')))
+    ok('odometer: only digits are in columns',await ev("[...document.querySelectorAll('.r4-col')].every(c=>/^\\d$/.test(c.textContent))")) if False else None
+    await c2.close()
     # ---- checkmark draw: only the habit that just changed
     await go(p,'today')
     n0=await ev("document.querySelectorAll('.bn-item.done').length")

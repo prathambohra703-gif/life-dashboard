@@ -122,20 +122,48 @@
     while((n=w.nextNode())){if(/\d/.test(n.nodeValue))return n}
     return null;
   }
+  /* Digits are paired token by token and right-aligned (the shorter side is padded with empty slots).
+     Only digits go in rolling columns; every other character stays plain inline text, and punctuation that sits
+     between brand-new digits fades in so nothing stray shows at the start. */
   function rollNode(tn,old,el0){
     var t=tn.nodeValue,num=function(x){return parseFloat(String(x).replace(/[^\d.]/g,''))||0};
-    var dn=num(t)<num(old),frag=document.createDocumentFragment(),buf='';
-    for(var i=0;i<t.length;i++){
-      var c=t.charAt(i),oc=old.charAt(old.length-(t.length-i));
-      if(/\d/.test(c)&&oc!==c){
-        if(buf){frag.appendChild(document.createTextNode(buf));buf=''}
+    var dn=num(t)<num(old),RX=/\d[\d.,]*/g,nt=t.match(RX)||[],ot=old.match(RX)||[],i,slots=[];
+    var pair=nt.length===ot.length;
+    var m,re=/\d[\d.,]*/g,ti=0;
+    for(i=0;i<t.length;i++)slots[i]=null;
+    while((m=re.exec(t))){
+      var tok=m[0],otk=pair?ot[ti].replace(/[^\d]/g,''):'',nd=tok.replace(/[^\d]/g,'').length,di=0;
+      for(var j=0;j<tok.length;j++){
+        if(/\d/.test(tok.charAt(j))){var oi=otk.length-(nd-di);slots[m.index+j]=oi>=0?otk.charAt(oi):'';di++}
+      }
+      ti++;
+    }
+    var frag=document.createDocumentFragment(),buf='';
+    var flush=function(){if(buf){frag.appendChild(document.createTextNode(buf));buf=''}};
+    var prevD=function(k){for(k--;k>=0;k--)if(slots[k]!==null)return slots[k];return undefined};
+    var nextD=function(k){for(k++;k<t.length;k++)if(slots[k]!==null)return slots[k];return undefined};
+    for(i=0;i<t.length;i++){
+      var c=t.charAt(i),o=slots[i];
+      if(o!==null&&o!==c){
+        flush();
         var col=document.createElement('span');col.className='r4-col r4-roll'+(dn?' r4-dn':'');
-        col.setAttribute('data-old',/\d/.test(oc||'')?oc:'');if(el0)col.style.setProperty('--r4-el','-'+el0+'ms');
+        col.setAttribute('data-old',o);if(el0)col.style.setProperty('--r4-el','-'+el0+'ms');
         var inner=document.createElement('span');inner.textContent=c;col.appendChild(inner);frag.appendChild(col);
+      }else if(o===null&&/[.,]/.test(c)&&prevD(i)===''&&nextD(i)===''){
+        flush();var f=document.createElement('span');f.className='r4-in';f.textContent=c;if(el0)f.style.setProperty('--r4-el','-'+el0+'ms');frag.appendChild(f);
       }else buf+=c;
     }
-    if(buf)frag.appendChild(document.createTextNode(buf));
+    flush();
     tn.parentNode.replaceChild(frag,tn);
+  }
+  /* when the roll ends the columns go back to plain text, so the settled number is exactly the unanimated one */
+  function unwrapLater(el,ms){
+    setTimeout(function(){
+      if(window.__r4keep)return;/* test hook: keep columns for frame-by-frame captures */
+      var c=el.querySelectorAll('.r4-col,.r4-in');
+      for(var i=0;i<c.length;i++){c[i].parentNode.replaceChild(document.createTextNode(c[i].textContent),c[i])}
+      el.normalize();
+    },ms);
   }
   function odometer(){
     var els=document.querySelectorAll(ODO),seen={};
@@ -145,8 +173,8 @@
       while(seen[key]){k++;key=base+k}seen[key]=1;
       var txt=tn.nodeValue,old=odoPrev[key];odoPrev[key]=txt;
       if(old===undefined)continue;
-      if(old!==txt){odoRecent[key]={t:Date.now(),old:old};if(!RM.matches)rollNode(tn,old)}
-      else if(odoRecent[key]&&Date.now()-odoRecent[key].t<240&&!RM.matches)rollNode(tn,odoRecent[key].old,Date.now()-odoRecent[key].t);
+      if(old!==txt){odoRecent[key]={t:Date.now(),old:old};if(!RM.matches){rollNode(tn,old);unwrapLater(el,270)}}
+      else if(odoRecent[key]&&Date.now()-odoRecent[key].t<240&&!RM.matches){var ee=Date.now()-odoRecent[key].t;rollNode(tn,odoRecent[key].old,ee);unwrapLater(el,270-ee)}
     }
   }
 
