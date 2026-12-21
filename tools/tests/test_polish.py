@@ -68,6 +68,10 @@ async def main():
     await ev("toast('One');toast('Two');toast('Three');toast('Four')");await p.wait_for_timeout(150)
     r=await ev("""(()=>{const all=[...document.querySelectorAll('.toast')].filter(e=>!e.hidden&&!e.classList.contains('r4-gone'));return {n:all.length,old:document.querySelectorAll('.toast.r4-old:not(.r4-gone)').length,top:document.getElementById('toast').textContent}})()""")
     ok('toast stack: newest on top, at most 3 visible',r['n']==3 and r['old']==2 and r['top'].startswith('Four'),str(r))
+    r=await ev("""(()=>{const R=e=>e&&!e.hidden?e.getBoundingClientRect():null,hit=(a,b)=>a&&b&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      const f=R(document.getElementById('fab')),m=R(document.getElementById('vmic')),d=R(document.querySelector('nav.tabs'));
+      return [...document.querySelectorAll('.toast')].filter(e=>!e.hidden).map(e=>{const t=e.getBoundingClientRect();return [hit(t,f),hit(t,m),hit(t,d)]}).flat().some(Boolean)})()""")
+    ok('toast stack does not overlap the Log, mic buttons or tab bar at 390',r is False,str(r))
     ok('toast stack: older ones are scaled and offset',await ev("(()=>{const o=document.querySelector('.toast.r4-old');return !!o&&getComputedStyle(o).transform!=='none'&&parseFloat(getComputedStyle(o).opacity)<1})()"))
     await p.wait_for_timeout(2600)
     ok('toast stack clears itself',await ev("document.querySelectorAll('.toast.r4-old:not(.r4-gone)').length")==0)

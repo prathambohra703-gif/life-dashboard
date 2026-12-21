@@ -534,12 +534,14 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
 @keyframes r4swap{from{opacity:0;filter:blur(4px);transform:scale(.7)}to{opacity:1;filter:blur(0);transform:scale(1)}}
 
 /* 10. delete collapse and toast stack */
-.r4-out{overflow:hidden;pointer-events:none;animation:r4out .2s ease-out forwards}
-@keyframes r4out{from{opacity:1;max-height:var(--r4-h,64px)}to{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
+.r4-out{overflow:hidden;min-height:0;pointer-events:none;animation:r4out .2s ease-out forwards}
+@keyframes r4out{from{opacity:1;max-height:var(--r4-h,64px)}to{opacity:0;max-height:0;min-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
 .toast.r4-old{transform:translateX(-50%) translateY(calc(var(--n,1)*-10px)) scale(calc(1 - var(--n,1)*.05));opacity:calc(1 - var(--n,1)*.25);z-index:calc(59 - var(--n,1));transition:transform .2s var(--ease),opacity .2s var(--ease)}
 .toast.r4-old.r4-gone{opacity:0}
 @media (min-width:860px){.toast.r4-old{transform:translateX(-50%) translateY(calc(var(--n,1)*-10px)) scale(calc(1 - var(--n,1)*.05))}}
 
+/* toasts sit above the Log and mic buttons on phone (fab: bottom 84px, 48px tall) */
+@media (max-width:859px){.toast{bottom:calc(144px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){
   .r4-col.r4-roll>span,.r4-col.r4-roll::before,.r4-draw svg path,.r4-draw .bn-ico path,.r4-swap svg,.r4-swap .hi,.r4-swap:not(:has(svg)),.r4-out,.toast.r4-old{animation:none!important;transition:none!important}
   .r4-out{display:none}
