@@ -448,8 +448,8 @@
     const p=Math.round(tot.p),f=clamp(tot.p/T.protein,0,1),pace=proteinPace(d,tot.p,T,cfg),left=Math.max(0,Math.round(T.protein-tot.p));
     const tip=left===0?'Target reached for today':left+' g to go'+(pace?' · '+(pace==='on pace'?'on pace':pace+' pace'):'');
     return '<section class="card bn-card bn-prot" data-bn="protein" aria-labelledby="bn-h-prot">'+bnEye('prot','Protein','bn-h-prot')+
-      '<div class="bn-pbody">'+bnRing(f,'big','<span>'+p+'</span><span class="bn-small">of '+T.protein+' g</span>','Protein '+p+' of '+T.protein+' grams')+
-      '<div class="bn-pct"><div class="bn-big">'+Math.round(f*100)+'<span>%</span></div><div class="bn-small">of today’s target</div></div></div>'+
+      '<div class="bn-pbody">'+bnRing(f,'big','<span data-td="prot-n">'+p+'</span><span class="bn-small">of '+T.protein+' g</span>','Protein '+p+' of '+T.protein+' grams')+
+      '<div class="bn-pct"><div class="bn-big" data-td="prot-pct">'+Math.round(f*100)+'<span>%</span></div><div class="bn-small">of today’s target</div></div></div>'+
       '<div class="bn-tip" data-td="prot-tip">'+esc(tip)+'</div>'+
       '<div class="bn-btns"><button class="btn pri" data-act="prot" data-g="20">+20 g</button><button class="btn" data-act="tab" data-v="fuel">Log meal</button></div></section>';
   }
@@ -483,7 +483,7 @@
       return '<div class="bn-row2">'+(act?'<button type="button" class="'+cls+'" '+act+'>'+body+'</button>':'<div class="'+cls+' static">'+body+'</div>')+more+'</div>';
     };
     return '<section class="card bn-card bn-close" data-bn="close" aria-labelledby="bn-h-close">'+bnEye('check','Close the day','bn-h-close')+
-      '<div class="bn-cprog"><div class="bn-ctop"><strong data-td="close-n">'+H.done+' of '+H.total+' done</strong><span class="bn-small">'+pct+'%</span></div><div class="bn-bar" role="img" aria-label="'+pct+' percent of today’s items done"><i style="width:'+pct+'%"></i></div></div>'+
+      '<div class="bn-cprog"><div class="bn-ctop"><strong data-td="close-n">'+H.done+' of '+H.total+' done</strong><span class="bn-small" data-td="close-pct">'+pct+'%</span></div><div class="bn-bar" role="img" aria-label="'+pct+' percent of today’s items done"><i style="width:'+pct+'%"></i></div></div>'+
       '<div class="bn-list">'+items.slice(0,show).map(row).join('')+'</div>'+
       (items.length>7?'<button type="button" class="bn-moreb" data-bn="more" aria-expanded="'+all+'">'+(all?'Show fewer':'+'+(items.length-7)+' more')+'</button>':'')+'</section>';
   }

@@ -512,38 +512,36 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--r4-l,0px),#000 calc(100% - var(--r4-r,0px)),transparent 100%);
   mask-image:linear-gradient(90deg,transparent 0,#000 var(--r4-l,0px),#000 calc(100% - var(--r4-r,0px)),transparent 100%)}
 
-/* 7. odometer */
-.r4-odo{display:inline-flex;vertical-align:baseline;overflow:hidden;height:1.1em;line-height:1.1;margin-block:-.05em}
-.r4-odo>.r4-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.r4-col{display:inline-block;height:1.1em;overflow:hidden;position:relative}
-.r4-col>span{display:block;height:1.1em;transition:none}
-.r4-col.r4-roll>span{animation:r4roll .25s cubic-bezier(.2,.8,.2,1) both}
-.r4-col.r4-roll.r4-dn>span{animation-name:r4rolld}
-@keyframes r4roll{from{transform:translateY(1.1em)}to{transform:translateY(0)}}
-@keyframes r4rolld{from{transform:translateY(-1.1em)}to{transform:translateY(0)}}
+/* 7. odometer: only the changed digit is wrapped; the old digit slides out via ::before. textContent stays the real value. */
+.r4-col{display:inline-block;position:relative;overflow:hidden;vertical-align:bottom;height:1.1em;line-height:1.1}
+.r4-col::before{content:attr(data-old);position:absolute;left:0;top:0;line-height:inherit}
+.r4-col>span{display:block}
+.r4-col.r4-roll>span{animation:r4roll .25s cubic-bezier(.2,.8,.2,1) var(--r4-el,0ms) both}
+.r4-col.r4-roll::before{animation:r4rollout .25s cubic-bezier(.2,.8,.2,1) var(--r4-el,0ms) both}
+.r4-col.r4-dn>span{animation-name:r4rolld}.r4-col.r4-dn::before{animation-name:r4rolloutd}
+@keyframes r4roll{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes r4rolld{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+@keyframes r4rollout{from{transform:translateY(0)}to{transform:translateY(-100%)}}
+@keyframes r4rolloutd{from{transform:translateY(0)}to{transform:translateY(100%)}}
 
 /* 8. checkmark draw */
-.r4-draw svg path,.r4-draw .bn-ico path{stroke-dasharray:30;stroke-dashoffset:30;animation:r4draw .22s ease-out forwards}
+.r4-draw svg path,.r4-draw .bn-ico path{stroke-dasharray:30;stroke-dashoffset:30;animation:r4draw .22s ease-out var(--r4-el,0ms) forwards}
 @keyframes r4draw{to{stroke-dashoffset:0}}
 
-/* 9. blurred icon swaps */
-.r4-swap svg,.r4-swap .hi,.r4-swap>.r4-sw{animation:r4swap .18s ease-out both}
+/* 9. blurred icon swaps; text-only buttons (dictate mic) swap the whole glyph */
+.r4-swap:not(:has(svg)){animation:r4swap .18s ease-out both}
+.r4-swap svg,.r4-swap .hi{animation:r4swap .18s ease-out var(--r4-el,0ms) both}
 @keyframes r4swap{from{opacity:0;filter:blur(4px);transform:scale(.7)}to{opacity:1;filter:blur(0);transform:scale(1)}}
 
 /* 10. delete collapse and toast stack */
 .r4-out{overflow:hidden;pointer-events:none;animation:r4out .2s ease-out forwards}
 @keyframes r4out{from{opacity:1;max-height:var(--r4-h,64px)}to{opacity:0;max-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0;border-width:0}}
-#r4-toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:60;width:max-content;max-width:calc(100vw - 32px);display:grid;justify-items:center;pointer-events:none}
-@media (min-width:860px){#r4-toasts{bottom:28px}}
-#r4-toasts>.toast{grid-area:1/1;position:static;transform:translate(0,0) scale(1);bottom:auto;left:auto;pointer-events:auto;transition:transform .2s var(--ease),opacity .2s var(--ease);animation:r4tin .2s var(--ease) both;will-change:transform}
-#r4-toasts>.toast.r4-t1{transform:translate(0,-10px) scale(.95);opacity:.8}
-#r4-toasts>.toast.r4-t2{transform:translate(0,-20px) scale(.9);opacity:.55}
-#r4-toasts>.toast.r4-gone{opacity:0;transform:translate(0,8px) scale(.95)}
-@keyframes r4tin{from{opacity:0;transform:translate(0,10px) scale(.96)}}
-#toast.r4-hide{display:none!important}
+.toast.r4-old{transform:translateX(-50%) translateY(calc(var(--n,1)*-10px)) scale(calc(1 - var(--n,1)*.05));opacity:calc(1 - var(--n,1)*.25);z-index:calc(59 - var(--n,1));transition:transform .2s var(--ease),opacity .2s var(--ease)}
+.toast.r4-old.r4-gone{opacity:0}
+@media (min-width:860px){.toast.r4-old{transform:translateX(-50%) translateY(calc(var(--n,1)*-10px)) scale(calc(1 - var(--n,1)*.05))}}
 
 @media (prefers-reduced-motion:reduce){
-  .r4-col.r4-roll>span,.r4-draw svg path,.r4-draw .bn-ico path,.r4-swap svg,.r4-swap .hi,.r4-swap>.r4-sw,.r4-out,#r4-toasts>.toast{animation:none!important;transition:none!important}
+  .r4-col.r4-roll>span,.r4-col.r4-roll::before,.r4-draw svg path,.r4-draw .bn-ico path,.r4-swap svg,.r4-swap .hi,.r4-swap:not(:has(svg)),.r4-out,.toast.r4-old{animation:none!important;transition:none!important}
   .r4-out{display:none}
   .r4-draw svg path,.r4-draw .bn-ico path{stroke-dashoffset:0}
 }
