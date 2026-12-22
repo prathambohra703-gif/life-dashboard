@@ -215,15 +215,15 @@
       head='No paper for '+esc(dl(v));
       if(nw)btn='<button class="btn" data-pp="open" data-d="'+nw.id.slice(6)+'">Open latest</button>';
     }
-    return '<section class="card quiet pp-card" data-pp="card"><div class="pp-cm">'+(isSun(cur)?'The Sunday Brief':'The Daily Brief')+'</div><div class="lbl">'+esc(sub)+'</div>'+kick+'<div class="pp-h">'+head+'</div>'+(btn?'<div class="row">'+btn+'</div>':'')+'</section>';
+    return '<section class="card bn-card quiet pp-card" data-pp="card"><div class="pp-cm">'+(isSun(cur)?'The Sunday Brief':'The Daily Brief')+'</div><div class="lbl">'+esc(sub)+'</div>'+kick+'<div class="pp-h">'+head+'</div>'+(btn?'<div class="row">'+btn+'</div>':'')+'</section>';
   }
   const _v=vToday;
   vToday=function(){
     const h=_v.apply(this,arguments);
-    let c='';try{c='<div class="grid" style="margin-top:14px">'+card()+'</div>'}catch(e){return h}
+    let c='';try{c=card()}catch(e){return h}
     const k=h.indexOf('<!--td:paper-->');
-    if(k<0)return h+c;
-    return h.slice(0,k)+(dayPeriod()==='night'&&!(typeof state!=='undefined'&&state&&state.date&&state.date!==todayStr())?'':c)+h.slice(k+15);
+    if(k<0)return h+'<div class="grid" style="margin-top:14px">'+c+'</div>';
+    return h.slice(0,k)+'<div class="bn-span bn-paper">'+c+'</div>'+h.slice(k+15);
   };
 
   /* ---------- live data for the paper ---------- */
