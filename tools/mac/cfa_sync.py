@@ -74,9 +74,9 @@ def scan(vault, include):
         if not os.path.isdir(root):
             raise RuntimeError('folder not found in vault: %s' % os.path.relpath(root, vault))
         for folder, dirs, files in os.walk(root, onerror=fail_walk):
-            dirs[:] = sorted(d for d in dirs if not d.startswith('.') and d not in ('templates', 'Templates'))
+            dirs[:] = sorted(d for d in dirs if not d.startswith(('.', '_')) and d not in ('templates', 'Templates'))
             for name in sorted(files):
-                if name.startswith('.') or not name.endswith('.md'):
+                if name.startswith(('.', '_')) or not name.endswith('.md'):
                     continue
                 full = os.path.join(folder, name)
                 path = os.path.relpath(full, vault).replace(os.sep, '/')

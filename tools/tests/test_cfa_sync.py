@@ -88,7 +88,7 @@ class SyncTest(unittest.TestCase):
         self.note(p, md, 1700000000123000000)
         self.note('NOTES/heading.md', 'intro\n\n```\n# not this\n```\n# The heading\n')
         self.note('NOTES/plain name.md', 'no heading here\n')
-        for hidden in ('.obsidian/x.md', '.trash/y.md', 'NOTES/.hidden.md', 'templates/t.md', 'NOTES/Templates/u.md', 'NOTES/a.txt'):
+        for hidden in ('.obsidian/x.md', '.trash/y.md', 'NOTES/.hidden.md', 'templates/t.md', 'NOTES/Templates/u.md', 'NOTES/_backups/BOOK 1/a.md', 'NOTES/_old.md', 'NOTES/a.txt'):
             self.note(hidden, 'skip me')
         self.assertEqual(self.run_sync(), 0, self.out)
         got = self.puts()
