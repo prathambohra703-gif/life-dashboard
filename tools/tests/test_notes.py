@@ -3,6 +3,7 @@ import sys,os,json,asyncio
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _h import *
 import _h
+SHOTS=os.environ.get('SHOTS',os.path.join(os.path.dirname(_h.TOOLS),'screenshots'));os.makedirs(SHOTS,exist_ok=True)
 
 async def fresh_at(b,iso='2027-02-10T10:00:00+05:30',w=390,h=844):
     c=await b.new_context(viewport={'width':w,'height':h},timezone_id='Asia/Kolkata')
@@ -52,8 +53,110 @@ LD.write('notes',s+'|Lectures/2027-02-01 Sample intro.md',{course:s,path:'Lectur
 LD.write('notes',s+'|Modules/1 Sample Takeover module.md',{course:s,path:'Modules/1 Sample Takeover module.md',title:'Sample Takeover module',kind:'module',md:%s,updatedAt:1});
 return c})()""" % (json.dumps(LEC),json.dumps(MOD))
 
+CFA_R10=r"""---
+tags: [sample]
+---
+# BOOK 1 - Reading 10
+
+Inline $x^2$ here, a display block:
+
+$$\frac{a}{b}$$
+
+$$
+\sum_{i=1}^{n} w_i r_i
+$$
+
+It costs $5 and $10 today, or \$7 flat.
+
+| Measure | Formula |
+|---|---|
+| Spread | $|x| + 1$ |
+
+> [!question]- What is duration?
+> Price sensitivity, $D$.
+>
+> | A | B |
+> |---|---|
+> | 1 | 2 |
+
+> [!question]+ Already open
+> yes
+
+> [!note]
+> A plain note callout.
+
+> [!tip]- <img src=x onerror="window.__pwn=3">
+> <script>window.__pwn=4</script>
+
+$<script>window.__pwn=5</script>$ and [link](http://example.com/$y$)
+
+See [[BOOK 1 - Reading 2]], [[NOTES/BOOK 2/BOOK 2 - Reading 1#Intro|book two]], ![[chart.png]] and [[Missing note]].
+"""
+CFA_SEED="""(()=>{const w=(p,md)=>LD.write('notes','CFA|'+p,{course:'CFA',path:p,title:p.split('/').pop().slice(0,-3),kind:'cfa',md:md,updatedAt:1});
+w('NOTES/BOOK 2/BOOK 2 - Reading 1.md','Second book sample text.');
+w('NOTES/BOOK 1/BOOK 1 - Reading 10.md',%s);
+w('NOTES/BOOK 1/BOOK 1 - Reading 2.md','Reading two sample text, yield curves.');
+})()""" % json.dumps(CFA_R10)
+
+async def cfa(b):
+    c,p=await fresh_at(b);ev=p.evaluate
+    req=[];p.on('request',lambda r:req.append(r.url))
+    await ev(SEED);await ev(CFA_SEED);await p.wait_for_timeout(300)
+    await ev("state.view='study';state.studyView='notes';render()");await p.wait_for_timeout(400)
+    chips=await ev("[...document.querySelectorAll('[data-act=ntcourse]')].map(b=>b.textContent)")
+    law=await ev("Object.keys(COURSES).map(k=>cshort(k))")
+    ok('cfa: chip after the unchanged course chips, nothing Unsorted',chips==law+['CFA'],chips)
+    ok('cfa: KaTeX not loaded before a maths note is opened',not any('katex' in u for u in req))
+    await p.click('[data-act=ntcourse][data-v=_cfa]');await p.wait_for_timeout(300)
+    cards=await ev("[...document.querySelectorAll('#nt-body .card')].map(c=>[c.querySelector('h2').firstChild.textContent,[...c.querySelectorAll('.nt-row b')].map(x=>x.textContent)])")
+    ok('cfa: grouped by book, Reading 2 before Reading 10',cards==[['Book 1',['BOOK 1 - Reading 2','BOOK 1 - Reading 10']],['Book 2',['BOOK 2 - Reading 1']]],cards)
+    ok('cfa: header says notes in CFA',await ev("/3 notes in CFA, read-only\\./.test(document.getElementById('app').textContent)"))
+    await p.screenshot(path=SHOTS+'/notes-cfa-list-390.png')
+    await p.fill('#nt-q','yield');await p.wait_for_timeout(200)
+    ok('cfa: search finds body text',await ev("(()=>{const r=[...document.querySelectorAll('#nt-body .nt-row b')];return r.length===1&&r[0].textContent==='BOOK 1 - Reading 2'})()"))
+    await p.fill('#nt-q','');await p.wait_for_timeout(200)
+    await p.click('#nt-body .nt-row >> text=BOOK 1 - Reading 10')
+    await p.wait_for_function("!!window.katex&&!document.querySelector('code.nt-tex')");await p.wait_for_timeout(500)
+    ok('cfa: inline and display maths render',await ev("(()=>{const m=document.querySelector('.nt-md');const a=[...m.querySelectorAll('annotation')].map(x=>x.textContent);return a.includes('x^2')&&a.includes('\\\\frac{a}{b}')&&a.some(x=>/sum_/.test(x))&&m.querySelectorAll('.nt-math-d .katex-display').length===2})()"))
+    ok('cfa: dollar amounts stay text',await ev("/It costs \\$5 and \\$10 today, or \\$7 flat\\./.test(document.querySelector('.nt-md').textContent)"))
+    ok('cfa: table renders with maths containing a pipe',await ev("(()=>{const t=document.querySelector('.nt-md table');const r=t.querySelectorAll('tbody td');return r.length===2&&!!r[1].querySelector('.katex')})()"))
+    ok('cfa: question- callout closed, with its table inside',await ev("(()=>{const d=document.querySelector('.nt-md details.nt-co-question');return !d.open&&d.querySelector('summary').textContent==='What is duration?'&&!!d.querySelector('table')&&!!d.querySelector('.katex')})()"))
+    ok('cfa: + callout open, note callout not collapsible',await ev("(()=>{const m=document.querySelector('.nt-md'),n=m.querySelector('div.nt-co-note');return m.querySelectorAll('details.nt-co-question')[1].open&&!!n&&n.querySelector('.nt-co-t').textContent==='Note'&&!n.querySelector('summary')})()"))
+    await p.click('.nt-md details.nt-co-question summary')
+    ok('cfa: tap opens the callout',await ev("document.querySelector('.nt-md details.nt-co-question').open"))
+    await ev("render()");await p.wait_for_timeout(200)
+    ok('cfa: an opened callout stays open after a re-render',await ev("document.querySelector('.nt-md details.nt-co-question').open"))
+    ok('cfa: script, img and maths source are inert',await ev("!document.querySelector('.nt-md script')&&!document.querySelector('.nt-md img')&&window.__pwn===undefined") and not p.dialogs)
+    ok('cfa: link address containing dollars is left alone',await ev("document.querySelector('.nt-md a[target=_blank]').getAttribute('href')==='http://example.com/$y$'"))
+    ok('cfa: wikilinks link when the note exists, else plain text',await ev("(()=>{const m=document.querySelector('.nt-md'),a=[...m.querySelectorAll('a.nt-wl')].map(x=>x.textContent);return a.join()==='BOOK 1 - Reading 2,book two'&&/chart\\.png/.test(m.textContent)&&!/!chart/.test(m.textContent)&&/Missing note/.test(m.textContent)})()"))
+    ok('cfa: Open in Obsidian address',await ev("document.getElementById('nt-obsidian').getAttribute('href')")=='obsidian://open?vault=CFA&file=NOTES%2FBOOK%201%2FBOOK%201%20-%20Reading%2010')
+    ok('cfa: no Finder line, no colour legend',await ev("!document.querySelector('.nt-leg')&&!/Find it in Finder/.test(document.getElementById('nt-reader').textContent)"))
+    ok('cfa: no overflow at 390 px',await ev("document.documentElement.scrollWidth<=window.innerWidth"))
+    await (await p.query_selector('#nt-reader')).screenshot(path=SHOTS+'/notes-cfa-reader-390.png')
+    await p.click('.nt-md a.nt-wl');await p.wait_for_timeout(300)
+    ok('cfa: wikilink opens the note',await ev("document.querySelector('#nt-reader h2').textContent==='BOOK 1 - Reading 2'"))
+    # search overlay opens the note itself
+    await ev("state.nOpen=null;state.nCourse=Object.keys(COURSES)[0];state.view='today';render()");await p.wait_for_timeout(300)
+    await p.click('#srch-btn');await p.keyboard.type('yield curves');await p.wait_for_timeout(500);await p.keyboard.press('Enter');await p.wait_for_timeout(500)
+    ok('cfa: global search result opens the note',await ev("(document.querySelector('#nt-reader h2')||{}).textContent==='BOOK 1 - Reading 2'"))
+    # law note unchanged
+    await ev("state.nOpen=null;state.nCourse=Object.keys(COURSES)[0];state.view='study';render()");await p.wait_for_timeout(300)
+    await p.click('#nt-body .nt-row >> text=Sample takeover triggers');await p.wait_for_timeout(300)
+    ok('cfa: law reader still has Finder line and legend',await ev("/Find it in Finder/.test(document.getElementById('nt-reader').textContent)&&!!document.querySelector('.nt-leg')&&!document.getElementById('nt-obsidian')"))
+    await p.screenshot(path=SHOTS+'/notes-law-390.png')
+    ok('cfa: no page errors',not p.errs,p.errs)
+    await c.close()
+    c,p=await fresh_at(b,w=1366,h=900);ev=p.evaluate
+    await ev(CFA_SEED);await ev("state.view='study';state.studyView='notes';state.nOpen='CFA|NOTES/BOOK 1/BOOK 1 - Reading 10.md';render()")
+    await p.wait_for_function("!!window.katex&&!document.querySelector('code.nt-tex')");await p.wait_for_timeout(700)
+    await p.click('.nt-md details.nt-co-question summary');await p.wait_for_timeout(300)
+    ok('cfa: desktop reader has no overflow',await ev("document.documentElement.scrollWidth<=window.innerWidth"))
+    await p.screenshot(path=SHOTS+'/notes-cfa-reader-1366.png',full_page=True)
+    await c.close()
+
 async def main():
     b=await _h.launch()
+    await cfa(b)
     c,p=await fresh_at(b);ev=p.evaluate
     cid=await ev(SEED);await p.wait_for_timeout(300)
     await ev("state.view='study';state.studyView='notes';render()");await p.wait_for_timeout(400)

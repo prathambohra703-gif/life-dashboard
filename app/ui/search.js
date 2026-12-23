@@ -103,6 +103,8 @@
       if(!r||typeof r.md!=='string')return;
       var base=String(r.path||'').split('/').pop().replace(/\.md$/i,''),m=/^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(base),title=plain(r.title)||(m?m[2]:base);
       var o={g:'notes',t:title,s:[m?dShort(m[1]):'',plain(r.course),'Study note'].filter(Boolean).join(' · '),x:plain(r.course)+' '+r.md,d:m?m[1]:'',ts:+r.updatedAt||0,go:{view:'study',sv:'notes'}};
+      /* a CFA note result opens that note */
+      if(r.kind==='cfa'||String(r.course||'').toLowerCase().replace(/[^a-z0-9]/g,'')==='cfa')o.go.nk=String(r.course||'')+'|'+r.path;
       add(out,o);o.snip=r.md;
     })}}catch(e){}
     /* career records */
@@ -346,6 +348,7 @@
     if(g.sv){state.studyView=g.sv;try{localStorage.setItem('ld_studyview',g.sv)}catch(e){}}
     if(g.lv){state.lifeView=g.lv;try{localStorage.setItem('ld.lifeView',g.lv)}catch(e){}}
     if(g.pv)state.progView=g.pv;
+    if(g.nk){state.nCourse='_cfa';state.nOpen=g.nk;state.nQ=''}
     if(g.lib)state.libOpen=true;
     if(g.th||g.thv){state.th=state.th||{};state.th.view=g.thv||'book';if(g.th&&g.date)state.th.date=g.date}
     if(g.date&&isDate(g.date)&&g.date<=addDays(todayStr(),1))state.date=g.date;
