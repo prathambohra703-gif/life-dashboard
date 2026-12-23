@@ -216,6 +216,8 @@ h=hashlib.sha1(s.encode())
 for f in ['extra.js','store.js','reminders-core.js','theme.css']+have+css: h.update(open('./app/'+f,'rb').read())
 sw,n1=re.subn(r"^const V='[^']*';$","const V='ld-v2-"+h.hexdigest()[:8]+"';",sw,flags=re.M)
 vend=sorted('vendor/'+f for f in os.listdir('./app/vendor') if f.endswith('.js')) if os.path.isdir('./app/vendor') else []
+if os.path.isdir('./app/vendor/katex'):  # maths in notes: cached too, so it renders offline
+    vend+=['vendor/katex/katex.min.js','vendor/katex/katex.min.css']+sorted('vendor/katex/fonts/'+f for f in os.listdir('./app/vendor/katex/fonts') if f.endswith('.woff2'))
 sw,n2=re.subn(r"^const OPT=\[.*\];$","const OPT="+repr(have+css+vend+imgs).replace(' ','')+";",sw,flags=re.M)
 assert n1==1 and n2==1,'sw.js markers missing'
 open('./app/sw.js','w',encoding='utf8').write(sw)

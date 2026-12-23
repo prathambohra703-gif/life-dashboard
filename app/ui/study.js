@@ -33,6 +33,13 @@
     '.nt-md code{font-size:13px;background:var(--tint);padding:1px 5px;border-radius:5px}.nt-md pre{overflow-x:auto;max-width:100%;background:var(--tint);padding:var(--s3);border-radius:10px;margin:0 0 var(--s3)}.nt-md pre code{background:none;padding:0}'+
     '.nt-tw{overflow-x:auto;max-width:100%;margin:0 0 var(--s3);-webkit-overflow-scrolling:touch}.nt-tw table{border-collapse:collapse;font-size:14px;min-width:100%}.nt-tw th,.nt-tw td{border:1px solid var(--hair);padding:6px 10px;text-align:left;vertical-align:top;min-width:90px}.nt-tw th{background:var(--tint)}'+
     '.nt-md a{color:var(--accent2)}.nt-md a.nt-wl{text-decoration:underline;text-underline-offset:3px}.nt-md hr{border:0;border-top:1px solid var(--hair);margin:var(--s4) 0}'+
+    '.nt-math-d{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;margin:0 0 var(--s3);padding:2px 0}.nt-math-d .katex-display{margin:0}code.nt-math-d{white-space:pre-wrap}'+
+    '.nt-co{--co:#7ea8d8;margin:0 0 var(--s3);padding:var(--s2) var(--s3);border-left:3px solid var(--co);border-radius:10px;background:var(--tint);min-width:0}'+
+    '.nt-co-t{color:var(--co);font-weight:700}div.nt-co>.nt-co-t{margin-bottom:var(--s2)}summary.nt-co-t{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:var(--s2);list-style:none}summary.nt-co-t::-webkit-details-marker{display:none}'+
+    'summary.nt-co-t:after{content:"+";margin-left:auto;font-size:20px}.nt-co[open]>summary.nt-co-t:after{content:"\\2212"}.nt-co-b>:last-child{margin-bottom:0}'+
+    '.nt-co-tip,.nt-co-success,.nt-co-check,.nt-co-done{--co:var(--good)}.nt-co-question,.nt-co-help,.nt-co-faq{--co:var(--warn)}.nt-co-warning,.nt-co-caution,.nt-co-attention{--co:#e0955a}'+
+    '.nt-co-failure,.nt-co-danger,.nt-co-error,.nt-co-bug{--co:var(--bad)}.nt-co-example{--co:#b49ae0}.nt-co-quote,.nt-co-cite{--co:var(--mute)}'+
+    '.nt-obs{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin:var(--s2) 0 var(--s3)}.nt-obs a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}.nt-obs span{font-size:13px;color:var(--mute)}'+
     '.st-pad{margin-top:var(--s4)}@media(min-width:860px){.st-pad{margin-top:var(--s5)}}'+
     '.st-pad>.card{margin-top:0}.st-stack>.card{margin:0}';
   css.textContent+=
@@ -81,7 +88,7 @@
     chips.push('CFA: '+(cd>0?cd+' days to exam':cd===0?'exam today':'exam passed'));
     var sub='Planned today: '+planned+' min · done '+done+' min';
     if(state.studyView==='revise'){var rc=rvCourse(),rt=rvData(rc).topics;sub=rt.filter(function(x){return x.done}).length+' of '+rt.length+' topics revised for '+(COURSES[rc]||rc)}
-    if(state.studyView==='notes'){var nm=nMine();sub=nm.length+' note'+(nm.length===1?'':'s')+' in this course, read-only. The Scribe sends them after saving on your Mac.'}
+    if(state.studyView==='notes'){var nm=nMine();sub=nm.length&&nm[0].cid==='_cfa'?nm.length+' note'+(nm.length===1?'':'s')+' in CFA, read-only.':nm.length+' note'+(nm.length===1?'':'s')+' in this course, read-only. The Scribe sends them after saving on your Mac.'}
     return secHero({scene:'study',eyebrow:'Study · '+semName(),
       title:a?a.t:'No deadlines set',
       number:a?(n===0?'Today':String(n)):'',unit:a&&n>0?(n===1?'day':'days'):'',
@@ -431,7 +438,7 @@
 
   /* ===== Notes: the Scribe's notes, read-only, with a small safe Markdown renderer ===== */
   var NLEG=[['Lecture slides','','plain text'],['Lecture recording','#3b82f6'],['Law text: Acts, cases, readings','#22a35a'],['Your handwritten notes','#a56bf0'],['Peer notes','#e8891a'],['Added by Claude','#7a808a']];
-  var NKIND=[['lecture','Lectures/'],['module','Modules/'],['week','Weeks/'],['revision','Revision/'],['practice','Practice/'],['todo','To do']];
+  var NKIND=[['lecture','Lectures/'],['module','Modules/'],['week','Weeks/'],['revision','Revision/'],['practice','Practice/'],['todo','To do'],['cfa','CFA/']];
   var nz=function(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'')};
   function nCourseOf(name){
     var n=nz(name);if(!n)return '';var ids=Object.keys(COURSES),i,k,c;
@@ -454,29 +461,67 @@
       var m=/^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(g.base);g.date=m?m[1]:'';
       if(!g.title)g.title=m?m[2]:g.base;
       if(!NKIND.some(function(x){return x[0]===g.kind})){var p=g.path;g.kind=/^lectures\//i.test(p)?'lecture':/^modules\//i.test(p)?'module':/^weeks\//i.test(p)?'week':/^revision\//i.test(p)?'revision':/^practice\//i.test(p)?'practice':/^to do/i.test(g.base)?'todo':'module'}
+      if(nz(g.course)==='cfa'||g.kind==='cfa'){
+        g.cid='_cfa';g.kind='cfa';
+        var bk=/(?:^|\/)book[\s_-]*(\d+)(?=\/|$)/i.exec(g.path),rd=/reading[\s_-]*(\d+)/i.exec(g.base)||/reading[\s_-]*(\d+)/i.exec(g.title);
+        g.book=bk?+bk[1]:0;g.reading=rd?+rd[1]:9999;
+      }
       return g;
     });
   }
   function nNum(g){var m=/^(\d+)/.exec(g.base);return m?+m[1]:9999}
   function nSort(a,b){return nNum(a)-nNum(b)||(a.base<b.base?-1:a.base>b.base?1:0)}
+  function cfaSort(a,b){return (a.book||1e9)-(b.book||1e9)||a.reading-b.reading||a.title.localeCompare(b.title,undefined,{numeric:true})}
+
+  /* ---- Maths: KaTeX is vendored and loaded only when a note with maths is opened; until then the source shows. ---- */
+  var nTexState=0;
+  function texHtml(src,disp){return window.katex.renderToString(src,{throwOnError:false,displayMode:disp,trust:false,strict:'ignore',errorColor:'#e58b80',output:'htmlAndMathml'})}
+  function mathHtml(src,disp){
+    var cls='nt-math'+(disp?' nt-math-d':'');
+    if(window.katex)return '<span class="'+cls+'">'+texHtml(src,disp)+'</span>';
+    setTimeout(texLoad,0);
+    return '<code class="nt-tex'+(disp?' nt-math-d':'')+'">'+esc(src)+'</code>';
+  }
+  function texUpgrade(){
+    if(!window.katex)return;
+    [].forEach.call(document.querySelectorAll('code.nt-tex'),function(el){
+      var disp=el.classList.contains('nt-math-d'),n=document.createElement('span');n.className='nt-math'+(disp?' nt-math-d':'');
+      n.innerHTML=texHtml(el.textContent,disp);el.parentNode.replaceChild(n,el);
+    });
+  }
+  function texLoad(){
+    if(window.katex){texUpgrade();return}
+    if(nTexState)return;nTexState=1;
+    var l=document.createElement('link');l.rel='stylesheet';l.href='vendor/katex/katex.min.css';document.head.appendChild(l);
+    var j=document.createElement('script');j.src='vendor/katex/katex.min.js';
+    j.onload=texUpgrade;j.onerror=function(){nTexState=0;j.remove();l.remove()};
+    document.head.appendChild(j);
+  }
+  /* inline maths, Pandoc rules: no space inside the dollars, no digit after the closing one, so "$5 and $10" stays text */
+  var RE_IMATH=/(\\\$)|\$\$(?!\s*\$)((?:\\[\s\S]|[^$\\])+?)\$\$|(?<!\$)\$(?![\s$])((?:\\[\s\S]|[^$\\])+?)(?<!\s)\$(?!\d)/g;
 
   /* ---- Markdown to safe HTML. Every character of text goes through esc(); the only tags ever produced are the ones named here. ---- */
   function mdInline(s,ctx){
-    s=String(s).replace(/[\u0001\u0002]/g,'');
-    var ph=[],depth=0,hold=function(h){ph.push(h);return '\u0001'+(ph.length-1)+'\u0002'};
-    s=s.replace(/`([^`\n]+)`/g,function(_,c){return hold('<code>'+esc(c)+'</code>')});
+    s=String(s).replace(/[\u0001-\u0004]/g,'');
+    var ph=[],raw=[],depth=0,hold=function(h,r){ph.push(h);raw.push(r);return '\u0001'+(ph.length-1)+'\u0002'};
+    /* link targets need the source text back, never rendered HTML */
+    var unhold=function(x){return x.replace(/\u0001(\d+)\u0002/g,function(m,n){return raw[+n]!=null?unhold(raw[+n]):m})};
+    s=s.replace(/`([^`\n]+)`/g,function(m,c){return hold('<code>'+esc(c)+'</code>',m)});
+    s=s.replace(RE_IMATH,function(m,lit,disp,inl){return lit?hold('$',m):hold(mathHtml((disp||inl).trim(),!!disp),m)});
     s=s.replace(/<span style="color:\s*(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))\s*;?">|<\/span>|<br\s*\/?>/gi,function(m,hex){
       if(hex){depth++;return hold('<span style="color:'+hex.toLowerCase()+'">')}
       if(/^<br/i.test(m))return hold('<br>');
       if(depth>0){depth--;return hold('</span>')}
       return m;
     });
+    if(ctx&&ctx.cfa)s=s.replace(/!\[\[([^\[\]\n]+)\]\]/g,function(m,w){return hold(esc(unhold(w.split('|')[0].split('#')[0]).trim()),m)});
     s=s.replace(/\[\[([^\[\]\n]+)\]\]/g,function(_,w){
-      var al=w.split('|'),tg=al[0].split('#')[0].trim(),label=(al[1]||al[0].replace('#',' › ')).trim(),k=ctx&&ctx.links&&ctx.links[nz(tg)];
+      w=unhold(w);var al=w.split('|'),tg=al[0].split('#')[0].trim(),label=(al[1]||al[0].replace('#',' › ')).trim(),k=ctx&&ctx.links&&tg&&ctx.links[nz(tg.replace(/\.md$/i,''))];
       return hold(k?'<a href="#" class="nt-wl" data-act="ntlink" data-k="'+esc(k)+'">'+esc(label)+'</a>':esc(label));
     });
     s=s.replace(/\[([^\[\]\n]+)\]\(([^()\s]+)(?:\s+"[^"]*")?\)/g,function(_,t,u){
-      var inner=mdInline(t,ctx);
+      var inner=mdInline(t.replace(/\u0001(\d+)\u0002/g,'\u0005$1\u0006'),ctx).replace(/\u0005(\d+)\u0006/g,'\u0001$1\u0002');
+      u=unhold(u);
       return hold(/^(https?:\/\/|mailto:)/i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>':inner);
     });
     s=s.replace(/ {2,}\n/g,function(){return hold('<br>')}).replace(/\n/g,' ');
@@ -485,11 +530,18 @@
     s=s.replace(/~~(?=\S)([\s\S]*?\S)~~/g,'<s>$1</s>');
     s=s.replace(/(^|[^\w*])\*(?=[^\s*])([^*]*?[^\s*])\*(?!\*)/g,'$1<em>$2</em>').replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_])_(?!\w)/g,'$1<em>$2</em>');
     for(;depth>0;depth--)s+='</span>';
-    return s.replace(/\u0001(\d+)\u0002/g,function(_,n){return ph[+n]});
+    var back=function(x){return x.replace(/\u0001(\d+)\u0002/g,function(_,n){return back(ph[+n]||'')})};
+    return back(s);
   }
   var RE_LI=/^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/,RE_HR=/^\s{0,3}([-*_])(\s*\1){2,}\s*$/,RE_SEP=/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-  function mdCells(l){l=l.trim().replace(/^\|/,'').replace(/\|$/,'');return l.split(/(?<!\\)\|/).map(function(c){return c.replace(/\\\|/g,'|').trim()})}
-  function isBlockStart(l,nx){return /^\s*(`{3,}|~{3,})/.test(l)||/^#{1,6}\s/.test(l)||RE_HR.test(l)||/^\s*>/.test(l)||RE_LI.test(l)||(l.indexOf('|')>=0&&nx!=null&&RE_SEP.test(nx))}
+  function mdCells(l){
+    var mth=[];l=l.trim().replace(RE_IMATH,function(m,lit){if(lit)return m;mth.push(m);return '\u0007'+(mth.length-1)+'\u0007'});
+    l=l.replace(/^\|/,'').replace(/\|$/,'');
+    return l.split(/(?<!\\)\|/).map(function(c){return c.replace(/\\\|/g,'|').replace(/\u0007(\d+)\u0007/g,function(_,n){return mth[+n]}).trim()});
+  }
+  /* a line opening a display block: $$ alone, $$…$$ by itself, or $$ whose closing comes on a later line */
+  function isMathStart(l){var m=/^\s*\$\$(.*)$/.exec(l);if(!m)return false;var t=m[1].trim(),i=t.indexOf('$$');return i<0||i===t.length-2}
+  function isBlockStart(l,nx){return isMathStart(l)||/^\s*(`{3,}|~{3,})/.test(l)||/^#{1,6}\s/.test(l)||RE_HR.test(l)||/^\s*>/.test(l)||RE_LI.test(l)||(l.indexOf('|')>=0&&nx!=null&&RE_SEP.test(nx))}
   function mdList(items,ctx){
     var base=items[0].ind,ord=items[0].ord,out='<'+(ord?'ol'+(items[0].num>1?' start="'+items[0].num+'"':''):'ul')+'>',i=0;
     while(i<items.length){
@@ -499,6 +551,15 @@
       out+='<li>'+mdInline(tx,ctx)+(kids.length?mdList(kids,ctx):'')+'</li>';
     }
     return out+'</'+(ord?'ol':'ul')+'>';
+  }
+  function mdQuote(q,ctx){
+    var m=/^\[!([A-Za-z]+)\]([+-])?\s*(.*)$/.exec(q[0]||'');
+    if(!m)return '<blockquote>'+mdBlocks(q,ctx)+'</blockquote>';
+    var type=m[1].toLowerCase(),n=ctx&&(ctx.coN=(ctx.coN||0)+1),open=m[2]==='+';
+    if(ctx&&ctx.co&&n in ctx.co)open=ctx.co[n];
+    var title=m[3]?mdInline(m[3],ctx):esc(type.charAt(0).toUpperCase()+type.slice(1)),body='<div class="nt-co-b">'+mdBlocks(q.slice(1),ctx)+'</div>',cls='nt-co nt-co-'+type;
+    return m[2]?'<details class="'+cls+'" data-co="'+n+'"'+(open?' open':'')+'><summary class="nt-co-t">'+title+'</summary>'+body+'</details>':
+      '<div class="'+cls+'"><div class="nt-co-t">'+title+'</div>'+body+'</div>';
   }
   function mdBlocks(lines,ctx){
     var out=[],i=0,m;
@@ -510,9 +571,15 @@
         while(i<lines.length&&!(new RegExp('^\\s*'+(f==='`'?'`':'~')+'{3,}\\s*$')).test(lines[i])){buf.push(lines[i]);i++}
         i++;out.push('<pre><code>'+esc(buf.join('\n'))+'</code></pre>');continue;
       }
+      if(isMathStart(ln)){
+        var one=ln.trim().slice(2),mb=[],j=i,done=false;
+        if(one.trim().slice(-2)==='$$'&&one.trim().length>2){mb=[one.trim().slice(0,-2)];done=true}
+        else{mb=[one];for(j=i+1;j<lines.length;j++){var e=/^(.*?)\$\$\s*$/.exec(lines[j]);if(e){mb.push(e[1]);done=true;break}mb.push(lines[j])}}
+        if(done&&mb.join('').trim()){out.push(mathHtml(mb.join('\n').trim(),true));i=j+1;continue}
+      }
       if((m=/^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(ln))){var lv=Math.min(m[1].length+1,6);out.push('<h'+lv+' class="nt-h">'+mdInline(m[2],ctx)+'</h'+lv+'>');i++;continue}
       if(RE_HR.test(ln)){out.push('<hr>');i++;continue}
-      if(/^\s*>/.test(ln)){var q=[];while(i<lines.length&&/^\s*>/.test(lines[i])){q.push(lines[i].replace(/^\s*>\s?/,''));i++}out.push('<blockquote>'+mdBlocks(q,ctx)+'</blockquote>');continue}
+      if(/^\s*>/.test(ln)){var q=[];while(i<lines.length&&/^\s*>/.test(lines[i])){q.push(lines[i].replace(/^\s*>\s?/,''));i++}out.push(mdQuote(q,ctx));continue}
       if(ln.indexOf('|')>=0&&i+1<lines.length&&RE_SEP.test(lines[i+1])){
         var head=mdCells(ln),al=mdCells(lines[i+1]).map(function(c){return /^:-+:$/.test(c)?'center':/-:$/.test(c)?'right':''}),rows=[];i+=2;
         while(i<lines.length&&lines[i].indexOf('|')>=0&&!/^\s*$/.test(lines[i])){rows.push(mdCells(lines[i]));i++}
@@ -545,9 +612,12 @@
 
   function nCourse(all){
     var cs=Object.keys(COURSES),uns=all.some(function(g){return !g.cid}),k=state.nCourse;
+    var cfa=all.some(function(g){return g.cid==='_cfa'});
     if(k==='_uns'&&uns)return k;
+    if(k==='_cfa'&&cfa)return k;
     if(k&&COURSES[k])return k;
     for(var i=0;i<cs.length;i++){if(all.some(function(g){return g.cid===cs[i]}))return cs[i]}
+    if(cfa)return '_cfa';
     return cs[0]||(uns?'_uns':'');
   }
   function nRow(g){
@@ -563,11 +633,16 @@
   }
   function nBody(mine,q){
     q=String(q||'').trim().toLowerCase();
+    var isCfa=!!(mine[0]&&mine[0].cid==='_cfa');
     if(q){
-      var hits=mine.filter(function(g){return g.title.toLowerCase().indexOf(q)>=0||g.md.toLowerCase().indexOf(q)>=0}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||nSort(a,b)});
+      var hits=mine.filter(function(g){return g.title.toLowerCase().indexOf(q)>=0||g.md.toLowerCase().indexOf(q)>=0}).sort(isCfa?cfaSort:function(a,b){return (b.date||'').localeCompare(a.date||'')||nSort(a,b)});
       return '<section class="card"><h2>Search results<small>'+hits.length+'</small></h2>'+(hits.length?'<div class="list">'+hits.map(function(g){
         var sn=g.title.toLowerCase().indexOf(q)>=0?'':nSnippet(g.md,q);
         return '<button type="button" class="nt-row" data-act="ntopen" data-k="'+esc(g.key)+'"><b>'+esc(g.title)+'</b><span>'+esc(g.path)+'</span>'+(sn?'<em>'+esc(sn)+'</em>':'')+'</button>'}).join('')+'</div>':emptyState('Nothing matches “'+esc(q)+'”.'))+'</section>';
+    }
+    if(isCfa){
+      var books={};mine.slice().sort(cfaSort).forEach(function(g){(books[g.book]=books[g.book]||[]).push(g)});
+      return Object.keys(books).map(Number).sort(function(a,b){return (a||1e9)-(b||1e9)}).map(function(n){return nSection(n?'Book '+n:'Other',books[n])}).join('');
     }
     var lec=mine.filter(function(g){return g.kind==='lecture'}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(b.base<a.base?-1:1)});
     var rest=lec.slice(5),html=nSection('Latest lectures',lec.slice(0,5),rest.length?'<details class="st-more" style="margin-top:var(--s3)"><summary class="btn ghost sm">Earlier lectures ('+rest.length+')</summary><div class="list" style="margin-top:var(--s2)">'+rest.map(nRow).join('')+'</div></details>':'');
@@ -585,17 +660,26 @@
   function nReader(all,k){
     var g=all.filter(function(x){return x.key===k})[0];
     if(!g)return null;
-    var links={};all.filter(function(x){return g.cid?x.cid===g.cid:x.course===g.course}).forEach(function(x){links[nz(x.base)]=x.key;links[nz(x.title)]=links[nz(x.title)]||x.key});
+    var cfa=g.cid==='_cfa',links={},pool=all.filter(function(x){return g.cid?x.cid===g.cid:x.course===g.course});
+    if(cfa){
+      /* full path first, then file name, then title: the first note to claim a name keeps it */
+      pool.forEach(function(x){links[nz(x.path.replace(/\.md$/i,''))]=x.key});
+      pool.forEach(function(x){links[nz(x.base)]=links[nz(x.base)]||x.key});
+      pool.forEach(function(x){links[nz(x.title)]=links[nz(x.title)]||x.key});
+    }else pool.forEach(function(x){links[nz(x.base)]=x.key;links[nz(x.title)]=links[nz(x.title)]||x.key});
+    if(!state.nCo||state.nCo.key!==k)state.nCo={key:k,open:{}};
+    var where=cfa?'<div class="nt-obs"><a class="btn sm" id="nt-obsidian" href="obsidian://open?vault=CFA&amp;file='+esc(encodeURIComponent(g.path.replace(/\.md$/i,'')))+'">Open in Obsidian</a><span>Works on devices that have the vault.</span></div>':
+      '<p class="nt-path">Find it in Finder: <span>'+esc(g.course?g.course+' › ':'')+esc(g.path)+'</span></p>'+nLegend();
     return '<div class="st-stack st-pad"><section class="card" id="nt-reader"><button type="button" class="btn ghost sm" data-act="ntback" id="nt-back">‹ Back to notes</button>'+
-      '<h2 style="margin-top:var(--s3)">'+esc(g.title)+'</h2><p class="nt-path">Find it in Finder: <span>'+esc(g.course?g.course+' › ':'')+esc(g.path)+'</span></p>'+nLegend()+
-      '<div class="nt-md">'+mdRender(g.md.replace(/^((?:---\n[\s\S]*?\n---\n)?(?:\s*<!--[\s\S]*?-->)*\s*)#[ \t]+([^\n]*)\n/,function(m,pre,h){return nz(h)===nz(g.title)?pre:m}),{links:links})+'</div></section></div>';
+      '<h2 style="margin-top:var(--s3)">'+esc(g.title)+'</h2>'+where+
+      '<div class="nt-md">'+mdRender(g.md.replace(/^((?:---\n[\s\S]*?\n---\n)?(?:\s*<!--[\s\S]*?-->)*\s*)#[ \t]+([^\n]*)\n/,function(m,pre,h){return nz(h)===nz(g.title)?pre:m}),{links:links,cfa:cfa,co:state.nCo.open})+'</div></section></div>';
   }
   function viewNotes(){
     var all=nAll();
     if(state.nOpen){var r=nReader(all,state.nOpen);if(r)return r;state.nOpen=null}
     var c=nCourse(all),cs=Object.keys(COURSES),uns=all.some(function(g){return !g.cid});
     var chips='<div class="chips" style="margin-top:var(--s4)" role="group" aria-label="Notes course">'+cs.map(function(k){
-      return '<button class="chip" aria-pressed="'+(k===c)+'" data-act="ntcourse" data-v="'+esc(k)+'">'+esc(cshort(k))+'</button>'}).join('')+(uns?'<button class="chip" aria-pressed="'+(c==='_uns')+'" data-act="ntcourse" data-v="_uns">Unsorted</button>':'')+'</div>';
+      return '<button class="chip" aria-pressed="'+(k===c)+'" data-act="ntcourse" data-v="'+esc(k)+'">'+esc(cshort(k))+'</button>'}).join('')+(all.some(function(g){return g.cid==='_cfa'})?'<button class="chip" aria-pressed="'+(c==='_cfa')+'" data-act="ntcourse" data-v="_cfa">CFA</button>':'')+(uns?'<button class="chip" aria-pressed="'+(c==='_uns')+'" data-act="ntcourse" data-v="_uns">Unsorted</button>':'')+'</div>';
     var mine=all.filter(function(g){return c==='_uns'?!g.cid:g.cid===c});
     return chips+'<div class="st-stack st-pad"><input type="search" id="nt-q" class="nt-q" placeholder="Search these notes" aria-label="Search notes" autocomplete="off" value="'+esc(state.nQ||'')+'"><div class="st-stack" id="nt-body">'+nBody(mine,state.nQ)+'</div></div>';
   }
@@ -630,7 +714,8 @@
     render();
   });
   document.addEventListener('toggle',function(e){
-    var d=e.target;if(d&&d.id==='st-60')state.studyPlanOpen=d.open;if(d&&d.id==='st-done')state.studyDoneOpen=d.open;
+    var d=e.target;if(d&&d.dataset&&d.dataset.co&&state.nCo&&d.closest('#nt-reader'))state.nCo.open[d.dataset.co]=d.open;
+    if(d&&d.id==='st-60')state.studyPlanOpen=d.open;if(d&&d.id==='st-done')state.studyDoneOpen=d.open;
   },true);
 
   function rvFocus(sel){setTimeout(function(){var el=document.querySelector(sel);if(el)el.focus()},30)}
