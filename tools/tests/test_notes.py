@@ -82,6 +82,9 @@ It costs $5 and $10 today, or \$7 flat.
 > [!question]+ Already open
 > yes
 
+> [!question]- Still closed
+> hidden answer
+
 > [!note]
 > A plain note callout.
 
@@ -111,6 +114,7 @@ async def cfa(b):
     cards=await ev("[...document.querySelectorAll('#nt-body .card')].map(c=>[c.querySelector('h2').firstChild.textContent,[...c.querySelectorAll('.nt-row b')].map(x=>x.textContent)])")
     ok('cfa: grouped by book, Reading 2 before Reading 10',cards==[['Book 1',['BOOK 1 - Reading 2','BOOK 1 - Reading 10']],['Book 2',['BOOK 2 - Reading 1']]],cards)
     ok('cfa: header says notes in CFA',await ev("/3 notes in CFA, read-only\\./.test(document.getElementById('app').textContent)"))
+    await ev("document.querySelector('.subnav').scrollIntoView()");await p.wait_for_timeout(200)
     await p.screenshot(path=SHOTS+'/notes-cfa-list-390.png')
     await p.fill('#nt-q','yield');await p.wait_for_timeout(200)
     ok('cfa: search finds body text',await ev("(()=>{const r=[...document.querySelectorAll('#nt-body .nt-row b')];return r.length===1&&r[0].textContent==='BOOK 1 - Reading 2'})()"))
@@ -132,7 +136,9 @@ async def cfa(b):
     ok('cfa: Open in Obsidian address',await ev("document.getElementById('nt-obsidian').getAttribute('href')")=='obsidian://open?vault=CFA&file=NOTES%2FBOOK%201%2FBOOK%201%20-%20Reading%2010')
     ok('cfa: no Finder line, no colour legend',await ev("!document.querySelector('.nt-leg')&&!/Find it in Finder/.test(document.getElementById('nt-reader').textContent)"))
     ok('cfa: no overflow at 390 px',await ev("document.documentElement.scrollWidth<=window.innerWidth"))
+    await p.set_viewport_size({'width':390,'height':1500})
     await (await p.query_selector('#nt-reader')).screenshot(path=SHOTS+'/notes-cfa-reader-390.png')
+    await p.set_viewport_size({'width':390,'height':844})
     await p.click('.nt-md a.nt-wl');await p.wait_for_timeout(300)
     ok('cfa: wikilink opens the note',await ev("document.querySelector('#nt-reader h2').textContent==='BOOK 1 - Reading 2'"))
     # search overlay opens the note itself

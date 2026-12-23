@@ -475,7 +475,7 @@
 
   /* ---- Maths: KaTeX is vendored and loaded only when a note with maths is opened; until then the source shows. ---- */
   var nTexState=0;
-  function texHtml(src,disp){return window.katex.renderToString(src,{throwOnError:false,displayMode:disp,trust:false,strict:'ignore',output:'htmlAndMathml'})}
+  function texHtml(src,disp){return window.katex.renderToString(src,{throwOnError:false,displayMode:disp,trust:false,strict:'ignore',errorColor:'#e58b80',output:'htmlAndMathml'})}
   function mathHtml(src,disp){
     var cls='nt-math'+(disp?' nt-math-d':'');
     if(window.katex)return '<span class="'+cls+'">'+texHtml(src,disp)+'</span>';
