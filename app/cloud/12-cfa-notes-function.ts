@@ -1,6 +1,7 @@
 // Life Dashboard: receives CFA notes from the daily Mac job (tools/mac/cfa_sync.py) and saves them in the notes collection.
 // Supabase > Edge Functions > new function named "cfa-notes" (turn "Verify JWT" OFF; this function checks its own sync token).
-// Secrets it needs: CFA_SYNC_TOKEN (a long random string, the same one saved on the Mac) and OWNER_EMAIL (the dashboard sign-in email).
+// No secrets to type in: the SHA-256 (lowercase hex) of the Mac's sync token is saved in the owner's record meta / cfa-sync-key, field sha256.
+// Optional secrets: CFA_SYNC_TOKEN (the token itself, also accepted) and OWNER_EMAIL (needed only if there is more than one sign-in).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // --- validator start (pure; tools/tests/test_cfa_sync.py runs this block on its own)
@@ -46,12 +47,13 @@ export function validate(body: unknown): Checked {
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 
-// constant time: compare the SHA-256 of both, byte by byte, with no early exit
-async function sameToken(a: string, b: string): Promise<boolean> {
-  const h = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-  const [x, y] = await Promise.all([h(a), h(b)]);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+const sha256hex = async (s: string) =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// constant time: no early exit (both sides are 64-character hex digests)
+function sameHex(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
@@ -73,9 +75,28 @@ async function readBody(req: Request): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const token = Deno.env.get("CFA_SYNC_TOKEN"), email = Deno.env.get("OWNER_EMAIL");
-  if (!token || !email) return json({ error: "CFA sync is not switched on yet" }, 503);
-  if (!(await sameToken(req.headers.get("x-sync-token") ?? "", token))) return json({ error: "Wrong sync token" }, 401);
+  const given = req.headers.get("x-sync-token") ?? "";
+  if (!given) return json({ error: "Wrong sync token" }, 401);
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+  const ownerEmail = Deno.env.get("OWNER_EMAIL")?.toLowerCase();
+  const { data: list, error: listError } = await sb.auth.admin.listUsers({ page: 1, perPage: ownerEmail ? 1000 : 2 });
+  const users = list?.users ?? [];
+  const owner = ownerEmail ? users.find((u) => u.email?.toLowerCase() === ownerEmail) : users.length === 1 ? users[0] : undefined;
+  if (listError || !owner?.email) return json({ error: "owner not found" }, 500);
+  const email = owner.email;
+
+  // only the owner's own row counts, so no other sign-in can register a token
+  const { data: keys, error: keyError } = await sb.from("records").select("flat").eq("user_id", owner.id).eq("col", "meta").eq("id", "cfa-sync-key");
+  if (keyError) return json({ error: "read failed" }, 500);
+  const flat = keys?.[0]?.flat;
+  const stored = flat && !flat.$del && /^[0-9a-f]{64}$/.test(flat.sha256) ? flat.sha256 as string : "";
+  const env = Deno.env.get("CFA_SYNC_TOKEN");
+  if (!stored && !env) return json({ error: "CFA sync is not switched on yet" }, 503);
+  const hash = await sha256hex(given);
+  const byRow = !!stored && sameHex(hash, stored);
+  const byEnv = !!env && sameHex(hash, await sha256hex(env));
+  if (!byRow && !byEnv) return json({ error: "Wrong sync token" }, 401);
   const text = await readBody(req);
   if (text === null) return json({ error: "body too large" }, 413);
   let body: unknown;
@@ -84,7 +105,6 @@ Deno.serve(async (req) => {
   if (!v.ok) return json({ error: v.error }, v.status);
 
   // never log note text or the token
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const save = async (id: string, data: Record<string, unknown>) => {
     const { error } = await sb.rpc("service_put", { p_email: email, p_col: "notes", p_id: id, p_data: data });
     if (error) throw new Error("write failed");
