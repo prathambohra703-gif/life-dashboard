@@ -372,8 +372,9 @@
   const NUMW={a:1,an:1,one:1,ek:1,single:1,two:2,do:2,couple:2,pair:2,three:3,teen:3,four:4,char:4,five:5,paanch:5,six:6,seven:7,eight:8,nine:9,ten:10,half:0.5,aadha:0.5,adha:0.5,quarter:0.25,dedh:1.5,dhai:2.5};
   const SIZEU=['bowl','plate','glass','cup','serving','scoop'];
   const LOOSE=['raw','fried','packaged'];   /* light, dry or fried: a remembered volume is not its weight */
-  const ONE=/(^| )(roti|phulka|chapati|chapathi|chapatti|paratha|parantha|naan|kulcha|bhatura|bhakri|thepla|puri|poori|dosa|idli|uttapam|cheela|chilla|vada|vadai|samosa|kachori|puff|cutlet|momo|sandwich|burger|biscuit|cookie|rusk|toast|slice|piece|laddu|ladoo|gulab jamun|modak|banana|apple|orange|mango|guava|cucumber|tomato|date)$/;
+  const ONE=/(^| )(roti|phulka|chapati|chapathi|chapatti|paratha|parantha|naan|kulcha|bhatura|bhakri|thepla|puri|poori|dosa|idli|uttapam|cheela|chilla|vada|vadai|samosa|kachori|puff|cutlet|momo|sandwich|burger|biscuit|cookie|rusk|toast|slice|piece|laddu|ladoo|gulab jamun|modak|banana|apple|orange|mango|guava|cucumber|tomato|date|chai|tea|coffee|kaapi|latte|cappuccino)$/;
   const mxBig=(key,low)=>/(^| )bread$/.test(key)?'How big is one slice of '+low+'?':'How big is one '+(key==='roti'||ONE.test(key)?'':'piece of ')+low+'?';
+  const mxMany=(key,low)=>'How many '+(/(^| )bread$/.test(key)?'slices of '+low:/s$/.test(low)?low:/(ch|sh|x|tomato|potato|mango)$/.test(low)?low+'es':/[^aeiou]y$/.test(low)?low.slice(0,-1)+'ies':low+'s')+'?';
   const SIZEOPT={katori:[100,150,200],bowl:[150,250,350,450],glass:[200,250,300],cup:[150,200,250],serving:[100,150,200,250],scoop:[25,30,35]};
   const sizeMl=u=>u==='bowl'||u==='glass'||u==='cup';
   /* one spelling for both sides of the quote check: lower case, fractions as decimals, "150g" split, no punctuation */
@@ -457,17 +458,46 @@
   }
   const ROTI_COOKED={kcal:255,p:9,c:52,f:1.3};   /* per 100 g of cooked phulka; the staple line is dry atta */
 
+  /* tea and coffee: the app counts them black and asks about milk; Max's own figure is never used */
+  const BLACK={kcal:1,p:0,c:0.2,f:0};   /* per 100 ml */
+  const NOMILK=/\b(black|no milk|without milk|without any milk|no added milk|milk free|bina (milk|doodh|dudh)|green tea|lemon tea|nimbu (chai|tea))\b/;
+  const MILKW=/\b(milk|doodh|dudh|latte|cappuccino)\b/;
+  const mxBrew=w=>w==='chai'||w==='tea'?'tea':w==='coffee'||w==='kaapi'||w==='latte'||w==='cappuccino'?'coffee':'';
+  /* 'tea', 'coffee' or '' for one of Max's items: not a biscuit, a cake, or a bottle or can */
+  function mxTea(raw){
+    if(raw.kind==='packaged'||raw.kind==='usual'||/\b(bottles?|cans?|tetra)\b/.test(mxNorm(raw.amount.quote))||/\b(biscuits?|cakes?|cookies?|rusks?|bun|bread|toast|candy|toffee|chocolate|ice ?cream|powder|beans?|leaves|bottled?|canned|can|tetra)\b/.test(mxNorm(raw.name)))return '';
+    return mxToks(raw.name).map(mxBrew).find(Boolean)||'';
+  }
+  const mxPlainMilk=name=>{const w=mxToks(name),m=/^(milk|doodh|dudh)$/;return w.some(x=>m.test(x))&&w.every(x=>m.test(x)||/^(toned|full|cream|hot|warm|cow|buffalo|double|skim|skimmed|low|fat)$/.test(x))};
+  /* his words about each drink, and which of Max's "milk" items are only the milk in a drink */
+  function mxDrinks(clauses,list){
+    const tea=list.map(mxTea),names=list.map(i=>i.name),said=list.map(()=>''),used=new Set();
+    let cur=[];
+    clauses.forEach((c,n)=>{
+      const w=mxToks(c.t),brews=w.map(mxBrew).filter(Boolean);
+      if(brews.length){
+        const score=tea.map((t,i)=>brews.indexOf(t)<0?0:1+mxToks(names[i]).filter(x=>w.indexOf(x)>=0).length),best=Math.max(0,...score);
+        cur=best?score.map((s,i)=>s===best?i:-1).filter(i=>i>=0):[];
+      }else if(!(/^(with|no|without|bina|black)\b/.test(c.t)||/^(some |little )?(milk|doodh|dudh)$/.test(c.t)||!names.some(x=>mxNames(w,x))))cur=[];
+      if(cur.length){used.add(n);cur.forEach(i=>{said[i]+=' '+c.t})}
+    });
+    const separate=clauses.some((c,n)=>!used.has(n)&&MILKW.test(c.t.replace(NOMILK,' ')));
+    const skip=list.map((i,n)=>!tea[n]&&tea.some(Boolean)&&!separate&&mxPlainMilk(i.name));
+    return {tea,said,skip};
+  }
+
   /* The checks. saidText is everything he wrote; opts.answers are the chips he tapped (they only fill gaps). */
   function mxPlan(reply,saidText,sizes,hasPhoto,opts){
     opts=opts||{};sizes=sizes||{};
     const r=mxClean(reply),said=mxNorm(saidText),ans=opts.answers||{},usual=opts.usual||C().mealTpl||[],pieces=sizes.pieces||{},asks=[],items=[],seen={};
-    const clauses=mxClauses(opts.msgs||[saidText]),names=r.items.map(i=>i.name),free=mxNoOil(clauses,names);
+    const clauses=mxClauses(opts.msgs||[saidText]),names=r.items.map(i=>i.name),free=mxNoOil(clauses,names),drinks=mxDrinks(clauses,r.items);
     const ask=(item,a)=>{let x=asks.find(z=>z.id===a.id);if(!x){x=Object.assign({foods:[]},a);asks.push(x)}if(x.foods.indexOf(item.name)<0)x.foods.push(item.name);item.need.push(a.id)};
     r.items.forEach((raw,ix)=>{
       const noOil=free[ix];
       const k0=mxKey(raw.name);seen[k0]=(seen[k0]||0)+1;
       const key=k0+(seen[k0]>1?'#'+seen[k0]:''),low=raw.name.toLowerCase();
-      if((opts.removed||{})[key])return;
+      if((opts.removed||{})[key]||drinks.skip[ix])return;
+      const tea=drinks.tea[ix];
       const am=raw.amount;
       let q=mxFound(am.quote,said,hasPhoto),n=am.n,unit=am.unit||'piece',ok=!!q&&n>0&&n<=5000;
       if(ok&&q!=='photo'){
@@ -482,11 +512,12 @@
         const m=ok&&(unit==='piece'||unit==='serving')?n:1,tot=k=>sum(tpl.items||[],i=>+i[k]||0)*m;
         items.push({key,name:tpl.name,kind:'usual',need:[],adds:[],n:m,tot:{kcal:tot('kcal'),p:tot('p'),c:tot('c'),f:tot('f')}});return;
       }
-      const st=mxStaple(raw),row=st&&STAPLES[st];
+      const st=tea?'':mxStaple(raw),row=st&&STAPLES[st];
       const it={key,name:raw.name,kind:row?row[4]:(raw.kind==='usual'?'cooked':raw.kind),need:[],adds:[],bad:raw.kind==='usual'?!row&&(!(raw.per100.kcal>0)||mxBad(Object.assign({},raw,{kind:'cooked'}))):mxBad(raw),grams:0,n:1,unit,size:''};
-      let h=row?{kcal:row[0],p:row[1],c:row[2],f:row[3]}:raw.per100;
+      if(tea){it.kind='drink';it.bad=false}
+      let h=tea?BLACK:row?{kcal:row[0],p:row[1],c:row[2],f:row[3]}:raw.per100;
       if(it.bad)h={kcal:0,p:0,c:0,f:0};
-      else if(!row&&it.kind!=='raw'&&it.kind!=='packaged'){const sm=4*h.p+4*h.c+9*h.f;if(sm>h.kcal*1.05)h=Object.assign({},h,{kcal:mxR(sm,10)})}
+      else if(!tea&&!row&&it.kind!=='raw'&&it.kind!=='packaged'){const sm=4*h.p+4*h.c+9*h.f;if(sm>h.kcal*1.05)h=Object.assign({},h,{kcal:mxR(sm,10)})}
       it.per100=h;
       /* his stated weight: the quote has to carry the number */
       const sq=mxFound(raw.size.quote,said,hasPhoto),sg=raw.size.grams,own=sg>=1&&sg<=5000&&(sq==='photo'||(!!sq&&/\d|half|quarter/.test(sq)&&mxSays(sq,sg)))?sg:0;
@@ -499,7 +530,7 @@
           const chip=(v,u,label)=>({label,v:{n:v,unit:u}});
           const opt=unit==='piece'?[1,2,3,4].map(v=>chip(v,'piece',String(v))):it.kind==='drink'?[100,200,250,300].map(v=>chip(v,'ml',v+' ml')):LOOSE.indexOf(it.kind)>=0?[25,50,100].map(v=>chip(v,'g',v+' g')):[chip(0.5,'katori','½ katori'),chip(1,'katori','1 katori'),chip(2,'katori','2 katori'),chip(100,'g','100 g')];
           const box=unit==='piece'?'piece':it.kind==='drink'?'ml':'g';
-          ask(it,{id,type:'count',text:(box==='piece'?'How many ':'How much ')+low+'?',options:opt,box,boxLabel:box==='piece'?'pieces':box});
+          ask(it,{id,type:'count',text:box==='piece'?mxMany(mxKey(raw.name),low):'How much '+low+'?',options:opt,box,boxLabel:box==='piece'?'pieces':box});
         }
       }
       it.n=ok?n:1;it.unit=unit;
@@ -509,7 +540,7 @@
         if(!dry&&((ok&&unit==='g')||(own&&!answered&&['g','ml','tsp','tbsp'].indexOf(unit)<0)))it.per100=h=ROTI_COOKED;
       }
       const cnt=it.n,ug=raw.unit_grams>0&&raw.unit_grams<=2000?raw.unit_grams:0;
-      const small=ug&&!it.bad&&h.kcal*ug*cnt/100<60;
+      const small=ug&&!it.bad&&!tea&&h.kcal*ug*cnt/100<60;
       const each=(g,txt)=>{it.each=g;it.grams=g*cnt;it.size=txt||''};
       if(!ok&&unit!=='piece'){it.grams=0}   /* a unit Max assumed: nothing to size until he says how much */
       else if(unit==='g'||unit==='ml'){it.grams=cnt}
@@ -541,7 +572,8 @@
         else{
           const g5=m=>Math.max(5,Math.round(ug*m/5)*5);
           const opt=roti?[['Small',20],['Mess size',25],['Large',35]]:ug?[['Small',g5(0.75)],['Medium',g5(1)],['Large',g5(1.4)]]:[];
-          ask(it,{id,type:'piece',food:pk,text:mxBig(pk,low),hint:roti?'Grams of atta in one.':'',options:opt.map(o=>({label:o[0]+' · '+o[1]+' g',v:{g:o[1]}})),box:'g',boxLabel:roti?'g atta':'g'});
+          const u=tea?'ml':'g';
+          ask(it,{id,type:'piece',food:pk,text:mxBig(pk,low),hint:roti?'Grams of atta in one.':'',options:opt.map(o=>({label:o[0]+' · '+o[1]+' '+u,v:{g:o[1]}})),box:u,boxLabel:roti?'g atta':u});
         }
       }else it.grams=0;
       /* added fat and sugar: only what he said */
@@ -565,7 +597,21 @@
         if(a){const t=a.per?a.tsp*it.grams/150:a.tsp;if(t>0)it.adds.unshift({what:'oil',tsp:mxR(t,10)})}
         else ask(it,{id,type:'oil',text:'Oil in the '+low+'?',hint:'Per katori (150 g). The app scales it to your amount.',options:[['None',0],['Light · 1 tsp',1],['Oily · 2 tsp',2],['Very oily · 3 tsp',3]].map(o=>({label:o[0],v:{tsp:o[1],per:true}})),box:'tsp',boxLabel:'tsp in all'});
       }
-      if(!row&&!it.bad)it.fig=Math.round(h.kcal);
+      if(tea){
+        const words=drinks.said[ix],none=NOMILK.test(words),m=words.match(/(\d+(?:\.\d+)?) ml (?:of )?(?:(?:toned|full cream|cow|hot) )?(?:milk|doodh|dudh)\b(?! (?:wali |wala )?(?:tea|chai|coffee|kaapi))|\b(?:milk|doodh|dudh) (\d+(?:\.\d+)?) ml\b/);
+        const share=ml=>it.grams>0?Math.min(1,ml/it.grams):0;
+        const id='milk:'+key,a=ans[id];
+        it.brew=tea;it.milk=0;
+        if(!none){
+          if(m)it.milk=share(+(m[1]||m[2])*(/\beach\b/.test(words)?cnt:1));
+          else if(a)it.milk=a.ml!=null?share(a.ml):a.share;
+          else{
+            const opt=[['None',0],['A little · 25%',0.25],['Half · 50%',0.5],['All milk · 100%',1]].filter(o=>o[1]||!MILKW.test(words));
+            ask(it,{id,type:'milk',text:'Milk in the '+low+'?',hint:'Toned milk. The share of the drink that is milk.',options:opt.map(o=>({label:o[0],v:{share:o[1]}})),box:'ml',boxLabel:'ml milk'});
+          }
+        }
+      }
+      if(!row&&!it.bad&&!tea)it.fig=Math.round(h.kcal);
       items.push(it);
     });
     items.forEach(it=>Object.assign(it,mxCalc(it)));
@@ -588,11 +634,17 @@
       if(has(ed.g))grams=mxNum(ed.g);
       const h=it.per100,u=it.unit==='ml'||it.kind==='drink'?'ml':'g';
       v={kcal:h.kcal*grams/100,p:h.p*grams/100,c:h.c*grams/100,f:h.f*grams/100};
-      const gt=it.each&&!has(ed.g)&&it.n!==1&&it.unit==='piece'?mxFmt(it.n)+' x '+mxFmt(it.each)+' g':mxFmt(grams)+' '+u;
-      calc=gt+' '+name+(adds.length?' ':' = ')+Math.round(v.kcal);
+      const gt=it.each&&!has(ed.g)&&it.n!==1&&it.unit==='piece'?mxFmt(it.n)+' x '+mxFmt(it.each)+' '+u:mxFmt(grams)+' '+u;
+      const milk=it.milk?mxR(grams*it.milk,10):0;
+      if(milk){
+        /* that share of the drink is toned milk, the rest black */
+        const M=STAPLES['Milk toned'],rest=mxR(grams-milk,10);
+        v={kcal:(M[0]*milk+h.kcal*rest)/100,p:(M[1]*milk+h.p*rest)/100,c:(M[2]*milk+h.c*rest)/100,f:(M[3]*milk+h.f*rest)/100};
+        calc=gt+' '+name+': '+mxFmt(milk)+' ml milk '+Math.round(M[0]*milk/100)+(rest?' + '+mxFmt(rest)+' ml '+it.brew+' '+Math.round(h.kcal*rest/100):'');
+      }else calc=gt+' '+name+(adds.length?' ':' = ')+Math.round(v.kcal);
       adds.forEach(a=>{const x=ADDS[a.what];v.kcal+=x[0]*a.tsp;v.c+=x[1]*a.tsp;v.f+=x[2]*a.tsp;calc+=' + '+mxFmt(a.tsp)+' tsp '+a.what+' '+Math.round(x[0]*a.tsp)});
-      calc+=(adds.length?' = '+Math.round(v.kcal):'');
-      line=gt+adds.map(a=>', '+mxFmt(a.tsp)+' tsp '+a.what).join('');
+      calc+=(adds.length||milk?' = '+Math.round(v.kcal):'');
+      line=gt+(milk?', '+mxFmt(milk)+' ml milk':'')+adds.map(a=>', '+mxFmt(a.tsp)+' tsp '+a.what).join('');
     }
     v={kcal:Math.round(v.kcal),p:mxR(v.p,10),c:mxR(v.c,10),f:mxR(v.f,10)};
     if(it.bad){v={kcal:'',p:'',c:'',f:''};calc='Max gave numbers that cannot be right. Fill in kcal yourself.'}
@@ -641,7 +693,8 @@
       '"per100": per 100 g, WITHOUT any added oil, ghee, butter or sugar for kinds raw, plain, cooked and drink; for fried and packaged it is the food as eaten.\n'+
       '"adds": only what he said, with his words as the quote. If he did not say how much, tsp is null.\n'+
       '"kcal", "p", "c", "f": totals, used only for kind "usual".\n'+
-      'Idli, dosa, poha, upma and all sabzi, dal and gravies are kind "cooked". Rice, phulka, roti and bread are kind "plain".\n'+
+      'Idli, dosa, poha, upma and all sabzi, dal and gravies are kind "cooked". Rice, phulka, roti and bread are kind "plain". Any dry or light food you would shake out of a packet (namkeen, chips, bhujia, popcorn, makhana, cereal, biscuits, sweets) is kind "packaged", even if loose. Fruit, salad, nuts and seeds are kind "raw".\n'+
+      'For tea and coffee, never include milk in per100; the app asks about milk.\n'+
       'STAPLES (use the exact name in "base" when the food is one of these): '+Object.keys(STAPLES).join(' | ')+'.\n';
   }
   function mxErr(err){
@@ -718,7 +771,7 @@
       (i.fig!=null?'<p class="muted mxs" data-mxfig'+(i.mine?' hidden':'')+'>Max\'s figure: '+i.fig+' kcal per 100 '+(i.unit==='ml'||i.kind==='drink'?'ml':'g')+'</p>':'')+
       (logged[i.name.toLowerCase()]?'<p class="mxs mxwarn">Already logged on this day</p>':'')+
       (i.bad?'':'<div class="row wrap"><button class="btn sm ghost" type="button" data-act="mxedit" data-k="'+esc(i.key)+'" aria-expanded="'+!!open+'">'+(open?'Close edit':'Edit')+'</button></div>')+
-      (open?'<div class="fgrid mxgrid">'+(i.kind==='usual'?'':num('g',v('g',mxFmt(i.g)),'any',i.unit==='ml'?'ml':'Grams')+num('o',v('o',mxFmt(i.oil)),'any','tsp '+esc(i.oilName)))+num('k',v('k',i.kcal),'any','kcal')+num('p',v('p',i.p),'any','P g')+num('c',v('c',i.c),'any','C g')+num('f',v('f',i.f),'any','F g')+'</div>':'')+'</div>';
+      (open?'<div class="fgrid mxgrid">'+(i.kind==='usual'?'':num('g',v('g',mxFmt(i.g)),'any',i.unit==='ml'||i.kind==='drink'?'ml':'Grams')+num('o',v('o',mxFmt(i.oil)),'any','tsp '+esc(i.oilName)))+num('k',v('k',i.kcal),'any','kcal')+num('p',v('p',i.p),'any','P g')+num('c',v('c',i.c),'any','C g')+num('f',v('f',i.f),'any','F g')+'</div>':'')+'</div>';
   }
   function maxCard(){
     const e=state.mx,ai=!!state.sampleFn;
@@ -744,8 +797,8 @@
     const box=d&&d.box!=null&&String(d.box).trim()!==''?mxNum(d.box):NaN;
     let v=null;
     if(d&&d.i!=null&&a.options[d.i])v=Object.assign({},a.options[d.i].v,{said:a.text+' '+a.options[d.i].label});
-    else if(box>=0&&box<=5000&&(box>0||a.type==='oil')){
-      v=a.type==='count'?{n:box,unit:a.box}:a.type==='size'||a.type==='piece'?{g:box}:box<=30?{tsp:box}:null;
+    else if(box>=0&&box<=5000&&(box>0||a.type==='oil'||a.type==='milk')){
+      v=a.type==='milk'?{ml:box}:a.type==='count'?{n:box,unit:a.box}:a.type==='size'||a.type==='piece'?{g:box}:box<=30?{tsp:box}:null;
       if(v)v.said=a.text+' '+box+' '+a.boxLabel;
     }
     if(v&&(a.type==='size'||a.type==='piece'))v.remember=d.rem!==false;

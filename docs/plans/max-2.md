@@ -30,7 +30,7 @@ Nothing is logged without his tap. Nothing goes to `main`. No change to Supabase
 ## 2. The app's checks: new pure function `mxPlan(reply, saidText, sizes, hasPhoto)` -> {items, asks, note, saveName}
 `saidText` is his text plus every answer and correction. Compare quotes after lower-casing, collapsing spaces and removing punctuation.
 1. A quote not found in saidText counts as empty (with a photo, the quote "photo" is allowed). An `adds` entry whose quote is empty or not found is DROPPED.
-2. Count: no valid amount quote -> ask "How much {name}?", or "How many {name}?" for pieces. Raw, fried and packaged food is offered grams, not katori.
+2. Count: no valid amount quote -> ask "How much {name}?", or "How many {name}s?" (plural) for pieces. Raw, fried and packaged food is offered grams, not katori.
 3. Weight in grams:
    - unit g/ml: n. unit tsp 5, tbsp 15.
    - valid `size.quote` with grams: use it (times n for pieces).
@@ -46,9 +46,11 @@ Nothing is logged without his tap. Nothing goes to `main`. No change to Supabase
 9. Total = per100 x grams/100 + adds. One tsp: oil or ghee 45 kcal, 5 g fat; butter 36 kcal, 4.1 g fat; sugar 16 kcal, 4 g carbs. Round kcal to 1, macros to 0.1.
 Asks with the same unit are merged (one question for "bowl" even if two foods use it).
 
+10. Tea and coffee (name has chai, tea, coffee, kaapi, latte or cappuccino; not packaged, a bottle or can, a biscuit or a cake): Max's per100 is ignored; black is 1 kcal, 0 p, 0.2 c, 0 f per 100 ml. The same card asks "Milk in the chai?" None / A little 25% / Half 50% / All milk 100%, or ml of milk. Milk is toned milk and replaces that share: "200 ml chai: 100 ml milk 58 + 100 ml tea 1 + 1 tsp sugar 16 = 75". No question when his words about that drink say black, no milk, without milk, green tea or lemon tea (no milk), or state the ml of milk. If he mentions milk (milk tea, doodh wali chai, latte, cappuccino) there is no None. A "milk" item Max lists that he did not name separately is dropped. Editing the ml keeps the share. Sugar only as said.
+
 STAPLES per 100 g: kcal, p, c, f (no added fat unless fried)
 Rice cooked 130,2.7,28.2,0.3 | Phulka / roti (atta) 341,12.1,69.4,1.7 | Dal cooked 75,4.8,12.5,0.5 | Rajma or chana gravy 105,6,17.5,1 | Sambar 50,2.4,8.8,0.4 | Mixed veg sabzi 55,2.2,10.5,0.3 | Aloo sabzi 85,2,19,0.2 | Paneer 290,18,4,22 | High protein paneer 250,25,3.5,15 | Curd 62,3.3,4.7,3.3 | Milk toned 58,3.2,4.7,3 | Milk full cream 86,3.3,4.8,6 | Oats dry 389,16.9,66.3,6.9 | Almonds 579,21.2,21.6,49.9 | Idli 135,4.3,28.5,0.4 | Dosa plain 165,3.9,34,1.2 | Poha cooked 130,2.6,28.5,0.4 | Upma cooked 110,3.4,22.5,0.6 | White bread 265,8.5,50,3.2 | Brown bread 250,9.5,46,3.2 | Puri fried 350,6.5,42.5,17.5 | Potato boiled 87,1.9,20.1,0.1 | Bhujia 560,13,42,38
-Idli, dosa, poha, upma and all sabzi, dal, gravies are kind "cooked"; rice, phulka and bread are "plain".
+Idli, dosa, poha, upma and all sabzi, dal, gravies are kind "cooked"; rice, phulka and bread are "plain". The prompt also says: any dry or light food out of a packet (namkeen, chips, bhujia, popcorn, makhana, cereal, biscuits, sweets) is "packaged" even if loose; fruit, salad, nuts and seeds are "raw". And: "For tea and coffee, never include milk in per100; the app asks about milk."
 
 ## 3. The card
 1. Text box as now. While `asks` is not empty: heading "Max needs to know", every question together, each a row of chips (44 px) plus a small number box with its unit for "something else". A "Remember this" checkbox only on size questions. One button: "Done". Answers are applied by the app with NO new call to Max. All asks must be answered; unanswered ones are pointed out.

@@ -138,7 +138,7 @@ async def main():
     # wording
     q=lambda name,said,unit='piece',n=1,**k:plan(reply(item(name,n,unit,said,ug=60,per=(300,6,35,15),**k)),said)
     P=await plan(reply(item('Veg puff',None,'piece','',ug=60)),'veg puff')
-    ok('"How many veg puff?"',P['asks'][0]['text']=='How many veg puff?',P['asks'])
+    ok('"How many veg puffs?"',P['asks'][0]['text']=='How many veg puffs?',P['asks'])
     for name,text in (('Cake','How big is one piece of cake?'),('Puri','How big is one puri?'),('Dosa','How big is one dosa?'),('Idli','How big is one idli?'),('Chapati','How big is one chapati?'),('Brown bread','How big is one slice of brown bread?')):
         P=await q(name,'2 of them',n=2)
         ok(text,P['asks'][0]['text']==text,P['asks'])
@@ -146,6 +146,43 @@ async def main():
     ok('the ghee question says it is for all of it',P['asks'][0]['hint']=='In total, for all of it.',P['asks'])
     P=await plan(reply(PHULKA(2,'2 phulkas',adds=[add('ghee',None,'ghee on each')])),'2 phulkas, ghee on each',{'pieces':{'roti':25}})
     ok('no "in total" hint when he said each',not P['asks'][0]['hint'],P['asks'])
+
+    # tea and coffee: black until he says otherwise, milk is asked
+    CH=lambda name='Chai',n=200,unit='ml',q='200 ml',**k:item(name,n,unit,q,kind=k.pop('kind','drink'),per=(40,1,5,1),**k)
+    MILK=lambda n=100,q='':item('Milk',n,'ml',q,kind='drink',base='Milk toned')
+    ch=reply(CH(adds=[add('sugar',1,'1 tsp sugar')]));said='200 ml chai with 1 tsp sugar'
+    P=await plan(ch,said)
+    ok('"200 ml chai with 1 tsp sugar" asks milk only',ids(P)==['milk:chai'] and P['asks'][0]['text']=='Milk in the chai?' and [o['v']['share'] for o in P['asks'][0]['options']]==[0,0.25,0.5,1] and P['asks'][0]['boxLabel']=='ml milk',P['asks'])
+    for share,kcal in ((0,18),(0.5,75)):
+        v=await ev("a=>window.bodyMax.mxPlan(a[0],a[1],{},false,{answers:{'milk:chai':{share:a[2]}}})",[ch,said,share])
+        ok(f'milk share {share} = {kcal}',v['items'][0]['kcal']==kcal and v['items'][0].get('fig') is None,v['items'])
+        if share: ok('the working line shows the milk and the tea',v['items'][0]['calc']=='200 ml chai: 100 ml milk 58 + 100 ml tea 1 + 1 tsp sugar 16 = 75',v['items'][0]['calc'])
+    v=await ev("a=>window.bodyMax.mxPlan(a[0],a[1],{},false,{answers:{'milk:chai':{ml:50}}})",[ch,said])
+    ok('typed ml of milk is used',v['items'][0]['portion']=='200 ml, 50 ml milk, 1 tsp sugar',v['items'])
+    P=await plan(reply(CH('Black coffee')),'200 ml black coffee')
+    ok('"200 ml black coffee" = 2, no question',not P['asks'] and P['items'][0]['kcal']==2,P)
+    for name,words in (('Coffee','200 ml coffee, no milk'),('Coffee','200 ml coffee without milk'),('Green tea','200 ml green tea'),('Lemon tea','200 ml lemon tea')):
+        P=await plan(reply(CH(name)),words)
+        ok(f'"{words}" does not ask about milk',not P['asks'] and P['items'][0]['kcal']==2,P['asks'])
+    for name,words in (('Milk tea','200 ml milk tea'),('Chai','200 ml doodh wali chai'),('Latte coffee','200 ml latte'),('Coffee','200 ml cappuccino coffee'),('Chai','200 ml chai with milk')):
+        P=await plan(reply(CH(name)),words)
+        ok(f'"{words}" asks, without None',[a['type'] for a in P['asks']]==['milk'] and [o['label'] for o in P['asks'][0]['options']]==['A little · 25%','Half · 50%','All milk · 100%'],P['asks'])
+    for words in ('200 ml chai with 100 ml milk','200 ml chai, with 100 ml milk'):
+        P=await plan(reply(CH(),MILK(100,'100 ml')),words)
+        ok(f'"{words}": used, no question, milk counted once',not P['asks'] and len(P['items'])==1 and P['items'][0]['kcal']==59,P)
+    P=await plan(reply(CH(),MILK()),'200 ml chai')
+    ok('a milk item he never named is dropped',len(P['items'])==1 and ids(P)==['milk:chai'],P)
+    P=await plan(reply(CH(),MILK(100,'100 ml')),'200 ml chai, 100 ml milk')
+    ok('milk he named separately stays its own item',len(P['items'])==2,P)
+    P=await plan(reply(item('Tea biscuit',2,'piece','2 tea biscuits',kind='packaged',ug=10,per=(450,7,70,15))),'2 tea biscuits',{'pieces':{'tea biscuit':10}})
+    ok('"tea biscuit" is not treated as tea',not P['asks'] and P['items'][0]['kcal']==90,P)
+    P=await plan(reply(CH('Coffee cake',1,'piece','1 coffee cake',kind='cooked',ug=80)),'1 coffee cake, no oil')
+    ok('a coffee cake is not coffee','milk' not in [a['type'] for a in P['asks']],P['asks'])
+    P=await plan(reply(CH('Chai',1,'cup','1 cup',ug=150)),'1 cup chai')
+    ok('a cup of chai asks the cup and the milk, never a silent size',[a['type'] for a in P['asks']]==['size','milk'],P['asks'])
+    P=await plan(reply(CH('Latte')),'200 ml latte')
+    ok('a "Latte" asks about milk, without None',[a['type'] for a in P['asks']]==['milk'] and len(P['asks'][0]['options'])==3,P['asks'])
+    ok('prompt: milk is never inside tea or coffee','For tea and coffee, never include milk in per100; the app asks about milk.' in await ev("()=>window.bodyMax.prompt('chai',null,0)"))
 
     # a stated roti weight is cooked weight unless he says atta
     ROT=lambda n,unit,q,**k:item('Roti',n,unit,q,base='Phulka / roti (atta)',ug=25,**k)
@@ -190,6 +227,8 @@ async def main():
     ok('staples replace Max\'s own per 100 g',(await plan(reply(RICE(n=100,unit='g',quote='100 g',per=(900,0,0,0))),'100 g rice'))['items'][0]['kcal']==130)
     pr=await ev("()=>{saveCfg({mealTpl:Array.from({length:200},(_, i)=>({id:'x'+i,name:'Meal '+i,items:[{name:'Something long enough '+i,portion:'1 katori',kcal:100,p:1,c:1,f:1}]}))});const t=window.bodyMax.prompt('x'.repeat(4000),null,2);saveCfg({mealTpl:[]});return t}")
     ok('prompt: under 19,000 characters, with the assume-nothing rule and no old guessing lines',len(pr)<19000 and 'Never add oil, ghee, butter, sugar, milk' in pr and 'mess sabzi has oil' not in pr and 'recently logged' not in pr and 'typical portion' not in pr and 'vegetarian' in pr,len(pr))
+
+    ok('prompt: dry and light foods are "packaged", fruit, salad, nuts and seeds "raw"','Any dry or light food you would shake out of a packet (namkeen, chips, bhujia, popcorn, makhana, cereal, biscuits, sweets) is kind "packaged", even if loose. Fruit, salad, nuts and seeds are kind "raw".' in pr,pr[-900:])
 
     # ---------- the card
     await ev("u=>LD.signIn(u,'pk','max@example.com','pw')",MOCK)
@@ -291,6 +330,12 @@ async def main():
     await p.fill('#mxtext','1 katori aloo sabzi, no oil');await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>!state.mx.busy&&state.mx.items")
     await p.fill('form[data-form=mxfix] input[name=fix]','it was lunch');await p.click('form[data-form=mxfix] button[type=submit]');await p.wait_for_function("()=>!state.mx.busy&&state.mx.fixes.length===1");await p.wait_for_timeout(150)
     ok('Fix it: an earlier closing "no oil" still holds',await p.locator('[data-ask]').count()==0,await card())
+    # ---------- milk on the card
+    await say('200 ml chai with 1 tsp sugar',reply(item('Chai',200,'ml','200 ml',kind='drink',per=(40,1,5,1),adds=[add('sugar',1,'1 tsp sugar')])))
+    await chip('milk:chai','Half');await done()
+    ok('card: milk answered in the same card, 75 kcal','200 ml chai: 100 ml milk 58 + 100 ml tea 1 + 1 tsp sugar 16 = 75' in await card() and calls()==1 and await p.locator('[data-mxfig]').count()==0,await card())
+    await p.click('[data-mxrow="0"] [data-act=mxedit]');await p.fill('input[name=g0]','300')
+    ok('edit: changing the ml keeps the milk share','150 ml milk 87 + 150 ml tea 2' in await ev("()=>document.querySelector('[data-mxcalc]').textContent"))
     # ---------- a size for one food in My sizes
     await ev("()=>saveCfg({mxSizes:Object.assign({},C().mxSizes,{pieces:Object.assign({},(C().mxSizes||{}).pieces,{'bhujia bowl':50})})})")
     await p.click('[data-act=mxsizes]');await p.wait_for_timeout(250)
