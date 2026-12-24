@@ -13,7 +13,8 @@ async def main():
     c,p=await at(b);ev=p.evaluate
     # ---- hero is plain again; ticking a habit fills its tile
     ok('no garden on Today',await ev("!document.querySelector('.lv-scene')&&!LIVING.scene"))
-    await p.click('.bn-item[data-act=habit][data-key=mobility]');await p.wait_for_timeout(120)
+    now_=await ev("(()=>{const b=document.querySelector('.bn-item[data-act=habit][data-key=mobility]');for(const t of ['pointerdown','pointerup','click'])b.dispatchEvent(new PointerEvent(t,{bubbles:true}));return document.querySelector('.lv-fill[data-lvk=mobility]').style.getPropertyValue('--f').trim()})()")
+    ok('tap: the screen answers at once, no wait',now_=='1.000',now_);await p.wait_for_timeout(120)
     ok('tile: ticking a habit fills it',await ev("document.querySelector('.lv-fill[data-lvk=mobility]').style.getPropertyValue('--f').trim()")=='1.000')
     ok('drops: overlay never takes taps',await ev("(()=>{const d=document.querySelector('.lv-dust');return !!d&&getComputedStyle(d).pointerEvents==='none'})()"))
     a0=await ev("document.querySelector('.bn-close').getAnimations({subtree:true}).filter(a=>a.constructor.name==='Animation').length");await p.wait_for_timeout(1300)
@@ -55,7 +56,7 @@ async def main():
     r=await cl({'name':'Bar','ref':'Made up','qty':1,'kcal':200});ok('max: an unknown table name keeps the estimate',r['kcal']==200 and 'ref' not in r,r)
     pr=await ev("""()=>{for(let i=0;i<40;i++)addEntry({type:'meal',name:'A rather long meal name number '+i,portion:'one very large serving bowl with everything',kcal:300,p:10,c:30,f:9,date:todayStr()});return window.bodyMax.prompt('2 phulka and dal '.repeat(20),[],2)}""")
     ok('max: prompt fits the 20,000 limit with the table last',len(pr)<=19500 and 'Phulka plain |' in pr and pr.index('FOOD TABLE. One line')>pr.index('strict JSON'),len(pr))
-    ok('max: the whole table fits on a normal day',await ev("()=>{state.entries.filter(e=>/rather long/.test(e.name||'')).forEach(e=>delEntry(e.id));const p=window.bodyMax.prompt('2 phulka',[],0);return REF.every(r=>p.includes('\\n'+r[0]+' | '))}"))
+    ok('max: the whole table fits on a normal day',await ev("()=>{state.entries.filter(e=>/rather long/.test(e.name||'')).forEach(e=>delEntry(e.id));const p=window.bodyMax.prompt('2 phulka',[],0);return foodTableRows().length>170&&foodTableRows().every(r=>p.includes('\\n'+r[0]+' | '))}"))
     await ev("()=>{addEntry({type:'meal',name:'Small puris',kcal:700,p:13,c:85,f:35,date:todayStr()});state.view='fuel';state.mx.items=window.bodyMax.clean({items:[{name:'small puris',ref:'Small puri',qty:10,kcal:700}]}).items;render()}")
     ok('max: warns when that food is already logged that day',await ev("/Already logged on this day/.test(document.querySelector('.mx-basis').textContent)&&/food table: Small puri/.test(document.querySelector('.mx-basis').textContent)"))
     r=await cl({'name':'Odd','kcal':100,'p':10,'c':20,'f':10});ok('max: an estimate whose grams say more is raised',r['kcal']==210,r)

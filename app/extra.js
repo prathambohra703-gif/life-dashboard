@@ -1379,8 +1379,8 @@ function wlPlan(it,src,date){
     /* the same food table Max uses decides the numbers (ui/body.js) */
     try{const tb=window.foodFromTable&&foodFromTable(it.ref,it.qty,doc.kcal);if(tb){doc.kcal=tb.kcal;doc.p=tb.p;doc.c=tb.c;doc.f=tb.f}}catch(x){}
     /* he sometimes tells Wispr about the same meal twice, in two notes: ask before counting it again */
-    const cnt=s=>{const m=String(s||'').match(/\d+(?:\.\d+)?/);return m?+m[0]:1},same=state.entries.find(x=>x.type==='meal'&&x.id!==id&&x.date===date&&/^w_/.test(x.id)&&String(x.name).trim().toLowerCase()===nm.toLowerCase()&&cnt(x.portion)===cnt(doc.portion));
-    if(same&&!it.again)return {ask:{question:nm+(doc.portion?' ('+doc.portion+')':'')+' is already logged on '+dlabel(date)+'. Did you have it again?',options:[{label:'Yes, add it',item:{...it,kind:'meal',date,again:true}},{label:'No, skip',item:null}]}};
+    const has=state.entries.some(x=>x.id===id),cnt=s=>{const m=String(s||'').match(/\d+(?:\.\d+)?/);return m?+m[0]:1},same=state.entries.find(x=>x.type==='meal'&&x.id!==id&&x.date===date&&/^w_/.test(x.id)&&String(x.name).trim().toLowerCase()===nm.toLowerCase()&&cnt(x.portion)===cnt(doc.portion));
+    if(same&&!has&&!it.again)return {ask:{question:nm+(doc.portion?' ('+doc.portion+')':'')+' is already logged on '+dlabel(date)+'. Did you have it again?',options:[{label:'Yes, add it',item:{...it,kind:'meal',date,again:true}},{label:'No, skip',item:null}]}};
     return D(cx=>wlEnt(cx,id,doc));
   }
   if(k==='sets'){

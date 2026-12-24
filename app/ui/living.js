@@ -264,6 +264,15 @@
       run(sh.querySelector('.card'),[{transform:'translateY(46px) scale(.96)'},{transform:'none'}],{duration:640,easing:SOFT})}
     had=!!sh}).observe(LY,{childList:true})}
 
+  /* index.html holds redraws back until 140 ms after the finger lifts, so a redraw can never swallow a tap. Once the click has been
+     handled that wait has no use, so the redraw happens at once and the motion starts under the finger. */
+  window.addEventListener('click',function(){
+    try{
+      if(!pendingRender)return;var e=document.activeElement;
+      if(e&&document.getElementById('app').contains(e)&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)&&e.type!=='checkbox')return;
+      pressed=false;render();
+    }catch(x){}
+  });
   function after(){
     var v=state.view,open=v!==V.view;V.view=v;if(open)V.at=now();
     [water,function(){fills(open&&v==='today')},function(){screen(open)},marker,ticked].forEach(function(f){try{f()}catch(e){}});

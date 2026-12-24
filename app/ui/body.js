@@ -363,8 +363,10 @@
   /* Max only names the food and counts portions. The numbers for anything in the food table come from the table, worked out here,
      so the same food always costs the same. These rows cover food he logs that the shared table lacks. */
   const MX_ROWS=[
-    ['Phulka plain','phulka, small thin roti, mess roti','1 small (about 25 g atta, no ghee)',85,3,17,0.5],
-    ['Phulka with ghee','phulka with ghee, ghee phulka','1 small (about 25 g atta, half tsp ghee)',105,3,17,2.8],
+    ['Phulka plain','roti, chapati, phulka, mess roti: use this unless he says big or restaurant','1 small (about 25 g atta, no ghee)',85,3,17,0.5],
+    ['Phulka with ghee','ghee roti, ghee chapati, ghee phulka','1 small (about 25 g atta, half tsp ghee)',105,3,17,2.8],
+    ['Large roti','big or restaurant roti','1 large (about 40 g, no ghee)',118,3.6,22,1.8],
+    ['Large roti with ghee','big ghee roti','1 large (about 45 g, 1 tsp ghee)',160,3.6,22,6.3],
     ['Small puri','poori, puris, mess puri','1 small (about 20 g, deep fried)',70,1.3,8.5,3.5],
     ['Dry veg sabzi, mess','cabbage, beans, drumstick, lauki, onion sabzi','1 katori (150 g, with oil)',125,3,12,7],
     ['Peas sabzi','matar sabzi','1 katori (150 g)',150,7,19,5],
@@ -388,7 +390,8 @@
     ['Sweet corn boiled','bhutta, corn','1 cup (160 g)',150,5.5,33,2.2],
     ['Sweet potato','shakarkandi','100 g boiled',80,1.4,18.5,0.1]
   ];
-  const mxRows=()=>MX_ROWS.concat(REF);
+  const MX_HIDE=['Roti / chapati plain','Roti with ghee'];   // the same food as Large roti: one name each, so "2 rotis" can only mean one thing
+  const mxRows=()=>MX_ROWS.concat(REF.filter(r=>!MX_HIDE.includes(r[0])));
   /* one rule for Max and for the Wispr logger: a table food costs what the table says, times the count, unless the count is plainly wrong */
   function mxFromTable(ref,qty,est){
     const r=mxRow(ref),q=mxNum(qty);if(!r||!(q>0&&q<=30))return null;const kr=r[3]*q;
@@ -431,7 +434,7 @@
       const o={name,portion:String(it.portion||'').trim().slice(0,80),kcal:Math.round(k),p:g(it.p),c:g(it.c),f:g(it.f)};
       const tb=mxFromTable(it.ref,it.qty,k);if(tb)Object.assign(o,tb);
       /* an estimate must add up: protein and carbs are 4 kcal a gram, fat 9. If its own grams come to clearly more, the calories were too low */
-      else{const own=4*o.p+4*o.c+9*o.f;if(own>k*1.1&&own-k>15&&own<=3000)o.kcal=Math.round(own/5)*5}
+      else{const own=4*o.p+4*o.c+9*o.f;if(own>k*1.2&&own-k>25&&own<=3000)o.kcal=Math.round(own/5)*5}
       items.push(o);
     });
     let q=null;
