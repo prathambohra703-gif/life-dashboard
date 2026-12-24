@@ -93,6 +93,60 @@ async def main():
     P=await plan(veg,'1 katori aloo, 1 katori mixed veg, no oil in sabzi')
     ok('"sabzi" with two sabzis asks for both',len(P['asks'])==2,P['asks'])
 
+    # "no oil" is about oil only
+    P=await plan(reply(PHULKA(2,'2 phulkas',adds=[add('ghee',None,'with ghee')])),'2 phulkas with ghee, no oil',{'pieces':{'roti':25}})
+    ok('"with ghee, no oil" keeps the ghee question',ids(P)==['add:roti:ghee'] or ids(P)==['add:phulka:ghee'],P['asks'])
+    P=await plan(reply(DAL(adds=[add('butter',1,'1 tsp butter')])),'1 katori dal with 1 tsp butter, no oil')
+    ok('a covered dish keeps his butter and is not asked about oil',not P['asks'] and [a['what'] for a in P['items'][0]['adds']]==['butter'],P['items'])
+    # several dishes in one clause: the nearest one only
+    P=await plan(mix,'1 katori rice cooked in oil 1 katori dal no oil')
+    ok('one clause: "no oil" covers the dal only, the rice keeps its oil',ids(P)==['add:rice:oil'],P['asks'])
+    P=await plan(two,'1 katori dal no oil 1 katori aloo sabzi')
+    ok('one clause: the dish named nearest before',ids(P)==['oil:aloo sabzi'],P['asks'])
+    P=await plan(two,'no oil dal 1 katori aloo sabzi 1 katori')
+    ok('phrase first: the nearest dish after',ids(P)==['oil:aloo sabzi'],P['asks'])
+    P=await plan(two,'1 katori aloo sabzi 1 katori no oil in the dal')
+    ok('"no oil in the dal" is about the dal',ids(P)==['oil:aloo sabzi'],P['asks'])
+    P=await plan(two,'1 katori dal 1 katori sabzi no oil')
+    ok('one clause: "sabzi" nearest does not cover the dal',ids(P)==['oil:dal'] or ids(P)==['oil:dal','oil:aloo sabzi'],P['asks'])
+
+    # a remembered volume is not the weight of dry or fried food
+    BH=lambda u='bowl',q='1 bowl',ug=40:item('Bhujia',1,u,q,kind='packaged',base='Bhujia',ug=ug)
+    P=await plan(reply(BH()),'1 bowl bhujia',{'bowl':250})
+    ok('saved bowl 250: "1 bowl bhujia" still asks in grams',ids(P)==['food:bhujia bowl'] and P['asks'][0]['text']=='How big is one bowl of bhujia?' and P['asks'][0]['box']=='g' and [o['v']['g'] for o in P['asks'][0]['options']]==[30,40,55],P['asks'])
+    v=await ev("a=>window.bodyMax.mxPlan(a,'1 bowl bhujia',{bowl:250},false,{answers:{'food:bhujia bowl':{g:50}}})",reply(BH()))
+    ok('50 g of bhujia = 280',v['items'][0]['kcal']==280,v['items'])
+    P=await plan(reply(BH()),'1 bowl bhujia',{'bowl':250,'pieces':{'bhujia bowl':50}})
+    ok('a remembered bowl of bhujia is not asked again',not P['asks'] and P['items'][0]['kcal']==280,P)
+    P=await plan(reply(RICE(n=1,unit='bowl',quote='1 bowl')),'1 bowl rice',{'bowl':250,'pieces':{'bhujia bowl':50}})
+    ok('"1 bowl rice" is still 325',not P['asks'] and P['items'][0]['kcal']==325,P)
+    P=await plan(reply(BH(ug=0)),'1 bowl bhujia')
+    ok('no unit_grams: only the number box',P['asks'][0]['options']==[],P['asks'])
+    P=await plan(reply(BH('katori','1 katori')),'1 katori bhujia',{'katori':150})
+    ok('no general katori for packaged food either',ids(P)==['food:bhujia katori'],P['asks'])
+    pl=reply(item('Punugulu',1,'plate','1 plate',kind='fried',ug=120,per=(300,6,35,15)),RICE(n=1,unit='plate',quote='1 plate'))
+    P=await plan(pl,'1 plate punugulu, 1 plate rice',{'plate':300})
+    ok('a plate is asked per food, never from a general plate size',ids(P)==['food:punugulu plate','food:rice plate'] and P['asks'][0]['text']=='How big is one plate of punugulu?',P['asks'])
+    P=await plan(pl,'1 plate punugulu, 1 plate rice',{'pieces':{'punugulu plate':100,'rice plate':200}})
+    ok('plates are remembered separately',not P['asks'] and [i['kcal'] for i in P['items']]==[300,260],P['items'])
+    P=await plan(reply(item('Cucumber',1,'bowl','1 bowl',kind='raw',ug=200,per=(15,0.7,3.6,0.1))),'1 bowl cucumber')
+    ok('the under-60-kcal rule still applies',not P['asks'] and P['items'][0]['kcal']==30,P)
+    for kind in ('raw','fried','packaged'):
+        P=await plan(reply(item('Stuff',None,'g','',kind=kind)),'stuff')
+        ok(f'"how much" of {kind} food offers grams, not katori',[o['label'] for o in P['asks'][0]['options']]==['25 g','50 g','100 g'],P['asks'])
+
+    # wording
+    q=lambda name,said,unit='piece',n=1,**k:plan(reply(item(name,n,unit,said,ug=60,per=(300,6,35,15),**k)),said)
+    P=await plan(reply(item('Veg puff',None,'piece','',ug=60)),'veg puff')
+    ok('"How many veg puff?"',P['asks'][0]['text']=='How many veg puff?',P['asks'])
+    for name,text in (('Cake','How big is one piece of cake?'),('Puri','How big is one puri?'),('Dosa','How big is one dosa?'),('Idli','How big is one idli?'),('Chapati','How big is one chapati?'),('Brown bread','How big is one slice of brown bread?')):
+        P=await q(name,'2 of them',n=2)
+        ok(text,P['asks'][0]['text']==text,P['asks'])
+    P=await plan(reply(PHULKA(2,'2 phulkas',adds=[add('ghee',None,'with ghee')])),'2 phulkas with ghee',{'pieces':{'roti':25}})
+    ok('the ghee question says it is for all of it',P['asks'][0]['hint']=='In total, for all of it.',P['asks'])
+    P=await plan(reply(PHULKA(2,'2 phulkas',adds=[add('ghee',None,'ghee on each')])),'2 phulkas, ghee on each',{'pieces':{'roti':25}})
+    ok('no "in total" hint when he said each',not P['asks'][0]['hint'],P['asks'])
+
     # a stated roti weight is cooked weight unless he says atta
     ROT=lambda n,unit,q,**k:item('Roti',n,unit,q,base='Phulka / roti (atta)',ug=25,**k)
     P=await plan(reply(ROT(100,'g','100 g')),'100 g roti')
@@ -201,7 +255,7 @@ async def main():
     ok('a food already logged that day is flagged',"Already logged on this day" in t)
     # My sizes
     await p.click('[data-act=mxsizes]');await p.wait_for_timeout(250)
-    ok('My sizes: lists the units and pieces with the saved numbers',await p.input_value('#layer input[data-u=bowl]')=='250' and await p.input_value('#layer input[data-pc=roti]')=='25' and await p.locator('#layer input[data-u]').count()==7)
+    ok('My sizes: lists the units and pieces with the saved numbers',await p.input_value('#layer input[data-u=bowl]')=='250' and await p.input_value('#layer input[data-pc=roti]')=='25' and await p.locator('#layer input[data-u]').count()==6)
     ok('My sizes: 44 px, no sideways scroll',await ev("()=>document.documentElement.scrollWidth===390&&[...document.querySelectorAll('#layer button,#layer input')].every(e=>e.getBoundingClientRect().height>=43.5)"))
     await p.click('#layer [data-mxsz]:has(input[data-u=bowl]) [data-act=mxszdel]');await p.click('#layer form[data-form=mxsizes] button[type=submit]');await p.wait_for_timeout(300)
     ok('My sizes: removing the bowl asks again, other sizes kept',await p.locator('[data-ask="size:bowl"]').count()==1 and await ev("()=>C().mxSizes.pieces.roti")==25 and await ev("()=>C().keepMe")=='yes')
@@ -237,6 +291,12 @@ async def main():
     await p.fill('#mxtext','1 katori aloo sabzi, no oil');await p.click('form[data-form=mxask] button[type=submit]');await p.wait_for_function("()=>!state.mx.busy&&state.mx.items")
     await p.fill('form[data-form=mxfix] input[name=fix]','it was lunch');await p.click('form[data-form=mxfix] button[type=submit]');await p.wait_for_function("()=>!state.mx.busy&&state.mx.fixes.length===1");await p.wait_for_timeout(150)
     ok('Fix it: an earlier closing "no oil" still holds',await p.locator('[data-ask]').count()==0,await card())
+    # ---------- a size for one food in My sizes
+    await ev("()=>saveCfg({mxSizes:Object.assign({},C().mxSizes,{pieces:Object.assign({},(C().mxSizes||{}).pieces,{'bhujia bowl':50})})})")
+    await p.click('[data-act=mxsizes]');await p.wait_for_timeout(250)
+    t=await ev("()=>document.querySelector('#layer').innerText")
+    ok('My sizes: "Bowl of bhujia", and no general Plate row','Bowl of bhujia' in t and await p.locator('#layer input[data-u=plate]').count()==0 and await p.input_value('#layer input[data-pc="bhujia bowl"]')=='50',t)
+    await ev("()=>closeSheet()")
     # ---------- saved for later with a question
     await ev("d=>{entriesOn(d,'meal').forEach(e=>delEntry(e.id));state.mx=window.bodyMax.fresh();render()}",d)
     mock('/__max',{'busy':True,'replies':[]})
