@@ -11,7 +11,7 @@ create role authenticated; create role anon; create role service_role;`);
 await pg.exec(fs.readFileSync(new URL('../../app/cloud/1-database.sql',import.meta.url),'utf8'));
 const USERS={'test@example.com':{pw:'pw',id:'11111111-1111-1111-1111-111111111111'},'looksync@example.com':{pw:'pw',id:'22222222-2222-2222-2222-222222222222'},'fit@example.com':{pw:'pw',id:'33333333-3333-3333-3333-333333333333'},'max@example.com':{pw:'pw',id:'44444444-4444-4444-4444-444444444444'},'mealq@example.com':{pw:'pw',id:'55555555-5555-5555-5555-555555555555'}};
 for(const [em,u] of Object.entries(USERS))await pg.query('insert into auth.users values($1,$2)',[u.id,em]);
-let down=false,maxOff=false,maxLast=null,maxBusy=false;
+let down=false,maxOff=false,maxLast=null,maxBusy=false,maxReplies=[],maxCalls=0;
 const send=(res,code,obj)=>{res.writeHead(code,{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'});res.end(JSON.stringify(obj))};
 let chain=Promise.resolve();
 http.createServer((req,res)=>{
@@ -21,7 +21,7 @@ http.createServer((req,res)=>{
       const u=new URL(req.url,'http://x');const body=u.searchParams.get('health')!==null?{}:(b?JSON.parse(b):{});
       if(u.pathname==='/__down'){down=body.down;return send(res,200,{down})}
       if(u.pathname==='/__dump'){const r=await pg.query('select col,id,flat,ft,seq from records order by seq');return send(res,200,r.rows)}
-      if(u.pathname==='/__max'){if('off' in body)maxOff=!!body.off;if('busy' in body)maxBusy=!!body.busy;return send(res,200,{off:maxOff,last:maxLast})}
+      if(u.pathname==='/__max'){if('off' in body)maxOff=!!body.off;if('busy' in body)maxBusy=!!body.busy;if('replies' in body){maxReplies=body.replies||[];maxCalls=0}return send(res,200,{off:maxOff,last:maxLast,calls:maxCalls})}
       if(down){res.destroy();return}
       /* stand-in for the "max" edge function (Gemini): canned replies, same request and reply shape */
       if(u.pathname==='/functions/v1/max'){
@@ -29,10 +29,12 @@ http.createServer((req,res)=>{
         if(maxOff)return send(res,503,{error:'Max is not switched on yet'});
         if(maxBusy)return send(res,429,{error:'Max is busy (free limit reached). Try again in a minute.'});
         const pr=String(body.prompt||'');maxLast={prompt:pr,images:(body.images||[]).length};
-        if(pr.includes('QUESTION_TEST')&&!pr.includes('Earlier clarification'))return send(res,200,{result:{items:[],note:'',save_name:'',question:{text:'How big was the plate of rice?',options:['Half plate','Full plate','Two plates']}}});
-        if(pr.includes('NOT_FOOD_TEST'))return send(res,200,{result:{items:[],note:'That does not sound like food.',save_name:'',question:null}});
-        const full=pr.includes('Full plate');
-        return send(res,200,{result:{items:[{name:'Roti',portion:'2 rotis (about 55 g atta)',kcal:full?300:210,p:7,c:42,f:5},{name:'Dal tadka',portion:'1 katori (150 ml)',kcal:150,p:8.5,c:20,f:4.5},{name:'Paneer sabzi',portion:'1 katori',kcal:260,p:13,c:8,f:20}],note:'Mess sabzi has oil, so fat is on the higher side.',save_name:'Roti dal paneer',question:null}});
+        /* test-scripted replies, oldest first; the last one repeats */
+        maxCalls++;if(maxReplies.length)return send(res,200,{result:maxReplies.length>1?maxReplies.shift():maxReplies[0]});
+        if(pr.includes('NOT_FOOD_TEST'))return send(res,200,{result:{items:[],note:'That does not sound like food.',save_name:''}});
+        /* default: three foods whose quotes are in "100 g roti, 150 g dal, 100 g paneer sabzi" */
+        const it=(name,kind,n,quote,kcal,p,c,f)=>({name,kind,base:'',amount:{n,unit:'g',quote},size:{grams:0,quote:''},unit_grams:0,per100:{kcal,p,c,f},adds:[],kcal:0,p:0,c:0,f:0});
+        return send(res,200,{result:{items:[it('Roti','packaged',100,'100 g roti',210,7,42,5),it('Dal tadka','fried',150,'150 g dal',100,5.67,13.33,3),it('Paneer sabzi','fried',100,'100 g paneer sabzi',260,13,8,20)],note:'Mess sabzi numbers are for the weights you gave.',save_name:'Roti dal paneer'}});
       }
       /* Fitbit sync: same steps as the function (token format, 64 KB, normalise), then the real service_health SQL */
       if(u.pathname==='/functions/v1/remind'&&u.searchParams.get('health')!==null){

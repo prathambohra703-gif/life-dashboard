@@ -627,3 +627,30 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
 .bn-close:has(.lv-fill) .bn-list:has(>.bn-row2:first-child .timed)>.bn-row2:last-child:nth-child(odd):not(:has(.timed)){grid-column:auto}
 @media (min-width:600px){.bn-close:has(.lv-fill) .bn-item.timed{column-gap:6px;padding-right:38px}
   .bn-close:has(.lv-fill) .timed input[type=time]{width:98px;padding-left:8px;padding-right:6px;font-size:13px}}
+
+/* ---- Max 2: questions, the working, my sizes ---- */
+.mxh{font:600 var(--t-md)/1.25 var(--font-body);margin:0 0 var(--s2)}
+[data-max] .fld>span,[data-max] .lbl{font-size:12px}
+.mxt{margin:0;font-size:15px;overflow-wrap:anywhere;min-width:0}
+.mxs{margin:0;font-size:13px;overflow-wrap:anywhere}
+.mxwarn{color:var(--warn)}
+.mxask.miss{border-color:var(--warn)}
+.mxother{display:flex;align-items:center;gap:var(--s2);font-size:13px;color:var(--mute);flex-wrap:wrap}
+.mxother input{width:92px;min-height:44px;flex:none}
+.mxrem{align-self:flex-start;gap:var(--s2)}
+.mxhead{align-items:flex-start;justify-content:space-between;flex-wrap:nowrap}
+.mxhead .x{flex:none;min-width:44px;min-height:44px;margin:-10px -10px -8px 0}
+.mxnums{margin:0;font-size:13px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s2)}
+.mxk{font-size:30px;line-height:1.1;font-weight:500;color:var(--fg)}
+.mxitem .btn.sm{min-height:44px;font-size:13px}
+.mxgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mxgrid input{min-width:0;width:100%}
+.mxfix{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.mxfix input{flex:1;min-width:0;min-height:44px}
+.mxfix .btn{flex:none}
+.mxlink{min-height:44px;min-width:44px;margin-left:auto;padding:0 var(--s1);border:0;background:none;color:var(--accent);font:600 13px var(--font-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.mxsz{display:grid;grid-template-columns:minmax(0,1fr) 92px 24px 44px;align-items:center;gap:var(--s2)}
+.mxsz span{font-size:14px;overflow-wrap:anywhere}
+.mxsz input{min-height:44px;min-width:0;width:100%}
+.mxsz .x{min-width:44px;min-height:44px}
+.mxsz.gone>span:first-child{text-decoration:line-through;color:var(--mute)}
