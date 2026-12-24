@@ -550,3 +550,80 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
   .r4-out{display:none}
   .r4-draw svg path,.r4-draw .bn-ico path{stroke-dashoffset:0}
 }
+
+/* ===================== Living Today (ui/living.js) ===================== */
+/* water */
+.lv-water{width:100%;height:178px;flex:none}
+.lv-water canvas{width:100%;height:100%;display:block}
+.bn-wbody:has(.lv-water){flex-direction:column;align-items:stretch;gap:var(--s2)}
+.bn-wbody:has(.lv-water) .bn-dots{display:flex;gap:5px;flex:none;justify-content:center}
+.bn-wbody:has(.lv-water) .bn-dots i{width:7px;height:7px;aspect-ratio:auto;border-width:1px;transition:background .3s}
+.bn-water .btn.pri{background:linear-gradient(#9ccbd2,#7fb4c0);color:#10252c}
+.bn-water .bn-dots i.on{background:#8cc8d2;border-color:#8cc8d2}
+.lv-dust{position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;pointer-events:none}
+/* habit tiles */
+.bn-close:has(.lv-fill) .bn-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bn-close:has(.lv-fill) .bn-row2{position:relative;display:block;overflow:hidden;isolation:isolate;border-radius:16px;background:var(--elev-2);border:1px solid var(--edge-soft);min-height:116px;transition:transform .18s var(--ease)}
+.bn-close:has(.lv-fill) .bn-row2:active{transform:scale(.975)}
+.bn-close:has(.lv-fill) .bn-row2:last-child:nth-child(odd){grid-column:1/-1}
+.bn-close:has(.lv-fill) .bn-item{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;border:0;min-height:116px;padding:12px 12px 14px;position:relative}
+.bn-close:has(.lv-fill) .bn-lbl{flex:none;width:100%;margin-top:auto;font-weight:600;font-size:14px}
+.bn-close:has(.lv-fill) .bn-item .bn-sub{color:#e6e1d5}
+.bn-close:has(.lv-fill) .bn-item.done .bn-lbl>span:first-child{color:var(--fg);text-decoration-color:rgba(238,234,224,.45)}
+.bn-close:has(.lv-fill) .bn-item.done .bn-tick{background:rgba(238,234,224,.92);border-color:transparent}
+.bn-close:has(.lv-fill) .bn-item.done .bn-tick .bn-ico{stroke:#1d2b26}
+.bn-close:has(.lv-fill) .bn-hm{position:absolute;top:2px;right:2px;z-index:2}
+.bn-close:has(.lv-fill) .bn-streak{position:absolute;top:15px;left:48px;max-width:calc(100% - 96px);background:rgba(12,18,18,.42);color:#e4eadb}
+.bn-close:has(.lv-fill) .bn-item input[type=time]{width:100%;max-width:132px;min-height:44px;background:rgba(12,18,18,.35)}
+.lv-fill{position:absolute;inset:0 0 -24px;z-index:-1;transform:translateY(calc((1 - var(--f))*(100% - 12px)));transition:transform .95s var(--soft,cubic-bezier(.3,.9,.3,1));background:linear-gradient(180deg,color-mix(in srgb,var(--c) 92%,#000),color-mix(in srgb,var(--c) 78%,#000))}
+.lv-fill::before{content:'';position:absolute;left:0;width:200%;height:12px;top:-11px;background:color-mix(in srgb,var(--c) 92%,#000);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q20 -3 40 6T80 6V12H0z'/%3E%3C/svg%3E") 0 0/80px 12px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q20 -3 40 6T80 6V12H0z'/%3E%3C/svg%3E") 0 0/80px 12px repeat-x}
+.bn-ring .v{transition:stroke-dashoffset .95s var(--soft,cubic-bezier(.3,.9,.3,1))}
+.bn-cprog .bn-bar i{transition:width .95s var(--soft,cubic-bezier(.3,.9,.3,1))}
+@media (min-width:600px){.bn-close:has(.lv-fill) .bn-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bn-close:has(.lv-fill) .bn-row2:last-child:nth-child(odd){grid-column:auto}
+  .bn-close:has(.lv-fill) .bn-row2:last-child:nth-child(4n+3){grid-column:span 2}}
+@media (min-width:1024px){
+  .lv-water{height:236px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .lv-fill::before{animation:lvwave 5s linear infinite}
+}
+@media (prefers-reduced-motion:reduce){.lv-fill,.bn-ring .v,.bn-cprog .bn-bar i,.bn-row2{transition:none!important}}
+@keyframes lvwave{from{transform:translateX(-80px)}to{transform:none}}
+.bn-close:has(.lv-fill) .bn-row2{display:grid}
+.bn-close:has(.lv-fill) .bn-item{height:100%}
+.bn-prot .bn-pbody{flex:1;align-content:center}
+.bn-water .lv-water{margin-top:-4px}
+@media (min-width:1024px){.bn-water .lv-water{margin-top:-20px}}
+/* springs (curves are set by ui/living.js) */
+.enter .card{animation:none}
+.lv-water canvas{touch-action:pan-y;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){
+  .btn,.chip,.fab,#fab button,.qbtn,.pill,nav.tabs button{transition:transform .5s var(--pop,ease),background .2s,border-color .2s,color .2s}
+  .btn:active,.chip:active,.qbtn:active,button.pill:active,nav.tabs button:active{transform:scale(.94);transition-duration:.09s}
+  .bn-close:has(.lv-fill) .bn-row2{transition:transform .5s var(--pop,ease)}
+  .bn-close:has(.lv-fill) .bn-row2:active{transform:scale(.965);transition-duration:.09s}
+}
+/* smaller habit tiles */
+.bn-close:has(.lv-fill) .bn-list{gap:8px}
+.bn-close:has(.lv-fill) .bn-row2{min-height:84px;border-radius:14px}
+.bn-close:has(.lv-fill) .bn-item{min-height:84px;padding:9px 11px 10px;gap:5px}
+.bn-close:has(.lv-fill) .bn-item .bn-tick{width:22px;height:22px}
+.bn-close:has(.lv-fill) .bn-lbl{font-size:13px;line-height:1.25}
+.bn-close:has(.lv-fill) .bn-hm{top:-3px;right:0}
+.bn-close:has(.lv-fill) .bn-streak{top:9px;left:40px;max-width:calc(100% - 84px)}
+/* wake and bed lie flat across two columns, so their clock box no longer stretches the row */
+.bn-close:has(.lv-fill) .bn-row2:has(.timed){grid-column:span 2}
+.bn-close:has(.lv-fill) .bn-item.timed{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;column-gap:10px;row-gap:3px;padding-right:46px}
+.bn-close:has(.lv-fill) .timed .bn-tickb,.bn-close:has(.lv-fill) .timed input[type=time]{grid-row:1/span 2}
+.bn-close:has(.lv-fill) .timed input[type=time]{grid-column:3;width:112px}
+.bn-close:has(.lv-fill) .timed .bn-lbl{grid-column:2;grid-row:1;margin:0;width:auto}
+.bn-close:has(.lv-fill) .timed:not(:has(.bn-streak)) .bn-lbl{grid-row:1/span 2}
+.bn-close:has(.lv-fill) .timed .bn-streak{position:static;grid-column:2;grid-row:2;justify-self:start;max-width:100%}
+.bn-close:has(.lv-fill) .bn-row2:has(.timed):last-child{grid-column:1/-1}
+.bn-close:has(.lv-fill) .bn-row2:has(+ .bn-row2:last-child .timed):nth-child(even){grid-column:span 2}
+.bn-close:has(.lv-fill) .bn-list:has(>.bn-row2:first-child .timed)>.bn-row2:last-child:nth-child(odd):not(:has(.timed)){grid-column:auto}
+@media (min-width:600px){.bn-close:has(.lv-fill) .bn-item.timed{column-gap:6px;padding-right:38px}
+  .bn-close:has(.lv-fill) .timed input[type=time]{width:98px;padding-left:8px;padding-right:6px;font-size:13px}}
