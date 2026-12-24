@@ -360,70 +360,20 @@
   state.mx=state.mx||mxNew();
   const mxNum=v=>{const x=typeof v==='number'?v:parseFloat(v);return isFinite(x)?x:NaN};
   const mxR=(v,k)=>Math.round(v*k)/k;
-  /* Max only names the food and counts portions. The numbers for anything in the food table come from the table, worked out here,
-     so the same food always costs the same. These rows cover food he logs that the shared table lacks. */
-  const MX_ROWS=[
-    ['Phulka plain','roti, chapati, phulka, mess roti: use this unless he says big or restaurant','1 small (about 25 g atta, no ghee)',85,3,17,0.5],
-    ['Phulka with ghee','ghee roti, ghee chapati, ghee phulka','1 small (about 25 g atta, half tsp ghee)',105,3,17,2.8],
-    ['Large roti','big or restaurant roti','1 large (about 40 g, no ghee)',118,3.6,22,1.8],
-    ['Large roti with ghee','big ghee roti','1 large (about 45 g, 1 tsp ghee)',160,3.6,22,6.3],
-    ['Small puri','poori, puris, mess puri','1 small (about 20 g, deep fried)',70,1.3,8.5,3.5],
-    ['Dry veg sabzi, mess','cabbage, beans, drumstick, lauki, onion sabzi','1 katori (150 g, with oil)',125,3,12,7],
-    ['Peas sabzi','matar sabzi','1 katori (150 g)',150,7,19,5],
-    ['Oily seasoned rice','lemon rice, tadka rice, podi rice','1 katori (150 g, 1.5 tsp oil)',260,4.5,43,7.8],
-    ['Podi dosa','ghee podi dosa','1 medium (about 95 g)',195,4,27,8],
-    ['Malabar parotta','parotta, porotta','1 piece (about 80 g)',265,5,35,11.5],
-    ['Veg kurma','korma, salna','1 small bowl (100 g)',110,2.5,8,7.5],
-    ['Mirchi bajji','chilli bajji','1 piece (about 55 g, deep fried)',125,2.5,13,7],
-    ['Punugulu','punugu','5 pieces (about 80 g, deep fried)',210,4.5,26,9.5],
-    ['Mysore bonda','mysore vada, mysore bajji','1 piece (about 50 g, deep fried)',150,3,18,7.2],
-    ['Papad','appalam, papadum, roasted papad','1 piece (about 12 g, roasted)',38,2.5,6.5,0.3],
-    ['Khichia with ghee','khichiya papad','1 piece with 1 tsp ghee',115,1.5,16,5.2],
-    ['Veg frankie','veg roll, kathi roll veg','1 roll (about 160 g)',345,7.5,48,13.5],
-    ['White sauce pasta','alfredo, spaghetti','1 bowl (200 g)',375,10,48,16],
-    ['Carrot','gajar','1 medium (60 g, raw)',25,0.6,5.8,0.1],
-    ['Cucumber','kheera','1 medium (200 g, raw)',30,1.3,7.2,0.2],
-    ['Pear','nashpati','1 medium (170 g)',97,0.6,26,0.2],
-    ['Guava','amrud','1 medium (100 g)',68,2.6,14.3,1],
-    ['Thai guava','large guava','1 large (350 g)',200,5,46,1.8],
-    ['Pomegranate','anar','100 g arils',83,1.7,18.7,1.2],
-    ['Sweet corn boiled','bhutta, corn','1 cup (160 g)',150,5.5,33,2.2],
-    ['Sweet potato','shakarkandi','100 g boiled',80,1.4,18.5,0.1]
-  ];
-  const MX_HIDE=['Roti / chapati plain','Roti with ghee'];   // the same food as Large roti: one name each, so "2 rotis" can only mean one thing
-  const mxRows=()=>MX_ROWS.concat(REF.filter(r=>!MX_HIDE.includes(r[0])));
-  /* one rule for Max and for the Wispr logger: a table food costs what the table says, times the count, unless the count is plainly wrong */
-  function mxFromTable(ref,qty,est){
-    const r=mxRow(ref),q=mxNum(qty);if(!r||!(q>0&&q<=30))return null;const kr=r[3]*q;
-    if(est>0&&(kr/est>2.5||kr/est<.4))return null;
-    return {ref:r[0],kcal:Math.round(kr),p:mxR(r[4]*q,10),c:mxR(r[5]*q,10),f:mxR(r[6]*q,10)};
-  }
-  window.foodFromTable=mxFromTable;window.foodTableRows=()=>mxRows();
-  const mxRow=n=>{n=String(n||'').trim().toLowerCase();return n?mxRows().find(r=>r[0].toLowerCase()===n):null};
-  const MX_CAP=19400;   // the max function cuts the prompt at 20,000 characters, so the table goes last and is trimmed to fit
-  function mxTable(used){
-    let o='\n\nFOOD TABLE. One line per food: exact name | other names | one portion | kcal in one portion.\n';
-    for(const r of mxRows()){const l=r[0]+' | '+r[1]+' | '+r[2]+' | '+r[3]+'\n';if(used+o.length+l.length>MX_CAP)break;o+=l}
-    return o;
-  }
-  const MX_REF_RULE='If a food matches a line of the FOOD TABLE at the end (by name, other name or plain meaning), set "ref" to that line\'s exact name and "qty" to how many of its portions he ate as a number (3 rotis = 3, half a katori = 0.5, 200 g of a 100 g line = 2); the app works out the calories from them. Do not use a table line for a different food, a branded product whose label you know, or a clearly different recipe: then leave "ref" empty and estimate. ';
   function maxPrompt2(text,answers,nph){
-    const p=maxBase(text,answers,nph);return p+mxTable(p.length);
-  }
-  function maxBase(text,answers,nph){
     const now=new Date(),d=state.date,usual=(C().mealTpl||[]),seen={},recent=[];
     state.entries.filter(e=>e.type==='meal'&&e.name).sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(e=>{
-      const k=String(e.name).toLowerCase();if(seen[k]||recent.length>=20)return;seen[k]=1;
+      const k=String(e.name).toLowerCase();if(seen[k]||recent.length>=30)return;seen[k]=1;
       recent.push(e.name+(e.portion?' ('+e.portion+')':'')+': '+Math.round(e.kcal||0)+' kcal, P '+mxR(+e.p||0,10)+', C '+mxR(+e.c||0,10)+', F '+mxR(+e.f||0,10));
     });
     const ut=usual.map(t=>t.name+' (total '+Math.round(sum(t.items,i=>+i.kcal||0))+' kcal, P '+mxR(sum(t.items,i=>+i.p||0),10)+', C '+mxR(sum(t.items,i=>+i.c||0),10)+', F '+mxR(sum(t.items,i=>+i.f||0),10)+') = '+t.items.map(i=>i.name+(i.portion?' ('+i.portion+')':'')+' '+Math.round(+i.kcal||0)+' kcal P'+mxR(+i.p||0,10)+' C'+mxR(+i.c||0,10)+' F'+mxR(+i.f||0,10)).join('; '));
     return 'You are Max, a meal-logging agent inside a personal tracker. The user is Pratham, an Indian vegetarian (dairy yes, no eggs) who eats college hostel mess food and home food. Work out what he ate and give realistic numbers per Indian portion: 1 roti is about 25 to 30 g atta, 1 katori is about 150 ml, mess sabzi has oil. Today is '+todayStr()+(d!==todayStr()?' and he is logging for '+d:'')+', the time is '+pad(now.getHours())+':'+pad(now.getMinutes())+'.\n\n'+
       'His usual meals (when he says "my usual breakfast" or similar, use exactly these items and numbers):\n'+(ut.length?ut.join('\n'):'(none saved yet)')+'\n\n'+
-      'His recently logged meals (use these numbers only for a food that is NOT in the FOOD TABLE, scaled to the portion he ate now):\n'+(recent.length?recent.join('\n'):'(none yet)')+'\n\n'+
+      'His recently logged meals with his own per-portion numbers (reuse these numbers when he eats the same thing again):\n'+(recent.length?recent.join('\n'):'(none yet)')+'\n\n'+
       (nph?'He attached '+nph+' photo'+(nph===1?'':'s')+' of the plate. Use them together with the text.\n\n':'')+
       'What he says he ate: '+(text||'(see the photo)')+'\n'+(answers&&answers.length?'Earlier clarification: '+answers.map(a=>'You asked "'+a.q+'" and he answered "'+a.a+'".').join(' ')+'\n':'')+'\n'+
-      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","ref":"","qty":0,"kcal":0,"p":0,"c":0,"f":0}],"note":"one short line","save_name":"suggested usual-meal name or empty","question":null}\n'+
-      'Rules: one item per food or drink. '+MX_REF_RULE+'If he names one of his usual meals (for example "overnight oats"), return it as ONE item with that usual meal\'s exact name, portion "usual" and its total kcal, p, c and f (shown in brackets above), not its separate ingredients. "portion" says the portion you assumed, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. Ask a question ONLY if a portion is truly unknowable and would change the calories by more than 30 percent; then set "question":{"text":"short question","options":["up to 4 short answers"]}, otherwise estimate the typical portion and state the assumption in "portion". Never refuse. If the text is not about food, return "items":[] and say so in "note".';
+      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","kcal":0,"p":0,"c":0,"f":0}],"note":"one short line","save_name":"suggested usual-meal name or empty","question":null}\n'+
+      'Rules: one item per food or drink. If he names one of his usual meals (for example "overnight oats"), return it as ONE item with that usual meal\'s exact name, portion "usual" and its total kcal, p, c and f (shown in brackets above), not its separate ingredients. "portion" says the portion you assumed, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. Ask a question ONLY if a portion is truly unknowable and would change the calories by more than 30 percent; then set "question":{"text":"short question","options":["up to 4 short answers"]}, otherwise estimate the typical portion and state the assumption in "portion". Never refuse. If the text is not about food, return "items":[] and say so in "note".';
   }
   function mxClean(r){
     const arr=Array.isArray(r&&r.items)?r.items:[],items=[];
@@ -431,11 +381,7 @@
       const name=String(it&&it.name||'').trim().slice(0,120),k=mxNum(it&&it.kcal);
       if(!name||!(k>=0&&k<=3000))return;
       const g=v=>{const x=mxNum(v);return x>=0&&x<=1000?mxR(x,10):0};
-      const o={name,portion:String(it.portion||'').trim().slice(0,80),kcal:Math.round(k),p:g(it.p),c:g(it.c),f:g(it.f)};
-      const tb=mxFromTable(it.ref,it.qty,k);if(tb)Object.assign(o,tb);
-      /* an estimate must add up: protein and carbs are 4 kcal a gram, fat 9. If its own grams come to clearly more, the calories were too low */
-      else{const own=4*o.p+4*o.c+9*o.f;if(own>k*1.2&&own-k>25&&own<=3000)o.kcal=Math.round(own/5)*5}
-      items.push(o);
+      items.push({name,portion:String(it.portion||'').trim().slice(0,80),kcal:Math.round(k),p:g(it.p),c:g(it.c),f:g(it.f)});
     });
     let q=null;
     if(r&&r.question&&typeof r.question==='object'){
@@ -477,7 +423,6 @@
   }
   const mxTot=its=>its.reduce((a,i)=>({k:a.k+(mxNum(i.kcal)||0),p:a.p+(mxNum(i.p)||0),c:a.c+(mxNum(i.c)||0),f:a.f+(mxNum(i.f)||0)}),{k:0,p:0,c:0,f:0});
   const mxTotTxt=t=>Math.round(t.k)+' kcal · P '+Math.round(t.p)+' · C '+Math.round(t.c)+' · F '+Math.round(t.f);
-  const mxDup=i=>{const k=String(i.name).trim().toLowerCase();return entriesOn(state.date,'meal').some(e=>String(e.name||'').trim().toLowerCase()===k)};
   function maxCard(){
     const e=state.mx,ai=!!state.sampleFn;
     let o='<section class="card" data-max><h2>Max<small>your meal agent</small></h2>';
@@ -491,7 +436,7 @@
     if(e.items){
       const t=mxTot(e.items),num=(nm,v,step,lab)=>'<label class="fld"><span>'+lab+'</span><input type="number" step="'+step+'" min="0" name="'+nm+'" value="'+esc(v)+'" inputmode="decimal"></label>';
       o+='<div class="sep"></div><div class="row sp wrap"><span class="lbl">Max says</span><span class="mono" id="mxtot" style="font-size:13px">'+mxTotTxt(t)+'</span></div>'+(e.note?'<p class="muted" style="font-size:13px;margin:8px 0 0">'+esc(e.note)+'</p>':'')+
-        '<form data-form="mxlog" class="stack" style="margin-top:12px">'+e.items.map((i,n)=>'<div class="pend" data-mxrow="'+n+'"><input type="text" name="n'+n+'" value="'+esc(i.name)+'" aria-label="Item name"><input type="text" name="q'+n+'" value="'+esc(i.portion)+'" aria-label="Portion" placeholder="Portion"><p class="muted mx-basis" style="font-size:12px;margin:0">'+(i.ref?'From your food table: '+esc(i.ref):'Max’s estimate')+(mxDup(i)?'<br><b style="color:var(--warn)">Already logged on this day. Log it only if you had it again.</b>':'')+'</p><div class="fgrid" style="grid-template-columns:repeat(4,1fr)">'+num('k'+n,i.kcal,1,'kcal')+num('p'+n,i.p,0.1,'P g')+num('c'+n,i.c,0.1,'C g')+num('f'+n,i.f,0.1,'F g')+'</div></div>').join('')+
+        '<form data-form="mxlog" class="stack" style="margin-top:12px">'+e.items.map((i,n)=>'<div class="pend" data-mxrow="'+n+'"><input type="text" name="n'+n+'" value="'+esc(i.name)+'" aria-label="Item name"><input type="text" name="q'+n+'" value="'+esc(i.portion)+'" aria-label="Portion" placeholder="Portion"><div class="fgrid" style="grid-template-columns:repeat(4,1fr)">'+num('k'+n,i.kcal,1,'kcal')+num('p'+n,i.p,0.1,'P g')+num('c'+n,i.c,0.1,'C g')+num('f'+n,i.f,0.1,'F g')+'</div></div>').join('')+
         (e.saveOpen?'<label class="fld"><span>Name for your usual meal</span><input type="text" name="sname" value="'+esc(e.saveName)+'" maxlength="60"></label><div class="row wrap"><button class="btn pri" type="submit" data-save="1">Log + save</button><button class="btn ghost" type="button" data-act="mxsavecancel">Back</button></div>'
           :'<div class="row wrap"><button class="btn pri" type="submit">Log to '+esc(dlabel(state.date))+'</button><button class="btn" type="button" data-act="mxsaveopen">Log + save as usual</button></div>')+'</form>';
     }
@@ -551,12 +496,11 @@
     tplTotUpdate(document.querySelector('#layer form[data-form="nusave"]'));
   }
   function nuMsg(m){state.nu.msg=m;const el=document.querySelector('#layer [data-numsg]');if(el){el.textContent=m;el.hidden=!m}}
-  function recipePrompt(name,text){const p=recipeBase(name,text);return p+mxTable(p.length)}
-  function recipeBase(name,text){
+  function recipePrompt(name,text){
     return 'You are Max, a nutrition agent inside a personal tracker. The user is Pratham, an Indian vegetarian (dairy yes, no eggs). Give realistic numbers for the exact amounts he states, using Indian household measures: 1 tbsp is about 15 ml, 1 katori is about 150 ml, 1 roti is about 25 to 30 g atta, a protein powder scoop is about 30 g.\n\n'+
       'These are the ingredients of ONE recipe called "'+name+'", which he will save as a usual meal: '+text+'\n\n'+
-      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","ref":"","qty":0,"kcal":0,"p":0,"c":0,"f":0}],"note":"one short line"}\n'+
-      'Rules: one item per ingredient, in the order he gave them. '+MX_REF_RULE+'"portion" is the amount he gave, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. If an amount is missing, assume the typical amount and say so in "portion". Never refuse. If the text is not food, return "items":[] and say so in "note".';
+      'Reply with strict JSON only, in this shape: {"items":[{"name":"","portion":"","kcal":0,"p":0,"c":0,"f":0}],"note":"one short line"}\n'+
+      'Rules: one item per ingredient, in the order he gave them. "portion" is the amount he gave, in plain words. kcal is a number rounded to 5; p, c and f are grams rounded to 1 decimal. If an amount is missing, assume the typical amount and say so in "portion". Never refuse. If the text is not food, return "items":[] and say so in "note".';
   }
   async function nuAsk(){
     const n=state.nu;nuRead();if(n.busy)return;

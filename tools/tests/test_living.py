@@ -47,25 +47,5 @@ async def main():
     c,p=await at(b,reduced_motion='reduce');ev=p.evaluate
     await p.click('.bn-water [data-n="250"]');await p.wait_for_timeout(100)
     ok('reduced motion: level is right at once, nothing loops',await ev("LIVING._w.shown===LIVING._w.target&&LIVING._w.raf===0&&!document.getAnimations().some(a=>/^lv/.test(a.animationName||''))"))
-    # ---- Max: table arithmetic
-    cl=lambda it:ev("i=>window.bodyMax.clean({items:[i]}).items[0]",it)
-    r=await cl({'name':'Phulka','portion':'4','ref':'Phulka plain','qty':4,'kcal':300,'p':9,'c':50,'f':1})
-    ok('max: a table food uses table numbers times the count',(r['kcal'],r['p'],r['c'],r['f'])==(340,12,68,2) and r['ref']=='Phulka plain',r)
-    r2=await cl({'name':'Phulka','ref':'phulka plain','qty':4,'kcal':400});ok('max: same food, same number, whatever Max guessed',r2['kcal']==340,r2)
-    r=await cl({'name':'Paneer','ref':'Paneer full-fat','qty':20,'kcal':282});ok('max: a miscounted portion is not trusted',r['kcal']==282 and 'ref' not in r,r)
-    r=await cl({'name':'Bar','ref':'Made up','qty':1,'kcal':200});ok('max: an unknown table name keeps the estimate',r['kcal']==200 and 'ref' not in r,r)
-    pr=await ev("""()=>{for(let i=0;i<40;i++)addEntry({type:'meal',name:'A rather long meal name number '+i,portion:'one very large serving bowl with everything',kcal:300,p:10,c:30,f:9,date:todayStr()});return window.bodyMax.prompt('2 phulka and dal '.repeat(20),[],2)}""")
-    ok('max: prompt fits the 20,000 limit with the table last',len(pr)<=19500 and 'Phulka plain |' in pr and pr.index('FOOD TABLE. One line')>pr.index('strict JSON'),len(pr))
-    ok('max: the whole table fits on a normal day',await ev("()=>{state.entries.filter(e=>/rather long/.test(e.name||'')).forEach(e=>delEntry(e.id));const p=window.bodyMax.prompt('2 phulka',[],0);return foodTableRows().length>170&&foodTableRows().every(r=>p.includes('\\n'+r[0]+' | '))}"))
-    await ev("()=>{addEntry({type:'meal',name:'Small puris',kcal:700,p:13,c:85,f:35,date:todayStr()});state.view='fuel';state.mx.items=window.bodyMax.clean({items:[{name:'small puris',ref:'Small puri',qty:10,kcal:700}]}).items;render()}")
-    ok('max: warns when that food is already logged that day',await ev("/Already logged on this day/.test(document.querySelector('.mx-basis').textContent)&&/food table: Small puri/.test(document.querySelector('.mx-basis').textContent)"))
-    r=await cl({'name':'Odd','kcal':100,'p':10,'c':20,'f':10});ok('max: an estimate whose grams say more is raised',r['kcal']==210,r)
-    # ---- Wispr logger uses the same table and asks about repeats
-    d=await ev("todayStr()");it={'kind':'meal','name':'Rotis','portion':'3 rotis','ref':'Phulka plain','qty':3,'kcal':330,'p':9,'c':60,'f':2}
-    n=await ev("([it,d])=>{const r=wlApplyOne(it,'t1#0',d);return state.entries.filter(e=>e.name==='Rotis').map(e=>[e.kcal,e.p])}",[it,d]);ok('wispr: a table food uses the table',n==[[255,9]],n)
-    q=await ev("([it,d])=>{const r=wlPlan(it,'t2#0',d);return r.ask&&r.ask.question}",[it,d]);ok('wispr: the same meal from another note is asked, not added',q and 'already logged' in q,q)
-    ok('wispr: Yes adds it',await ev("([it,d])=>{const o=wlPlan(it,'t2#0',d).ask.options[0].item;wlApplyOne(o,'t2#0',d);return state.entries.filter(e=>e.name==='Rotis').length}",[it,d])==2)
-    ok('wispr: a different count is a different meal',await ev("([it,d])=>!wlPlan({...it,portion:'1 roti',qty:1,kcal:100},'t3#0',d).ask",[it,d]))
-    ok('wispr: the same note read again is not a repeat',await ev("([it,d])=>!wlPlan(it,'t1#0',d).ask",[it,d]))
     errs+=p.errs;ok('no page errors',not errs,errs);await c.close();await b.close();await _h.close();finish()
 asyncio.run(main())
