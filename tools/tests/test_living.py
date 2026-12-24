@@ -11,18 +11,21 @@ async def at(b,iso='2026-12-02T10:00:00+05:30',w=390,h=844,**kw):
 async def main():
     b=await _h.launch();errs=[]
     c,p=await at(b);ev=p.evaluate
-    # ---- landscape
-    g="habits(todayStr()).items.filter(i=>!i.skipped&&!(i.optional&&!i.done))"
-    ok('garden: one flower per counted habit',await ev("document.querySelectorAll('.lv-sway').length===%s.length"%g))
-    lab="document.querySelector('.lv-scene').getAttribute('aria-label')"
-    n0=await ev("habits(todayStr()).done")
+    # ---- hero is plain again; ticking a habit fills its tile
+    ok('no garden on Today',await ev("!document.querySelector('.lv-scene')&&!LIVING.scene"))
     await p.click('.bn-item[data-act=habit][data-key=mobility]');await p.wait_for_timeout(120)
-    ok('garden: ticking a habit blooms exactly one flower',await ev("document.querySelectorAll('.lv-bloom').length")==1 and (' %d of '%(n0+1)) in await ev(lab),await ev(lab))
-    ok('garden: the tile fills fully',await ev("document.querySelector('.lv-fill[data-lvk=mobility]').style.getPropertyValue('--f').trim()")=='1.000')
-    ok('petals: overlay never takes taps',await ev("(()=>{const d=document.querySelector('.lv-dust');return !d||getComputedStyle(d).pointerEvents==='none'})()"))
-    await p.wait_for_timeout(2200);await ev("render()")
-    ok('garden: no bloom replays on a later redraw',await ev("document.querySelectorAll('.lv-bloom').length")==0)
-    ok('petals: overlay removes itself',await ev("!document.querySelector('.lv-dust')"))
+    ok('tile: ticking a habit fills it',await ev("document.querySelector('.lv-fill[data-lvk=mobility]').style.getPropertyValue('--f').trim()")=='1.000')
+    ok('drops: overlay never takes taps',await ev("(()=>{const d=document.querySelector('.lv-dust');return !!d&&getComputedStyle(d).pointerEvents==='none'})()"))
+    a0=await ev("document.querySelector('.bn-close').getAnimations({subtree:true}).filter(a=>a.constructor.name==='Animation').length");await p.wait_for_timeout(1300)
+    ok('tile: the spring plays once and ends',a0>0 and await ev("(render(),document.querySelector('.bn-close').getAnimations({subtree:true}).filter(a=>a.constructor.name==='Animation').length)")==0,a0)
+    ok('drops: overlay removes itself',await ev("!document.querySelector('.lv-dust')"))
+    # ---- screens, tab marker, sheets
+    await p.click('#tabs button[data-v=money]');await p.wait_for_timeout(60)
+    ok('screen: cards spring in after a tab change',await ev("document.getAnimations().some(a=>a.effect.target.matches&&a.effect.target.matches('#app .card')&&a.playState==='running')"))
+    ok('tabs: the marker glides',await ev("document.getAnimations().some(a=>a.effect.pseudoElement==='::after')"))
+    await ev("render()");ok('screen: a redraw picks the move up, not restarts it',await ev("Math.min(...document.getAnimations().filter(a=>a.effect.target.matches&&a.effect.target.matches('#app .card')&&a.constructor.name==='Animation').map(a=>+a.currentTime),9999)>50"))
+    await p.wait_for_timeout(1500);ok('screen: everything ends in place',await ev("[...document.querySelectorAll('#app .card')].every(c=>getComputedStyle(c).transform==='none'&&getComputedStyle(c).opacity==='1')"))
+    await p.click('#tabs button[data-v=today]');await p.wait_for_timeout(1500)
     # ---- water
     await ev("document.querySelector('.bn-water').scrollIntoView({block:'center'})");await p.wait_for_timeout(300)
     t0=await ev("totals(todayStr()).water");await p.click('.bn-water [data-n="250"]');await p.wait_for_timeout(200)
@@ -32,13 +35,13 @@ async def main():
     ok('water: the level settles on the real total',await ev("Math.abs(LIVING._w.shown-totals(todayStr()).water/C().targets.waterMl)<.002&&LIVING._w.pour===0"),await ev("[LIVING._w.shown,LIVING._w.pour]"))
     await p.click('.bn-water [data-n="-250"]');await p.wait_for_timeout(1500)
     ok('water: Undo lowers the level, no jug',await ev("LIVING._w.pour===0&&Math.abs(LIVING._w.shown-totals(todayStr()).water/C().targets.waterMl)<.01"))
+    await ev("(()=>{const c=document.querySelector('canvas[data-lv=water]'),b=c.getBoundingClientRect();c.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:b.left+b.width*.46,clientY:b.top+b.height*.8}))})()")
+    t1=await ev("totals(todayStr()).water");await p.wait_for_timeout(90)
+    ok('water: a touch makes ripples and logs nothing',await ev("Math.max(...LIVING._w.h)-Math.min(...LIVING._w.h)>.5") and await ev("totals(todayStr()).water")==t1)
+    await p.wait_for_timeout(5000);ok('water: ripples die out',await ev("Math.max(...LIVING._w.h)-Math.min(...LIVING._w.h)<.5"),await ev("Math.max(...LIVING._w.h)"))
     await ev("state.view='money';render()");await p.wait_for_timeout(200)
     ok('water: drawing stops away from Today',await ev("LIVING._w.raf")==0)
     errs+=p.errs;await c.close()
-    # ---- sky by hour, phone fit
-    for iso,sky in [('T06:00','dawn'),('T12:00','day'),('T18:00','dusk'),('T23:00','night')]:
-        c,p=await at(b,'2026-12-02'+iso+':00+05:30');ok('sky at '+iso+' is '+sky,await p.evaluate("document.querySelector('.lv-scene').dataset.sky")==sky)
-        ok('no sideways scroll at '+iso,await p.evaluate("document.documentElement.scrollWidth")==390);errs+=p.errs;await c.close()
     # ---- reduced motion
     c,p=await at(b,reduced_motion='reduce');ev=p.evaluate
     await p.click('.bn-water [data-n="250"]');await p.wait_for_timeout(100)
@@ -55,5 +58,13 @@ async def main():
     ok('max: the whole table fits on a normal day',await ev("()=>{state.entries.filter(e=>/rather long/.test(e.name||'')).forEach(e=>delEntry(e.id));const p=window.bodyMax.prompt('2 phulka',[],0);return REF.every(r=>p.includes('\\n'+r[0]+' | '))}"))
     await ev("()=>{addEntry({type:'meal',name:'Small puris',kcal:700,p:13,c:85,f:35,date:todayStr()});state.view='fuel';state.mx.items=window.bodyMax.clean({items:[{name:'small puris',ref:'Small puri',qty:10,kcal:700}]}).items;render()}")
     ok('max: warns when that food is already logged that day',await ev("/Already logged on this day/.test(document.querySelector('.mx-basis').textContent)&&/food table: Small puri/.test(document.querySelector('.mx-basis').textContent)"))
+    r=await cl({'name':'Odd','kcal':100,'p':10,'c':20,'f':10});ok('max: an estimate whose grams say more is raised',r['kcal']==210,r)
+    # ---- Wispr logger uses the same table and asks about repeats
+    d=await ev("todayStr()");it={'kind':'meal','name':'Rotis','portion':'3 rotis','ref':'Phulka plain','qty':3,'kcal':330,'p':9,'c':60,'f':2}
+    n=await ev("([it,d])=>{const r=wlApplyOne(it,'t1#0',d);return state.entries.filter(e=>e.name==='Rotis').map(e=>[e.kcal,e.p])}",[it,d]);ok('wispr: a table food uses the table',n==[[255,9]],n)
+    q=await ev("([it,d])=>{const r=wlPlan(it,'t2#0',d);return r.ask&&r.ask.question}",[it,d]);ok('wispr: the same meal from another note is asked, not added',q and 'already logged' in q,q)
+    ok('wispr: Yes adds it',await ev("([it,d])=>{const o=wlPlan(it,'t2#0',d).ask.options[0].item;wlApplyOne(o,'t2#0',d);return state.entries.filter(e=>e.name==='Rotis').length}",[it,d])==2)
+    ok('wispr: a different count is a different meal',await ev("([it,d])=>!wlPlan({...it,portion:'1 roti',qty:1,kcal:100},'t3#0',d).ask",[it,d]))
+    ok('wispr: the same note read again is not a repeat',await ev("([it,d])=>!wlPlan(it,'t1#0',d).ask",[it,d]))
     errs+=p.errs;ok('no page errors',not errs,errs);await c.close();await b.close();await _h.close();finish()
 asyncio.run(main())

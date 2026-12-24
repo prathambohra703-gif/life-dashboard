@@ -361,13 +361,41 @@
   const mxNum=v=>{const x=typeof v==='number'?v:parseFloat(v);return isFinite(x)?x:NaN};
   const mxR=(v,k)=>Math.round(v*k)/k;
   /* Max only names the food and counts portions. The numbers for anything in the food table come from the table, worked out here,
-     so the same food always costs the same. These rows cover mess food the shared table lacks. */
+     so the same food always costs the same. These rows cover food he logs that the shared table lacks. */
   const MX_ROWS=[
     ['Phulka plain','phulka, small thin roti, mess roti','1 small (about 25 g atta, no ghee)',85,3,17,0.5],
     ['Phulka with ghee','phulka with ghee, ghee phulka','1 small (about 25 g atta, half tsp ghee)',105,3,17,2.8],
-    ['Small puri','poori, puris, mess puri','1 small (about 20 g, deep fried)',70,1.3,8.5,3.5]
+    ['Small puri','poori, puris, mess puri','1 small (about 20 g, deep fried)',70,1.3,8.5,3.5],
+    ['Dry veg sabzi, mess','cabbage, beans, drumstick, lauki, onion sabzi','1 katori (150 g, with oil)',125,3,12,7],
+    ['Peas sabzi','matar sabzi','1 katori (150 g)',150,7,19,5],
+    ['Oily seasoned rice','lemon rice, tadka rice, podi rice','1 katori (150 g, 1.5 tsp oil)',260,4.5,43,7.8],
+    ['Podi dosa','ghee podi dosa','1 medium (about 95 g)',195,4,27,8],
+    ['Malabar parotta','parotta, porotta','1 piece (about 80 g)',265,5,35,11.5],
+    ['Veg kurma','korma, salna','1 small bowl (100 g)',110,2.5,8,7.5],
+    ['Mirchi bajji','chilli bajji','1 piece (about 55 g, deep fried)',125,2.5,13,7],
+    ['Punugulu','punugu','5 pieces (about 80 g, deep fried)',210,4.5,26,9.5],
+    ['Mysore bonda','mysore vada, mysore bajji','1 piece (about 50 g, deep fried)',150,3,18,7.2],
+    ['Papad','appalam, papadum, roasted papad','1 piece (about 12 g, roasted)',38,2.5,6.5,0.3],
+    ['Khichia with ghee','khichiya papad','1 piece with 1 tsp ghee',115,1.5,16,5.2],
+    ['Veg frankie','veg roll, kathi roll veg','1 roll (about 160 g)',345,7.5,48,13.5],
+    ['White sauce pasta','alfredo, spaghetti','1 bowl (200 g)',375,10,48,16],
+    ['Carrot','gajar','1 medium (60 g, raw)',25,0.6,5.8,0.1],
+    ['Cucumber','kheera','1 medium (200 g, raw)',30,1.3,7.2,0.2],
+    ['Pear','nashpati','1 medium (170 g)',97,0.6,26,0.2],
+    ['Guava','amrud','1 medium (100 g)',68,2.6,14.3,1],
+    ['Thai guava','large guava','1 large (350 g)',200,5,46,1.8],
+    ['Pomegranate','anar','100 g arils',83,1.7,18.7,1.2],
+    ['Sweet corn boiled','bhutta, corn','1 cup (160 g)',150,5.5,33,2.2],
+    ['Sweet potato','shakarkandi','100 g boiled',80,1.4,18.5,0.1]
   ];
   const mxRows=()=>MX_ROWS.concat(REF);
+  /* one rule for Max and for the Wispr logger: a table food costs what the table says, times the count, unless the count is plainly wrong */
+  function mxFromTable(ref,qty,est){
+    const r=mxRow(ref),q=mxNum(qty);if(!r||!(q>0&&q<=30))return null;const kr=r[3]*q;
+    if(est>0&&(kr/est>2.5||kr/est<.4))return null;
+    return {ref:r[0],kcal:Math.round(kr),p:mxR(r[4]*q,10),c:mxR(r[5]*q,10),f:mxR(r[6]*q,10)};
+  }
+  window.foodFromTable=mxFromTable;window.foodTableRows=()=>mxRows();
   const mxRow=n=>{n=String(n||'').trim().toLowerCase();return n?mxRows().find(r=>r[0].toLowerCase()===n):null};
   const MX_CAP=19400;   // the max function cuts the prompt at 20,000 characters, so the table goes last and is trimmed to fit
   function mxTable(used){
@@ -401,9 +429,9 @@
       if(!name||!(k>=0&&k<=3000))return;
       const g=v=>{const x=mxNum(v);return x>=0&&x<=1000?mxR(x,10):0};
       const o={name,portion:String(it.portion||'').trim().slice(0,80),kcal:Math.round(k),p:g(it.p),c:g(it.c),f:g(it.f)};
-      const r=mxRow(it.ref),q=mxNum(it.qty);
-      /* table numbers win, unless they are wildly unlike his own estimate: that means he picked the wrong line or miscounted */
-      if(r&&q>0&&q<=30){const kr=r[3]*q;if(!k||(kr/k<=2.5&&kr/k>=.4)){o.kcal=Math.round(kr);o.p=mxR(r[4]*q,10);o.c=mxR(r[5]*q,10);o.f=mxR(r[6]*q,10);o.ref=r[0]}}
+      const tb=mxFromTable(it.ref,it.qty,k);if(tb)Object.assign(o,tb);
+      /* an estimate must add up: protein and carbs are 4 kcal a gram, fat 9. If its own grams come to clearly more, the calories were too low */
+      else{const own=4*o.p+4*o.c+9*o.f;if(own>k*1.1&&own-k>15&&own<=3000)o.kcal=Math.round(own/5)*5}
       items.push(o);
     });
     let q=null;

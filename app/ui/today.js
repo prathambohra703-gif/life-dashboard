@@ -415,7 +415,7 @@
   }
   function bnHead(d,x){
     const dt=parse(d),pl=pokerLine(d);
-    return '<section class="card bn-card bn-head bn-span" data-bn="head" data-scene="coast">'+(window.LIVING?LIVING.scene(d,x.items):'')+'<div class="bn-head__l">'+
+    return '<section class="card bn-card bn-head bn-span" data-bn="head" data-scene="coast"><div class="bn-head__l">'+
       '<div class="bn-headtop"><div class="bn-date" data-td="date" aria-label="'+esc(dlabel(d)+' · '+x.mode)+'">'+esc(MON[dt.getMonth()])+' <b>'+dt.getDate()+'</b></div>'+x.nav+'</div>'+
       '<h2 class="bn-greet">'+esc(greet()+', Pratham')+'</h2><p class="bn-line" data-td="heroline">'+esc(x.line)+'</p></div>'+
       '<div class="bn-head__r">'+
@@ -670,7 +670,7 @@
       const wl=Math.round(T.waterMl-tot.water);if(T.waterMl>0&&wl>0&&tot.water>=0)f.push('water '+wl+' ml to go');
       if(f.length)line+=' · '+f.join(' · ')}
     const nav='<div class="td-nav"><button class="btn sm icon-btn" data-act="day" data-n="-1" aria-label="Previous day">‹</button>'+(d!==t?'<button class="btn sm" data-act="day" data-n="0">Today</button>':'')+'<button class="btn sm icon-btn" data-act="day" data-n="1" aria-label="Next day">›</button></div>';
-    const hero=bnHead(d,{mode,line,nav,items:H.items});
+    const hero=bnHead(d,{mode,line,nav});
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={

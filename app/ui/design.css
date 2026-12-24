@@ -560,22 +560,6 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
 .bn-wbody:has(.lv-water) .bn-dots i{width:7px;height:7px;aspect-ratio:auto;border-width:1px;transition:background .3s}
 .bn-water .btn.pri{background:linear-gradient(#9ccbd2,#7fb4c0);color:#10252c}
 .bn-water .bn-dots i.on{background:#8cc8d2;border-color:#8cc8d2}
-/* landscape */
-.bn-head:has(.lv-scene){overflow:hidden;isolation:isolate;padding-bottom:158px;border-color:rgba(238,234,224,.14)}
-.lv-scene{position:absolute;inset:0;z-index:-1;overflow:hidden}
-.lv-scene>*{position:absolute;pointer-events:none}
-.lv-land{left:0;bottom:0;width:100%;height:150px;display:block}
-.lv-scrim{inset:0;background:linear-gradient(180deg,rgba(8,14,18,.42),rgba(8,14,18,.2) 52%,rgba(8,14,18,0) 74%)}
-.bn-head:has(.lv-scene) .bn-line,.bn-head:has(.lv-scene) .bn-sync,.bn-head:has(.lv-scene) .bn-small{color:#f1ede3}
-.bn-head:has(.lv-scene) .bn-date b{color:#cfe3c6}
-.bn-head:has(.lv-scene) .td-nav .btn{background:rgba(14,22,26,.42);border-color:rgba(238,234,224,.22)}
-.lv-orb{width:46px;height:46px;border-radius:50%;right:24%;background:var(--o);box-shadow:0 0 34px 12px color-mix(in srgb,var(--o) 45%,transparent),0 0 110px 44px color-mix(in srgb,var(--o) 22%,transparent)}
-.lv-orb.moon{width:34px;height:34px;box-shadow:0 0 26px 6px rgba(232,236,223,.28);background:radial-gradient(circle at 34% 36%,#f6f7ee 0 40%,#d5dacb 100%)}
-.lv-stars{inset:0}.lv-stars i{position:absolute;width:1.5px;height:1.5px;border-radius:50%;background:#f0eee2;opacity:.6}.lv-stars i.b{width:2.5px;height:2.5px}
-.lv-cloud{width:92px;opacity:.2;left:0}.lv-cloud.a{top:44%}.lv-cloud.b{top:26%;width:64px;opacity:.14}
-.lv-balloon{width:24px;right:12%;top:39%}
-.lv-scene>b{width:3px;height:3px;border-radius:50%;background:#ffe9a3;box-shadow:0 0 8px 2px rgba(255,226,140,.6);opacity:0}
-.lv-grow,.lv-bloom,.lv-sway{transform-box:view-box;transform-origin:0 0}
 .lv-dust{position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;pointer-events:none}
 /* habit tiles */
 .bn-close:has(.lv-fill) .bn-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -591,53 +575,34 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
 .bn-close:has(.lv-fill) .bn-hm{position:absolute;top:2px;right:2px;z-index:2}
 .bn-close:has(.lv-fill) .bn-streak{position:absolute;top:15px;left:48px;max-width:calc(100% - 96px);background:rgba(12,18,18,.42);color:#e4eadb}
 .bn-close:has(.lv-fill) .bn-item input[type=time]{width:100%;max-width:132px;min-height:44px;background:rgba(12,18,18,.35)}
-.lv-fill{position:absolute;inset:0;z-index:-1;transform:translateY(calc((1 - var(--f))*(100% + 12px)));transition:transform .6s cubic-bezier(.3,.9,.3,1);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 92%,#000),color-mix(in srgb,var(--c) 78%,#000))}
+.lv-fill{position:absolute;inset:0 0 -24px;z-index:-1;transform:translateY(calc((1 - var(--f))*(100% - 12px)));transition:transform .95s var(--soft,cubic-bezier(.3,.9,.3,1));background:linear-gradient(180deg,color-mix(in srgb,var(--c) 92%,#000),color-mix(in srgb,var(--c) 78%,#000))}
 .lv-fill::before{content:'';position:absolute;left:0;width:200%;height:12px;top:-11px;background:color-mix(in srgb,var(--c) 92%,#000);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q20 -3 40 6T80 6V12H0z'/%3E%3C/svg%3E") 0 0/80px 12px repeat-x;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q20 -3 40 6T80 6V12H0z'/%3E%3C/svg%3E") 0 0/80px 12px repeat-x}
-.bn-ring .v{transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.3,1)}
-.bn-cprog .bn-bar i{transition:width .6s cubic-bezier(.3,.9,.3,1)}
+.bn-ring .v{transition:stroke-dashoffset .95s var(--soft,cubic-bezier(.3,.9,.3,1))}
+.bn-cprog .bn-bar i{transition:width .95s var(--soft,cubic-bezier(.3,.9,.3,1))}
 @media (min-width:600px){.bn-close:has(.lv-fill) .bn-list{grid-template-columns:repeat(4,minmax(0,1fr))}
   .bn-close:has(.lv-fill) .bn-row2:last-child:nth-child(odd){grid-column:auto}
   .bn-close:has(.lv-fill) .bn-row2:last-child:nth-child(4n+3){grid-column:span 2}}
 @media (min-width:1024px){
-  .bn-head:has(.lv-scene){min-height:330px;align-items:start;padding-bottom:28px}
-  .bn-head:has(.lv-scene) .bn-head__r{margin-top:48px}
-  .lv-land{height:190px}.lv-water{height:236px}
-  .lv-scrim{background:linear-gradient(90deg,rgba(8,14,18,.5),rgba(8,14,18,.22) 42%,rgba(8,14,18,0) 66%)}
-  .lv-orb{width:62px;height:62px;right:30%}.lv-orb.moon{width:46px;height:46px}
-  .lv-cloud.a{width:150px;top:30%}.lv-cloud.b{width:104px;top:14%}
-  .lv-balloon{width:36px;right:17%;top:22%}
+  .lv-water{height:236px}
 }
 @media (prefers-reduced-motion:no-preference){
-  .lv-sway{animation:lvsway 5.5s ease-in-out infinite alternate}
-  .lv-grow{animation:lvgrow .7s cubic-bezier(.2,1.3,.4,1) both}
-  .lv-bloom{animation:lvbloom .8s cubic-bezier(.2,1.6,.4,1) both}
-  .lv-boat{animation:lvboat 6s ease-in-out infinite alternate}
-  .lv-glint{animation:lvglint 5s ease-in-out infinite alternate}
-  .lv-cloud{animation:lvcloud 120s linear infinite}.lv-cloud.b{animation-duration:170s}
-  .lv-balloon{animation:lvfloat 11s ease-in-out infinite alternate}
-  .lv-stars i{animation:lvtw 3.6s ease-in-out infinite alternate}
-  .lv-scene>b{animation:lvfire 7s ease-in-out infinite}
   .lv-fill::before{animation:lvwave 5s linear infinite}
 }
-@media (prefers-reduced-motion:reduce){.lv-fill,.bn-ring .v,.bn-cprog .bn-bar i,.bn-row2{transition:none!important}.lv-cloud.a{left:52%}.lv-cloud.b{left:70%}}
-@keyframes lvsway{from{transform:rotate(-2.6deg)}to{transform:rotate(2.6deg)}}
-@keyframes lvgrow{from{transform:scaleY(.42)}to{transform:none}}
-@keyframes lvbloom{from{transform:scale(0) rotate(-70deg)}to{transform:none}}
-@keyframes lvboat{from{transform:translate(-14px,0) rotate(-2deg)}to{transform:translate(14px,1px) rotate(2deg)}}
-@keyframes lvglint{from{transform:translateX(-8px);opacity:.12}to{transform:translateX(8px);opacity:.5}}
-@keyframes lvcloud{from{transform:translateX(-160px)}to{transform:translateX(1240px)}}
-@keyframes lvfloat{from{transform:translate(0,5px)}to{transform:translate(-22px,-8px)}}
-@keyframes lvtw{from{opacity:.2}to{opacity:.85}}
-@keyframes lvfire{0%,100%{opacity:0;transform:none}40%{opacity:.9}60%{opacity:.7;transform:translate(14px,-18px)}85%{opacity:0;transform:translate(26px,-8px)}}
+@media (prefers-reduced-motion:reduce){.lv-fill,.bn-ring .v,.bn-cprog .bn-bar i,.bn-row2{transition:none!important}}
 @keyframes lvwave{from{transform:translateX(-80px)}to{transform:none}}
 .bn-close:has(.lv-fill) .bn-row2{display:grid}
 .bn-close:has(.lv-fill) .bn-item{height:100%}
 .bn-prot .bn-pbody{flex:1;align-content:center}
 .bn-water .lv-water{margin-top:-4px}
-@media (max-width:1023px){
-  .lv-orb{top:auto!important;bottom:112px;right:34px;width:38px;height:38px}.lv-orb.moon{bottom:134px;width:28px;height:28px}
-  .lv-balloon{top:auto;bottom:104px;right:120px}
+@media (min-width:1024px){.bn-water .lv-water{margin-top:-20px}}
+/* springs (curves are set by ui/living.js) */
+.enter .card{animation:none}
+.lv-water canvas{touch-action:pan-y;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){
+  .btn,.chip,.fab,#fab button,.qbtn,.pill,nav.tabs button{transition:transform .5s var(--pop,ease),background .2s,border-color .2s,color .2s}
+  .btn:active,.chip:active,.qbtn:active,button.pill:active,nav.tabs button:active{transform:scale(.94);transition-duration:.09s}
+  .bn-close:has(.lv-fill) .bn-row2{transition:transform .5s var(--pop,ease)}
+  .bn-close:has(.lv-fill) .bn-row2:active{transform:scale(.965);transition-duration:.09s}
 }
-@media (min-width:1024px){.lv-orb{right:36%}.lv-balloon{right:23%;top:33%}.bn-water .lv-water{margin-top:-20px}}

@@ -1376,6 +1376,11 @@ function wlPlan(it,src,date){
     if(!nm)return E('what was the meal?');if(!(kc>=0&&kc<=6000))return E('how many kcal?');
     const doc={type:'meal',name:nm,kcal:Math.round(kc),p:wlNum(it.p)>=0?wlNum(it.p):0,date};
     if(wlNum(it.c)>=0)doc.c=wlNum(it.c);if(wlNum(it.f)>=0)doc.f=wlNum(it.f);if(it.portion)doc.portion=String(it.portion).slice(0,80);
+    /* the same food table Max uses decides the numbers (ui/body.js) */
+    try{const tb=window.foodFromTable&&foodFromTable(it.ref,it.qty,doc.kcal);if(tb){doc.kcal=tb.kcal;doc.p=tb.p;doc.c=tb.c;doc.f=tb.f}}catch(x){}
+    /* he sometimes tells Wispr about the same meal twice, in two notes: ask before counting it again */
+    const cnt=s=>{const m=String(s||'').match(/\d+(?:\.\d+)?/);return m?+m[0]:1},same=state.entries.find(x=>x.type==='meal'&&x.id!==id&&x.date===date&&/^w_/.test(x.id)&&String(x.name).trim().toLowerCase()===nm.toLowerCase()&&cnt(x.portion)===cnt(doc.portion));
+    if(same&&!it.again)return {ask:{question:nm+(doc.portion?' ('+doc.portion+')':'')+' is already logged on '+dlabel(date)+'. Did you have it again?',options:[{label:'Yes, add it',item:{...it,kind:'meal',date,again:true}},{label:'No, skip',item:null}]}};
     return D(cx=>wlEnt(cx,id,doc));
   }
   if(k==='sets'){
