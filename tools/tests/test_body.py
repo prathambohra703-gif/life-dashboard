@@ -170,7 +170,7 @@ async def main():
     # validation of replies
     v=await ev("()=>{const f=window.bodyMax.clean;return f?f({items:[{name:'',kcal:10},{name:'C',kcal:123,p:-1,c:'x',f:4.44,per100:{kcal:'50',p:-2,c:'x',f:1.26}}],note:'n'}):null}")
     ok('max: reply validation drops bad items and zeroes bad macros',v and len(v['items'])==1 and v['items'][0]['name']=='C' and v['items'][0]['p']==0 and v['items'][0]['f']==4.4 and v['items'][0]['per100']=={'kcal':50,'p':0,'c':0,'f':1.3},v)
-    ok('max: an impossible per-100 g figure is marked, not used',await ev("()=>{const P=window.bodyMax.plan({items:['A','B'].map((n,i)=>({name:n,kind:'packaged',amount:{n:100,unit:'g',quote:'100 g '+n},per100:{kcal:i?-5:9999,p:0,c:0,f:0}}))},'100 g A, 100 g B',{},false);return P.items.length===2&&P.items.every(x=>x.bad&&x.kcal==='')}"))
+    ok('max: an impossible per-100 g figure is marked, not used',await ev("()=>{const P=window.bodyMax.mxPlan({items:['A','B'].map((n,i)=>({name:n,kind:'packaged',amount:{n:100,unit:'g',quote:'100 g '+n},per100:{kcal:i?-5:9999,p:0,c:0,f:0}}))},'100 g A, 100 g B',{},false);return P.items.length===2&&P.items.every(x=>x.bad&&x.kcal==='')}"))
     # usual meals: one tap, undo, edit, delete, star
     await ev("()=>{state.mx=window.bodyMax.fresh();saveCfg({mealTpl:[{id:'tA',name:'Usual breakfast',items:[{name:'Oats',portion:'1 bowl',kcal:300,p:12,c:50,f:6},{name:'Milk',portion:'1 glass',kcal:150,p:8,c:12,f:8}]}]});render()}");await p.wait_for_timeout(300)
     ok('usual: shown as a row with name, kcal and protein and a Log button',await ev("()=>{const r=document.querySelector('[data-usual] .li');return /Usual breakfast/.test(r.innerText)&&/450 kcal · P 20/.test(r.innerText)&&!!r.querySelector('[data-act=mxtpluse]')}"))

@@ -435,7 +435,7 @@
         items.push({key,name:tpl.name,kind:'usual',need:[],adds:[],n:m,tot:{kcal:tot('kcal'),p:tot('p'),c:tot('c'),f:tot('f')}});return;
       }
       const st=mxStaple(raw),row=st&&STAPLES[st];
-      const it={key,name:raw.name,kind:row?row[4]:(raw.kind==='usual'?'cooked':raw.kind),need:[],adds:[],bad:mxBad(raw),grams:0,n:1,unit,size:''};
+      const it={key,name:raw.name,kind:row?row[4]:(raw.kind==='usual'?'cooked':raw.kind),need:[],adds:[],bad:raw.kind==='usual'?!row&&(!(raw.per100.kcal>0)||mxBad(Object.assign({},raw,{kind:'cooked'}))):mxBad(raw),grams:0,n:1,unit,size:''};
       let h=row?{kcal:row[0],p:row[1],c:row[2],f:row[3]}:raw.per100;
       if(it.bad)h={kcal:0,p:0,c:0,f:0};
       else if(!row&&it.kind!=='raw'&&it.kind!=='packaged'){const sm=4*h.p+4*h.c+9*h.f;if(sm>h.kcal*1.05)h=Object.assign({},h,{kcal:mxR(sm,10)})}
@@ -595,8 +595,7 @@
     if(s===429||(s>=500&&s<600))return true;
     return err instanceof TypeError||/failed to fetch|network/i.test(m);
   }
-  window.bodyMax={clean:mxClean,fresh:mxNew,prompt:maxPrompt2,down:mxDown,plan:mxPlan,staples:STAPLES};   // read-only helpers for checks
-  window.mxPlan=mxPlan;
+  window.bodyMax={clean:mxClean,fresh:mxNew,prompt:maxPrompt2,down:mxDown,mxPlan,staples:STAPLES};   // read-only helpers for checks
   /* numbers that cannot be right: ask Max once more, keep whichever reply has fewer of them */
   async function mxCall(prompt,opts){
     const bad=r=>mxClean(r).items.filter(mxBad).length;
@@ -638,7 +637,7 @@
     return '<div class="sep"></div><h3 class="mxh">Max needs to know</h3><form data-form="mxans" class="stack" novalidate>'+e.asks.map(a=>{
       const d=e.draft[a.id]||{},miss=e.missed&&!mxAnswer(a,d);
       return '<div class="pend mxask'+(miss?' miss':'')+'" data-ask="'+esc(a.id)+'"><p class="mxt"><b>'+esc(a.text)+'</b></p>'+
-        (a.type==='size'&&!a.food?'<p class="muted mxs">For '+esc(a.foods.join(', '))+'.</p>':'')+(a.hint?'<p class="muted mxs">'+esc(a.hint)+'</p>':'')+
+        (a.type==='size'&&!a.food?'<p class="muted mxs">For '+esc(a.foods.join(', ').toLowerCase())+'.</p>':'')+(a.hint?'<p class="muted mxs">'+esc(a.hint)+'</p>':'')+
         (a.options.length?'<div class="chips">'+a.options.map((o,i)=>'<button class="chip" type="button" data-act="mxchip" data-i="'+i+'" aria-pressed="'+(d.i===i)+'">'+esc(o.label)+'</button>').join('')+'</div>':'')+
         '<label class="mxother"><span>Something else</span><input type="number" min="0" step="any" inputmode="decimal" data-mxbox value="'+esc(d.box||'')+'" aria-label="'+esc(a.text+' '+a.boxLabel)+'"><span>'+esc(a.boxLabel)+'</span></label>'+
         (a.type==='size'||a.type==='piece'?'<label class="chip mxrem"><input type="checkbox" data-mxrem'+(d.rem===false?'':' checked')+'>Remember this</label>':'')+

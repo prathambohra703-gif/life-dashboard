@@ -26,7 +26,7 @@ async def main():
     d=await ev("()=>state.date")
     oldmeals=lambda:ev("()=>JSON.stringify(state.entries.filter(e=>e.name==='Old meal').map(e=>Object.keys(e).sort().map(k=>[k,e[k]])))")
     old=await oldmeals()
-    plan=lambda r,said,sizes=None,photo=False:ev("a=>window.mxPlan(a[0],a[1],a[2],a[3],{usual:[{name:'Usual breakfast',items:[{kcal:300,p:12,c:50,f:6},{kcal:150,p:8,c:12,f:8}]}]})",[r,said,sizes or {},photo])
+    plan=lambda r,said,sizes=None,photo=False:ev("a=>window.bodyMax.mxPlan(a[0],a[1],a[2],a[3],{usual:[{name:'Usual breakfast',items:[{kcal:300,p:12,c:50,f:6},{kcal:150,p:8,c:12,f:8}]}]})",[r,said,sizes or {},photo])
     calls=lambda:mock('/__max',{})['calls']
 
     # ---------- the checks (pure function)
@@ -37,7 +37,7 @@ async def main():
     r=reply(RICE(n=150,unit='g',quote='150 g',adds=[add('oil',None,'cooked in oil')]))
     P=await plan(r,'150 g rice cooked in oil')
     ok('rice cooked in oil asks how many tsp',[a['type'] for a in P['asks']]==['add'] and 'oil' in P['asks'][0]['text'],P['asks'])
-    v=await ev("a=>window.mxPlan(a,'150 g rice cooked in oil',{},false,{answers:{'add:rice:oil':{tsp:2}}})",r)
+    v=await ev("a=>window.bodyMax.mxPlan(a,'150 g rice cooked in oil',{},false,{answers:{'add:rice:oil':{tsp:2}}})",r)
     ok('2 tsp answered = 285 with the working line',v['items'][0]['kcal']==285 and v['items'][0]['calc']=='150 g rice 195 + 2 tsp oil 90 = 285',v['items'][0])
     P=await plan(reply(RICE(n=3,unit='bowl',quote='rice')),'rice')
     ok('"rice" alone asks how much, and asks nothing about the bowl Max assumed',[a['type'] for a in P['asks']]==['count'],P['asks'])
@@ -61,7 +61,7 @@ async def main():
     ok('1 katori aloo sabzi asks about oil only',[a['type'] for a in P['asks']]==['oil'] and [o['label'] for o in P['asks'][0]['options']]==['None','Light · 1 tsp','Oily · 2 tsp','Very oily · 3 tsp'],P['asks'])
     got=[]
     for t in (0,1,2):
-        v=await ev("a=>window.mxPlan(a[0],'1 katori aloo sabzi',{},false,{answers:{'oil:aloo sabzi':{tsp:a[1],per:true}}})",[s,t]);got.append(v['items'][0]['kcal'])
+        v=await ev("a=>window.bodyMax.mxPlan(a[0],'1 katori aloo sabzi',{},false,{answers:{'oil:aloo sabzi':{tsp:a[1],per:true}}})",[s,t]);got.append(v['items'][0]['kcal'])
     ok('oil answers: None 128, Light 173, Oily 218',got==[128,173,218],got)
     for words in ('no oil','without oil','bina tel','oil free'):
         P=await plan(s,'1 katori aloo sabzi '+words)
@@ -86,6 +86,8 @@ async def main():
     ok('p+c+f over 105 g is rejected',P['items'][0]['bad'],P['items'])
     P=await plan(reply(item('Usual breakfast',1,'serving','',kind='usual',tot=(999,1,1,1))),'my usual breakfast')
     ok('usual meal: the exact saved numbers, no questions',not P['asks'] and P['items'][0]['kcal']==450 and P['items'][0]['p']==20,P)
+    P=await plan(reply(item('My usual dinner',1,'serving','my usual dinner',kind='usual',per=(0,0,0,0),tot=(500,1,1,1))),'my usual dinner')
+    ok('a "usual" that is not saved never logs 0 or the total Max sent',P['items'][0]['bad'] and P['items'][0]['kcal']=='',P)
     ph=reply(RICE(n=180,unit='g',quote='photo'))
     P=await plan(ph,'',None,True)
     ok('photo: the quote "photo" is allowed',not P['asks'] and P['items'][0]['kcal']==234,P)
