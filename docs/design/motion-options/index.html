@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Today motion options</title>
+<meta name="claude:search" content="Three touchable design directions for the Today screen of a personal dashboard: Ocean, where the whole screen is moving water and habits are bubbles that rise; Shelf, a lit 3D cabinet of objects that react when tapped; and Dusk glass, frosted cards over drifting colour. Switch between them at the bottom and try water, habits and tasks. Dark, animated prototype with sample data.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main>
+  <section id="ocean" class="stage" aria-label="Ocean">
+    <canvas id="sea" aria-hidden="true"></canvas>
+    <div class="air"><h1 class="day">Thursday</h1><p class="lead"><b data-w></b> of 3 litres</p><button class="task" data-task><i></i><span></span></button></div>
+    <div id="orbs"></div>
+    <div class="acts"><button data-add="250">Add 250 ml</button><button data-add="1000">Add a bottle</button><button data-add="-250" class="q">Undo</button></div>
+  </section>
+  <section id="shelf" class="stage" aria-label="Shelf" hidden>
+    <canvas id="room" aria-hidden="true"></canvas>
+    <div class="air"><h1 class="day">Thursday</h1><p class="lead"><b data-w></b> of 3 litres, <span data-n></span> of 5 done</p></div>
+    <div id="tags"></div><button class="undo" data-add="-250">Undo water</button>
+  </section>
+  <section id="glass" class="stage" aria-label="Dusk glass" hidden>
+    <canvas id="dusk" aria-hidden="true"></canvas>
+    <div class="scrolls"><div class="col">
+      <h1 class="day">Thursday</h1>
+      <div class="pane"><div class="row"><h2>Energy</h2><span id="mood">Steady</span></div><div id="dial" role="slider" tabindex="0" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><i></i><b></b></div></div>
+      <button class="pane big" id="wcard" aria-expanded="false"><canvas id="drop" aria-hidden="true"></canvas><span class="num" data-w></span><span class="sub">of 3 litres. Tap to open</span></button>
+      <div class="pane"><div class="row"><h2>Habits</h2><span><span data-n></span> of 5</span></div><div id="slides"></div></div>
+      <div class="pane"><h2>To do</h2><div id="todos"></div></div>
+    </div></div>
+    <div id="wopen" hidden><canvas id="drop2" aria-hidden="true"></canvas><button class="x" aria-label="Close">Close</button><span class="num" data-w></span><span class="sub">of 3 litres</span><div class="acts"><button data-add="250">Add 250 ml</button><button data-add="1000">Add a bottle</button><button data-add="-250" class="q">Undo</button></div></div>
+  </section>
+</main>
+<nav aria-label="Options"><i id="pill"></i><button data-go="ocean" aria-pressed="true">Ocean</button><button data-go="shelf" aria-pressed="false">Shelf</button><button data-go="glass" aria-pressed="false">Dusk glass</button></nav>
+<p id="hint" role="status"></p>
+<canvas id="dust" aria-hidden="true"></canvas>
+<script src="core.js"></script><script src="ocean.js"></script><script src="glass.js"></script><script type="module" src="shelf.js"></script>
+</body></html>
