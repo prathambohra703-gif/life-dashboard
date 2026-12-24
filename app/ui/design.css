@@ -606,3 +606,24 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
   .bn-close:has(.lv-fill) .bn-row2{transition:transform .5s var(--pop,ease)}
   .bn-close:has(.lv-fill) .bn-row2:active{transform:scale(.965);transition-duration:.09s}
 }
+/* smaller habit tiles */
+.bn-close:has(.lv-fill) .bn-list{gap:8px}
+.bn-close:has(.lv-fill) .bn-row2{min-height:84px;border-radius:14px}
+.bn-close:has(.lv-fill) .bn-item{min-height:84px;padding:9px 11px 10px;gap:5px}
+.bn-close:has(.lv-fill) .bn-item .bn-tick{width:22px;height:22px}
+.bn-close:has(.lv-fill) .bn-lbl{font-size:13px;line-height:1.25}
+.bn-close:has(.lv-fill) .bn-hm{top:-3px;right:0}
+.bn-close:has(.lv-fill) .bn-streak{top:9px;left:40px;max-width:calc(100% - 84px)}
+/* wake and bed lie flat across two columns, so their clock box no longer stretches the row */
+.bn-close:has(.lv-fill) .bn-row2:has(.timed){grid-column:span 2}
+.bn-close:has(.lv-fill) .bn-item.timed{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;column-gap:10px;row-gap:3px;padding-right:46px}
+.bn-close:has(.lv-fill) .timed .bn-tickb,.bn-close:has(.lv-fill) .timed input[type=time]{grid-row:1/span 2}
+.bn-close:has(.lv-fill) .timed input[type=time]{grid-column:3;width:112px}
+.bn-close:has(.lv-fill) .timed .bn-lbl{grid-column:2;grid-row:1;margin:0;width:auto}
+.bn-close:has(.lv-fill) .timed:not(:has(.bn-streak)) .bn-lbl{grid-row:1/span 2}
+.bn-close:has(.lv-fill) .timed .bn-streak{position:static;grid-column:2;grid-row:2;justify-self:start;max-width:100%}
+.bn-close:has(.lv-fill) .bn-row2:has(.timed):last-child{grid-column:1/-1}
+.bn-close:has(.lv-fill) .bn-row2:has(+ .bn-row2:last-child .timed):nth-child(even){grid-column:span 2}
+.bn-close:has(.lv-fill) .bn-list:has(>.bn-row2:first-child .timed)>.bn-row2:last-child:nth-child(odd):not(:has(.timed)){grid-column:auto}
+@media (min-width:600px){.bn-close:has(.lv-fill) .bn-item.timed{column-gap:6px;padding-right:38px}
+  .bn-close:has(.lv-fill) .timed input[type=time]{width:98px;padding-left:8px;padding-right:6px;font-size:13px}}
