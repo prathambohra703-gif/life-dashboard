@@ -656,6 +656,5 @@ nav.tabs button svg,.th-ib svg,.r2i[style*="26px"],.rate button .r2i{stroke-widt
 .mxsz.gone>span:first-child{text-decoration:line-through;color:var(--mute)}
 .mxitem{gap:var(--s1)}
 .mxitem .row.wrap{margin:0 0 -6px}
-.mxitem .row.wrap .btn{margin-left:-12px}
-.mxitem .btn.sm{padding:0 var(--s4)}
+.mxitem .row.wrap .btn.sm{min-width:56px;padding:0 var(--s2);margin-left:calc(-1 * var(--s2))}
 .mxitem .mxgrid{margin-top:var(--s3)}
