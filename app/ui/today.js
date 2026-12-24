@@ -415,7 +415,7 @@
   }
   function bnHead(d,x){
     const dt=parse(d),pl=pokerLine(d);
-    return '<section class="card bn-card bn-head bn-span" data-bn="head" data-scene="coast"><div class="bn-head__l">'+
+    return '<section class="card bn-card bn-head bn-span" data-bn="head" data-scene="coast">'+(window.LIVING?LIVING.scene(d,x.items):'')+'<div class="bn-head__l">'+
       '<div class="bn-headtop"><div class="bn-date" data-td="date" aria-label="'+esc(dlabel(d)+' · '+x.mode)+'">'+esc(MON[dt.getMonth()])+' <b>'+dt.getDate()+'</b></div>'+x.nav+'</div>'+
       '<h2 class="bn-greet">'+esc(greet()+', Pratham')+'</h2><p class="bn-line" data-td="heroline">'+esc(x.line)+'</p></div>'+
       '<div class="bn-head__r">'+
@@ -435,9 +435,9 @@
     const h=86*f,y=90-h,dots=[];for(let i=0;i<n;i++)dots.push('<i'+(i<on?' class="on"':'')+'></i>');
     return '<section class="card bn-card bn-water" data-bn="water" aria-labelledby="bn-h-water">'+bnEye('drop','Water','bn-h-water')+
       '<div class="bn-big" data-td="water-n">'+fmtL(ml)+' <span>of '+fmtL(tg)+' L</span></div>'+
-      '<div class="bn-wbody"><svg class="bn-glass" viewBox="0 0 64 92" role="img" aria-label="Glass '+Math.round(f*100)+' percent full"><defs><clipPath id="bn-gc"><path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z"/></clipPath></defs>'+
+      '<div class="bn-wbody">'+(window.LIVING?LIVING.water(f,Math.round(tg/500),'Glass '+Math.round(f*100)+' percent full'):'<svg class="bn-glass" viewBox="0 0 64 92" role="img" aria-label="Glass '+Math.round(f*100)+' percent full"><defs><clipPath id="bn-gc"><path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z"/></clipPath></defs>'+
       '<g clip-path="url(#bn-gc)"><rect x="0" y="0" width="64" height="92" class="bn-gbg"/>'+(h>0?'<rect x="0" y="'+y.toFixed(1)+'" width="64" height="'+(h+2).toFixed(1)+'" class="bn-gfill"/><rect x="0" y="'+y.toFixed(1)+'" width="64" height="2" class="bn-gtop"/>':'')+'</g>'+
-      '<path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z" class="bn-gline"/></svg>'+
+      '<path d="M6 4h52l-6 82a4 4 0 01-4 4H16a4 4 0 01-4-4z" class="bn-gline"/></svg>')+
       '<div class="bn-dots" role="img" aria-label="'+n+' glasses of 250 ml, '+on+' filled">'+dots.join('')+'</div></div>'+
       '<div class="bn-btns"><button class="btn pri" data-act="nudge" data-key="water" data-n="250">+250 ml</button>'+
       '<button class="btn" data-act="nudge" data-key="water" data-n="1000">+ Bottle 1 L</button>'+
@@ -455,6 +455,7 @@
   }
 
   function bnClose(d,t,H){
+    const lvD=day(d),lvT=examOn(d)?{...C().targets,cfaMin:Math.min(C().targets.cfaMin,30)}:C().targets,lvF=i=>window.LIVING?LIVING.fill(i,d,H.tot,lvT,lvD):'';
     const items=H.items.filter(i=>!(i.optional&&!i.done)),all=!!state.det.bnclose,show=all?items.length:7;
     const pct=Math.round(H.score*100);
     const row=i=>{
@@ -469,18 +470,18 @@
         badge='<span class="bn-streak'+(mt?' medal':'')+'" title="'+esc(txt)+'">'+(mt?bnIco('medal'):'')+'<span>'+esc(txt)+'</span></span>';
       }
       const tick='<span class="bn-tick">'+bnIco('tick')+'</span>',txt='<span class="bn-lbl"><span>'+esc(lab)+'</span>'+sub+'</span>';
-      if(i.skipped)return '<div class="bn-row2"><div class="'+cls+' static">'+tick+txt+'</div>'+more+'</div>';
+      if(i.skipped)return '<div class="bn-row2">'+lvF(i)+'<div class="'+cls+' static">'+tick+txt+'</div>'+more+'</div>';
       if(i.type==='time'){
         const key=i.k==='wake'?'wake':'bed';
         const tb=i.done?'<span class="bn-tickb">'+tick+'</span>':'<button type="button" class="bn-tickb" data-act="stamp" data-key="'+key+'" aria-label="'+esc(lab)+': log the time now">'+tick+'</button>';
-        return '<div class="bn-row2"><div class="'+cls+' timed">'+tb+txt+badge+'<input type="time" id="t-'+key+'" value="'+esc(dd[key]||'')+'" data-change="time" data-key="'+key+'" aria-label="'+esc(lab)+' time"></div>'+more+'</div>';
+        return '<div class="bn-row2">'+lvF(i)+'<div class="'+cls+' timed">'+tb+txt+badge+'<input type="time" id="t-'+key+'" value="'+esc(dd[key]||'')+'" data-change="time" data-key="'+key+'" aria-label="'+esc(lab)+' time"></div>'+more+'</div>';
       }
       if(!i.type)act='data-act="habit" data-key="'+i.k+'" aria-pressed="'+!!i.done+'"';
       else if(!i.done&&i.type==='min')act='data-act="min" data-key="'+(i.k==='cfa'?'cfaMin':'studyMin')+'" data-n="15" aria-label="'+esc(lab)+': add 15 minutes"';
       else if(!i.done&&i.k==='water')act='data-act="nudge" data-key="water" data-n="250" aria-label="'+esc(lab)+': add 250 ml"';
       else if(!i.done&&i.k==='protein')act='data-act="prot" data-g="20" aria-label="'+esc(lab)+': add 20 g"';
       const body=tick+txt+badge;
-      return '<div class="bn-row2">'+(act?'<button type="button" class="'+cls+'" '+act+'>'+body+'</button>':'<div class="'+cls+' static">'+body+'</div>')+more+'</div>';
+      return '<div class="bn-row2">'+lvF(i)+(act?'<button type="button" class="'+cls+'" '+act+'>'+body+'</button>':'<div class="'+cls+' static">'+body+'</div>')+more+'</div>';
     };
     return '<section class="card bn-card bn-close" data-bn="close" aria-labelledby="bn-h-close">'+bnEye('check','Close the day','bn-h-close')+
       '<div class="bn-cprog"><div class="bn-ctop"><strong data-td="close-n">'+H.done+' of '+H.total+' done</strong><span class="bn-small" data-td="close-pct">'+pct+'%</span></div><div class="bn-bar" role="img" aria-label="'+pct+' percent of today’s items done"><i style="width:'+pct+'%"></i></div></div>'+
@@ -669,7 +670,7 @@
       const wl=Math.round(T.waterMl-tot.water);if(T.waterMl>0&&wl>0&&tot.water>=0)f.push('water '+wl+' ml to go');
       if(f.length)line+=' · '+f.join(' · ')}
     const nav='<div class="td-nav"><button class="btn sm icon-btn" data-act="day" data-n="-1" aria-label="Previous day">‹</button>'+(d!==t?'<button class="btn sm" data-act="day" data-n="0">Today</button>':'')+'<button class="btn sm icon-btn" data-act="day" data-n="1" aria-label="Next day">›</button></div>';
-    const hero=bnHead(d,{mode,line,nav});
+    const hero=bnHead(d,{mode,line,nav,items:H.items});
 
     /* ---- card registry (same keys as LOOK_CARDS) ---- */
     const reg={
