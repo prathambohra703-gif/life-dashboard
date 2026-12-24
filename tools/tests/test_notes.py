@@ -160,9 +160,99 @@ async def cfa(b):
     await p.screenshot(path=SHOTS+'/notes-cfa-reader-1366.png',full_page=True)
     await c.close()
 
+FILL='\n\n'.join('Filler paragraph %d about nothing in particular, long enough to take up a couple of lines on a phone.'%i for i in range(30))
+POL_R10=r"""# Reading 10: Sample Returns and Sample Instruments
+
+See [[BOOK 1 - Reading 2#Some Heading|x]], [[#Far Section]], [[Reading 1 - Module 1.1.pdf|Module 1.1]] and ![[sample sheet.xlsx]].
+
+| Instrument | Characteristics | Considerations | Classification |
+|---|---|---|---|
+| Debentures | Unsecuritised collateralisation arrangements | Counterparty creditworthiness | Securitisation |
+| Derivatives | Internationally standardised contracts | Environmental responsibilities | Miscellaneous |
+
+| A | B |
+|---|---|
+| 1 | 2 |
+
+Slightly wide:
+
+$$R_{p} = w_1 R_1 + w_2 R_2 + w_3 R_3 + w_4 R_4 + w_5 R_5 + w_6 R$$
+
+Very long:
+
+$$R_{p} = w_1 R_1 + w_2 R_2 + w_3 R_3 + w_4 R_4 + w_5 R_5 + w_6 R_6 + w_7 R_7 + w_8 R_8 + w_9 R_9 + w_{10} R_{10} + w_{11} R_{11} + w_{12} R_{12}$$
+
+"""+FILL+"""
+
+## Far Section
+
+The far end.
+
+"""+FILL+"""
+
+Last line of the note.
+"""
+POL_R2="# Reading 2: Another title\n\n"+FILL+"\n\n## Some Heading\n\nArrived.\n\n"+FILL
+POL_SEED="""(()=>{const w=(p,t,md)=>LD.write('notes','CFA|'+p,{course:'CFA',path:p,title:t,kind:'cfa',md:md,updatedAt:1});
+w('NOTES/BOOK 1/BOOK 1 - Reading 10.md','Sample Returns and Sample Instruments',%s);
+w('NOTES/BOOK 1/BOOK 1 - Reading 2.md','Another title',%s);
+w('NOTES/BOOK 1/BOOK 1 - Formula Sheet.md','Sample Formula Sheet','# Sample Formula Sheet\\n\\nText.');
+})()""" % (json.dumps(POL_R10),json.dumps(POL_R2))
+
+async def cfa_polish(b):
+    c,p=await fresh_at(b);ev=p.evaluate
+    await ev(POL_SEED);await p.wait_for_timeout(300)
+    await ev("state.view='study';state.studyView='notes';render()");await p.wait_for_timeout(300)
+    await p.click('[data-act=ntcourse][data-v=_cfa]');await p.wait_for_timeout(300)
+    rows=await ev("[...document.querySelectorAll('#nt-body .nt-row')].map(r=>[r.querySelector('b').textContent,(r.querySelector('span')||{}).textContent||''])")
+    ok('polish: rows show Reading N, none without a number',rows==[['Another title','Reading 2'],['Sample Returns and Sample Instruments','Reading 10'],['Sample Formula Sheet','']],rows)
+    await p.click('#nt-body .nt-row >> text=Sample Returns and Sample Instruments')
+    await p.wait_for_function("!!window.katex&&!document.querySelector('code.nt-tex')");await p.wait_for_timeout(700)
+    head=await ev("[document.querySelector('.nt-rd').textContent,document.querySelector('#nt-reader h2').textContent,document.getElementById('nt-reader').innerText.split('Sample Returns and Sample Instruments').length-1,document.querySelectorAll('.nt-md h2').length]")
+    ok('polish: Reading 10 label, title appears once',head==['Reading 10','Sample Returns and Sample Instruments',1,0],head)
+    bad=await ev("[...document.querySelectorAll('.nt-md th,.nt-md td')].filter(c=>{const d=c.firstElementChild;return c.scrollWidth>c.clientWidth+1||d.scrollWidth>d.clientWidth+1}).length")
+    ok('polish: no cell breaks a word',bad==0 and await ev("getComputedStyle(document.querySelector('.nt-md td .nt-c')).overflowWrap==='normal'"),bad)
+    T="document.querySelectorAll('.nt-md .nt-tw')"
+    st=await ev(f"(()=>{{const [a,s]={T};return [a.scrollWidth-a.clientWidth,a.className,s.scrollWidth-s.clientWidth,s.className]}})()")
+    ok('polish: wide table scrolls with a right fade, small one has none',st[0]>40 and st[1]=='nt-tw nt-more-r' and st[2]<=1 and st[3]=='nt-tw',st)
+    ok('polish: fade is really drawn',await ev(f"getComputedStyle({T}[0]).maskImage.includes('gradient')"))
+    await ev(f"{T}[0].scrollLeft=9999");await p.wait_for_timeout(200)
+    ok('polish: at the right end the fade moves to the left',await ev(f"{T}[0].className")=='nt-tw nt-more-l')
+    F="document.querySelectorAll('.nt-md span.nt-math-d')"
+    m=await ev(f"[...{F}].map(x=>[x.scrollWidth-x.clientWidth,x.style.fontSize,x.className])")
+    ok('polish: slightly wide formula is shrunk to fit',m[0][0]<=1 and m[0][1].endswith('%') and 76<float(m[0][1][:-1])<100 and 'nt-more' not in m[0][2],m)
+    ok('polish: very long formula scrolls with a fade',m[1][0]>50 and m[1][1]=='' and 'nt-more-r' in m[1][2],m)
+    await ev(f"{F}[1].scrollLeft=9999");await p.wait_for_timeout(200)
+    ok('polish: formula fade flips at the end',await ev(f"{F}[1].classList.contains('nt-more-l')&&!{F}[1].classList.contains('nt-more-r')"))
+    await p.set_viewport_size({'width':1100,'height':844});await p.wait_for_timeout(400)
+    ok('polish: on a wider screen the formulas are refitted',await ev(f"[...{F}].every(x=>x.style.fontSize==='')&&{F}[0].scrollWidth<={F}[0].clientWidth+1"))
+    await p.set_viewport_size({'width':390,'height':844});await p.wait_for_timeout(400)
+    hrefs=await ev("[...document.querySelectorAll('.nt-md a.nt-att')].map(a=>[a.getAttribute('href'),a.getAttribute('aria-label'),a.textContent])")
+    ok('polish: attachment links open in Obsidian',hrefs==[['obsidian://open?vault=CFA&file=Reading%201%20-%20Module%201.1.pdf','Module 1.1, opens in Obsidian','Module 1.1\u00a0\u2197'],['obsidian://open?vault=CFA&file=sample%20sheet.xlsx','sample sheet.xlsx, opens in Obsidian','sample sheet.xlsx\u00a0\u2197']],hrefs)
+    ok('polish: page never scrolls sideways',await ev("document.documentElement.scrollWidth<=window.innerWidth"))
+    await ev("window.scrollTo(0,document.documentElement.scrollHeight)");await p.wait_for_timeout(300)
+    gap=await ev("(()=>{const l=[...document.querySelectorAll('.nt-md p')].pop().getBoundingClientRect().bottom;const f=document.getElementById('fab');return [l,f&&!f.hidden?f.getBoundingClientRect().top:document.getElementById('tabs').getBoundingClientRect().top]})()")
+    ok('polish: last line scrolls clear of the floating button',gap[0]<=gap[1],gap)
+    await ev("window.scrollTo(0,0)")
+    async def top(t):
+        return await ev("t=>{const h=[...document.querySelectorAll('.nt-md .nt-h')].find(x=>x.textContent===t);return h?h.getBoundingClientRect().top:-999}",t)
+    await p.click('.nt-md a.nt-wl >> text=Far Section');await p.wait_for_timeout(600)
+    y=await top('Far Section')
+    ok('polish: [[#Heading]] lands on the heading in the same note',0<=y<=120,y)
+    await ev("window.scrollTo(0,0)")
+    await p.click('.nt-md a.nt-wl >> text="x"');await p.wait_for_timeout(1600)
+    y=await top('Some Heading')
+    ok('polish: section link lands on the heading in the other note',await ev("document.querySelector('#nt-reader h2').textContent")=='Another title' and 0<=y<=120,y)
+    ok('polish: headings have stable ids',await ev("!!document.getElementById('nth-someheading')"))
+    await ev("window.scrollTo(0,0);render()");await p.wait_for_timeout(400)
+    ok('polish: a later re-render does not jump again',await ev("window.scrollY")<50)
+    ok('polish: no page errors',not p.errs,p.errs)
+    await c.close()
+
 async def main():
     b=await _h.launch()
     await cfa(b)
+    await cfa_polish(b)
     c,p=await fresh_at(b);ev=p.evaluate
     cid=await ev(SEED);await p.wait_for_timeout(300)
     await ev("state.view='study';state.studyView='notes';render()");await p.wait_for_timeout(400)

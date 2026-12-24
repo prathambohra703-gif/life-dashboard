@@ -32,7 +32,7 @@
     '.nt-md ul,.nt-md ol{margin:0 0 var(--s3);padding-left:22px}.nt-md blockquote{margin:0 0 var(--s3);padding:0 0 0 var(--s3);border-left:2px solid var(--hair2);color:var(--mute)}'+
     '.nt-md code{font-size:13px;background:var(--tint);padding:1px 5px;border-radius:5px}.nt-md pre{overflow-x:auto;max-width:100%;background:var(--tint);padding:var(--s3);border-radius:10px;margin:0 0 var(--s3)}.nt-md pre code{background:none;padding:0}'+
     '.nt-tw{overflow-x:auto;max-width:100%;margin:0 0 var(--s3);-webkit-overflow-scrolling:touch}.nt-tw table{border-collapse:collapse;font-size:14px;min-width:100%}.nt-tw th,.nt-tw td{border:1px solid var(--hair);padding:6px 10px;text-align:left;vertical-align:top;min-width:90px}.nt-tw th{background:var(--tint)}'+
-    '.nt-md a{color:var(--accent2)}.nt-md a.nt-wl{text-decoration:underline;text-underline-offset:3px}.nt-md hr{border:0;border-top:1px solid var(--hair);margin:var(--s4) 0}'+
+    '.nt-md a{color:var(--accent2)}.nt-md a.nt-wl,.nt-md a.nt-att{text-decoration:underline;text-underline-offset:3px}.nt-md hr{border:0;border-top:1px solid var(--hair);margin:var(--s4) 0}'+
     '.nt-math-d{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;margin:0 0 var(--s3);padding:2px 0}.nt-math-d .katex-display{margin:0}code.nt-math-d{white-space:pre-wrap}'+
     '.nt-co{--co:#7ea8d8;margin:0 0 var(--s3);padding:var(--s2) var(--s3);border-left:3px solid var(--co);border-radius:10px;background:var(--tint);min-width:0}'+
     '.nt-co-t{color:var(--co);font-weight:700}div.nt-co>.nt-co-t{margin-bottom:var(--s2)}summary.nt-co-t{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:var(--s2);list-style:none}summary.nt-co-t::-webkit-details-marker{display:none}'+
@@ -40,6 +40,12 @@
     '.nt-co-tip,.nt-co-success,.nt-co-check,.nt-co-done{--co:var(--good)}.nt-co-question,.nt-co-help,.nt-co-faq{--co:var(--warn)}.nt-co-warning,.nt-co-caution,.nt-co-attention{--co:#e0955a}'+
     '.nt-co-failure,.nt-co-danger,.nt-co-error,.nt-co-bug{--co:var(--bad)}.nt-co-example{--co:#b49ae0}.nt-co-quote,.nt-co-cite{--co:var(--mute)}'+
     '.nt-obs{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin:var(--s2) 0 var(--s3)}.nt-obs a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}.nt-obs span{font-size:13px;color:var(--mute)}'+
+    /* CFA reader only: whole words in wide tables, edge fades while there is more to scroll to */
+    '.nt-cfa .nt-tw th,.nt-cfa .nt-tw td{word-break:normal;overflow-wrap:normal;hyphens:manual;min-width:0}.nt-cfa .nt-c{min-width:7.5em}.nt-cfa .nt-tw tbody td:first-child{font-weight:600}'+
+    '.nt-cfa .nt-more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}'+
+    '.nt-cfa .nt-more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent)}'+
+    '.nt-cfa .nt-more-l.nt-more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}'+
+    '.nt-rd{margin:var(--s3) 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.nt-rd+h2{margin-top:0}.nt-cfa-page{padding-bottom:96px}'+
     '.st-pad{margin-top:var(--s4)}@media(min-width:860px){.st-pad{margin-top:var(--s5)}}'+
     '.st-pad>.card{margin-top:0}.st-stack>.card{margin:0}';
   css.textContent+=
@@ -494,11 +500,47 @@
     if(nTexState)return;nTexState=1;
     var l=document.createElement('link');l.rel='stylesheet';l.href='vendor/katex/katex.min.css';document.head.appendChild(l);
     var j=document.createElement('script');j.src='vendor/katex/katex.min.js';
-    j.onload=texUpgrade;j.onerror=function(){nTexState=0;j.remove();l.remove()};
+    j.onload=function(){texUpgrade();nFit()};l.onload=function(){nFit()};j.onerror=function(){nTexState=0;j.remove();l.remove()};
     document.head.appendChild(j);
   }
+  /* ---- CFA reader layout: shrink slightly wide formulas, fade the edges of what scrolls, land on the linked heading. ---- */
+  function nEdges(el){
+    var left=el.scrollLeft,more=el.scrollWidth-el.clientWidth-left;
+    el.classList.toggle('nt-more-l',left>1);el.classList.toggle('nt-more-r',more>1);
+  }
+  function nFit(){
+    var m=document.querySelector('.nt-md.nt-cfa');if(!m)return;
+    [].forEach.call(m.querySelectorAll('span.nt-math-d'),function(box){
+      box.style.fontSize='';
+      var have=box.clientWidth,need=box.scrollWidth;if(!have||need<=have+1||need>have*1.3)return;
+      var f=have/need;
+      for(var i=0;i<4;i++){box.style.fontSize=(f*100).toFixed(2)+'%';if(box.scrollWidth<=box.clientWidth+1)break;f*=0.98}
+    });
+    [].forEach.call(m.querySelectorAll('.nt-tw,span.nt-math-d'),nEdges);
+    nJump();
+  }
+  function nJump(){
+    var a=state.nAnchor;if(!a||a.key!==state.nOpen)return;
+    var h=document.querySelector('#nt-reader .nt-h[data-h="'+a.h+'"]');
+    if(!h){state.nAnchor=null;return}
+    for(var d=h.parentNode;d&&d.id!=='nt-reader';d=d.parentNode)if(d.tagName==='DETAILS')d.open=true;
+    window.scrollTo({top:Math.max(0,h.getBoundingClientRect().top+window.scrollY-16),behavior:'instant'});
+    /* keep correcting while maths and fonts settle, then let go */
+    if(!a.timer&&!document.querySelector('#nt-reader code.nt-tex'))a.timer=setTimeout(function(){if(state.nAnchor===a)state.nAnchor=null},1200);
+  }
+  ['touchstart','wheel','mousedown','keydown'].forEach(function(t){document.addEventListener(t,function(){state.nAnchor=null},{capture:true,passive:true})});
+  document.addEventListener('scroll',function(e){
+    var t=e.target;if(t&&t.classList&&(t.classList.contains('nt-tw')||t.classList.contains('nt-math-d'))&&t.closest('.nt-cfa'))nEdges(t);
+  },true);
+  window.addEventListener('resize',function(){nFit()});
+  if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',function(){nFit()});
+
   /* inline maths, Pandoc rules: no space inside the dollars, no digit after the closing one, so "$5 and $10" stays text */
   var RE_IMATH=/(\\\$)|\$\$(?!\s*\$)((?:\\[\s\S]|[^$\\])+?)\$\$|(?<!\$)\$(?![\s$])((?:\\[\s\S]|[^$\\])+?)(?<!\s)\$(?!\d)/g;
+
+  /* a file other than a note (pdf, image, sheet): it lives in the vault, so hand it to Obsidian */
+  function isAtt(t){return /\.(?!md$)(?=[a-z0-9]*[a-z])[a-z0-9]{1,5}$/i.test(t)}
+  function attLink(t,label){return '<a class="nt-att" href="obsidian://open?vault=CFA&amp;file='+esc(encodeURIComponent(t))+'" aria-label="'+esc(label)+', opens in Obsidian">'+esc(label)+'<span aria-hidden="true">\u00a0↗</span></a>'}
 
   /* ---- Markdown to safe HTML. Every character of text goes through esc(); the only tags ever produced are the ones named here. ---- */
   function mdInline(s,ctx){
@@ -514,10 +556,20 @@
       if(depth>0){depth--;return hold('</span>')}
       return m;
     });
-    if(ctx&&ctx.cfa)s=s.replace(/!\[\[([^\[\]\n]+)\]\]/g,function(m,w){return hold(esc(unhold(w.split('|')[0].split('#')[0]).trim()),m)});
+    if(ctx&&ctx.cfa)s=s.replace(/!\[\[([^\[\]\n]+)\]\]/g,function(m,w){
+      var al=unhold(w).split('|'),tg=al[0].split('#')[0].trim(),alias=(al[1]||'').trim();
+      if(!isAtt(tg))return hold(esc(tg),m);
+      return hold(attLink(tg,alias&&!/^\d+(x\d+)?$/.test(alias)?alias:tg),m);
+    });
     s=s.replace(/\[\[([^\[\]\n]+)\]\]/g,function(_,w){
       w=unhold(w);var al=w.split('|'),tg=al[0].split('#')[0].trim(),label=(al[1]||al[0].replace('#',' › ')).trim(),k=ctx&&ctx.links&&tg&&ctx.links[nz(tg.replace(/\.md$/i,''))];
-      return hold(k?'<a href="#" class="nt-wl" data-act="ntlink" data-k="'+esc(k)+'">'+esc(label)+'</a>':esc(label));
+      var h='';
+      if(ctx&&ctx.cfa){
+        var hp=al[0].indexOf('#')>=0?al[0].split('#').pop().trim():'';h=nz(hp);
+        if(!tg&&h){k=ctx.self;label=(al[1]||hp).trim()}
+        if(!k&&isAtt(tg))return hold(attLink(tg,label));
+      }
+      return hold(k?'<a href="#" class="nt-wl" data-act="ntlink" data-k="'+esc(k)+'"'+(h?' data-h="'+h+'"':'')+'>'+esc(label)+'</a>':esc(label));
     });
     s=s.replace(/\[([^\[\]\n]+)\]\(([^()\s]+)(?:\s+"[^"]*")?\)/g,function(_,t,u){
       var inner=mdInline(t.replace(/\u0001(\d+)\u0002/g,'\u0005$1\u0006'),ctx).replace(/\u0005(\d+)\u0006/g,'\u0001$1\u0002');
@@ -577,13 +629,15 @@
         else{mb=[one];for(j=i+1;j<lines.length;j++){var e=/^(.*?)\$\$\s*$/.exec(lines[j]);if(e){mb.push(e[1]);done=true;break}mb.push(lines[j])}}
         if(done&&mb.join('').trim()){out.push(mathHtml(mb.join('\n').trim(),true));i=j+1;continue}
       }
-      if((m=/^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(ln))){var lv=Math.min(m[1].length+1,6);out.push('<h'+lv+' class="nt-h">'+mdInline(m[2],ctx)+'</h'+lv+'>');i++;continue}
+      if((m=/^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(ln))){var lv=Math.min(m[1].length+1,6);var hid='';
+        if(ctx&&ctx.cfa){var hs=nz(m[2]),seen=ctx.ids||(ctx.ids={});seen[hs]=(seen[hs]||0)+1;hid=' id="nth-'+hs+(seen[hs]>1?'-'+seen[hs]:'')+'" data-h="'+hs+'"'}
+        out.push('<h'+lv+' class="nt-h"'+hid+'>'+mdInline(m[2],ctx)+'</h'+lv+'>');i++;continue}
       if(RE_HR.test(ln)){out.push('<hr>');i++;continue}
       if(/^\s*>/.test(ln)){var q=[];while(i<lines.length&&/^\s*>/.test(lines[i])){q.push(lines[i].replace(/^\s*>\s?/,''));i++}out.push(mdQuote(q,ctx));continue}
       if(ln.indexOf('|')>=0&&i+1<lines.length&&RE_SEP.test(lines[i+1])){
         var head=mdCells(ln),al=mdCells(lines[i+1]).map(function(c){return /^:-+:$/.test(c)?'center':/-:$/.test(c)?'right':''}),rows=[];i+=2;
         while(i<lines.length&&lines[i].indexOf('|')>=0&&!/^\s*$/.test(lines[i])){rows.push(mdCells(lines[i]));i++}
-        var cell=function(tag,c,k){return '<'+tag+(al[k]?' style="text-align:'+al[k]+'"':'')+'>'+mdInline(c,ctx)+'</'+tag+'>'};
+        var cell=function(tag,c,k){var v=mdInline(c,ctx);return '<'+tag+(al[k]?' style="text-align:'+al[k]+'"':'')+'>'+(ctx&&ctx.cfa?'<div class="nt-c">'+v+'</div>':v)+'</'+tag+'>'};
         out.push('<div class="nt-tw"><table><thead><tr>'+head.map(function(c,k){return cell('th',c,k)}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+head.map(function(_,k){return cell('td',r[k]||'',k)}).join('')+'</tr>'}).join('')+'</tbody></table></div>');
         continue;
       }
@@ -620,8 +674,10 @@
     if(cfa)return '_cfa';
     return cs[0]||(uns?'_uns':'');
   }
+  function nReading(g){return g.cid==='_cfa'&&g.reading!==9999?'Reading '+g.reading:''}
   function nRow(g){
-    return '<button type="button" class="nt-row" data-act="ntopen" data-k="'+esc(g.key)+'"><b>'+esc(g.title)+'</b>'+(g.date?'<span>'+esc(dlabel(g.date))+'</span>':'')+'</button>';
+    var rd=nReading(g);
+    return '<button type="button" class="nt-row" data-act="ntopen" data-k="'+esc(g.key)+'"><b>'+esc(g.title)+'</b>'+(g.date?'<span>'+esc(dlabel(g.date))+'</span>':'')+(rd?'<span>'+rd+'</span>':'')+'</button>';
   }
   function nSection(title,list,extra){
     if(!list.length)return '';
@@ -668,11 +724,21 @@
       pool.forEach(function(x){links[nz(x.title)]=links[nz(x.title)]||x.key});
     }else pool.forEach(function(x){links[nz(x.base)]=x.key;links[nz(x.title)]=links[nz(x.title)]||x.key});
     if(!state.nCo||state.nCo.key!==k)state.nCo={key:k,open:{}};
+    /* the toggle event is queued, so also read what is open on screen right now */
+    var was=document.getElementById('nt-reader');
+    if(was&&was.dataset.k===k)[].forEach.call(was.querySelectorAll('details[data-co]'),function(d){state.nCo.open[d.dataset.co]=d.open});
     var where=cfa?'<div class="nt-obs"><a class="btn sm" id="nt-obsidian" href="obsidian://open?vault=CFA&amp;file='+esc(encodeURIComponent(g.path.replace(/\.md$/i,'')))+'">Open in Obsidian</a><span>Works on devices that have the vault.</span></div>':
       '<p class="nt-path">Find it in Finder: <span>'+esc(g.course?g.course+' › ':'')+esc(g.path)+'</span></p>'+nLegend();
-    return '<div class="st-stack st-pad"><section class="card" id="nt-reader"><button type="button" class="btn ghost sm" data-act="ntback" id="nt-back">‹ Back to notes</button>'+
-      '<h2 style="margin-top:var(--s3)">'+esc(g.title)+'</h2>'+where+
-      '<div class="nt-md">'+mdRender(g.md.replace(/^((?:---\n[\s\S]*?\n---\n)?(?:\s*<!--[\s\S]*?-->)*\s*)#[ \t]+([^\n]*)\n/,function(m,pre,h){return nz(h)===nz(g.title)?pre:m}),{links:links,cfa:cfa,co:state.nCo.open})+'</div></section></div>';
+    var rd=nReading(g);
+    var md=g.md.replace(/^((?:---\n[\s\S]*?\n---\n)?(?:\s*<!--[\s\S]*?-->)*\s*)#[ \t]+([^\n]*)\n/,function(m,pre,h){
+      if(rd)h=h.replace(/^\s*reading\s*\d+\s*[:\-–—]\s*/i,'');
+      return nz(h)===nz(g.title)?pre:m;
+    });
+    var body=mdRender(md,{links:links,cfa:cfa,self:g.key,co:state.nCo.open});
+    if(cfa)setTimeout(nFit,0);
+    return '<div class="st-stack st-pad'+(cfa?' nt-cfa-page':'')+'"><section class="card" id="nt-reader" data-k="'+esc(k)+'"><button type="button" class="btn ghost sm" data-act="ntback" id="nt-back">‹ Back to notes</button>'+
+      (rd?'<p class="nt-rd">'+rd+'</p><h2>':'<h2 style="margin-top:var(--s3)">')+esc(g.title)+'</h2>'+where+
+      '<div class="nt-md'+(cfa?' nt-cfa':'')+'">'+body+'</div></section></div>';
   }
   function viewNotes(){
     var all=nAll();
@@ -688,7 +754,7 @@
     var b=e.target.closest&&e.target.closest('[data-act^="nt"]');if(!b)return;
     var a=b.dataset.act;
     if(a==='ntcourse'){e.preventDefault();state.nCourse=b.dataset.v;state.nQ='';render()}
-    else if(a==='ntopen'||a==='ntlink'){e.preventDefault();state.nOpen=b.dataset.k;render();window.scrollTo(0,0)}
+    else if(a==='ntopen'||a==='ntlink'){e.preventDefault();state.nOpen=b.dataset.k;state.nAnchor=b.dataset.h?{key:b.dataset.k,h:b.dataset.h}:null;render();window.scrollTo(0,0)}
     else if(a==='ntback'){state.nOpen=null;render()}
   });
   document.addEventListener('input',function(e){
@@ -714,7 +780,7 @@
     render();
   });
   document.addEventListener('toggle',function(e){
-    var d=e.target;if(d&&d.dataset&&d.dataset.co&&state.nCo&&d.closest('#nt-reader'))state.nCo.open[d.dataset.co]=d.open;
+    var d=e.target;if(d&&d.dataset&&d.dataset.co&&state.nCo&&d.closest('#nt-reader')){state.nCo.open[d.dataset.co]=d.open;if(d.open)nFit()}
     if(d&&d.id==='st-60')state.studyPlanOpen=d.open;if(d&&d.id==='st-done')state.studyDoneOpen=d.open;
   },true);
 
