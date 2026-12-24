@@ -243,10 +243,10 @@
     c.font=cs.fontWeight+' '+fs+'px '+cs.fontFamily;c.fillStyle='#fff';c.textBaseline='middle';
     var line='',y=lh/2;tx.split(/\s+/).forEach(function(q){var n=line?line+' '+q:q;if(c.measureText(n).width>w&&line){c.fillText(line,0,y);y+=lh;line=q}else line=n});c.fillText(line,0,y);
     var im=c.getImageData(0,0,w,h).data,ps=[],x,yy;
-    for(yy=0;yy<h;yy+=2)for(x=0;x<w;x+=2)if(im[(yy*w+x)*4+3]>110)ps.push([x,yy]);
-    var keep=Math.min(1,520/ps.length);
+    for(yy=0;yy<h;yy++)for(x=0;x<w;x++)if(im[(yy*w+x)*4+3]>110)ps.push([x,yy]);
+    var keep=Math.min(1,640/ps.length);
     spawn(ps.filter(function(){return Math.random()<keep}).map(function(q){var l=.45+Math.random()*.5;
-      return {x:b.left+q[0],y:b.top+q[1],w:q[0]/w*.3,vx:22+Math.random()*46,vy:-12-Math.random()*26,g:-22,r:1+Math.random()*.9,l:l,m:l,o:.95,s:Math.random()*6,c:Math.random()<.25?'#c9dcc2':'#eeeae0'}}));
+      return {x:b.left+q[0],y:b.top+q[1],w:q[0]/w*.3,vx:22+Math.random()*46,vy:-12-Math.random()*26,g:-22,r:.9+Math.random()*.7,l:l,m:l,o:.95,s:Math.random()*6,c:Math.random()<.25?'#c9dcc2':'#eeeae0'}}));
   }
   function petals(b){
     var ps=[],i;for(i=0;i<16;i++){var a=-Math.PI*(.1+.8*Math.random()),v=60+Math.random()*110,l=.6+Math.random()*.5;
