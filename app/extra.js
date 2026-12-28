@@ -584,7 +584,7 @@ function setupSteps(){
 }
 
 /* ---------- reminders ---------- */
-const REM_DEF={on:true,items:{mob:{on:true,time:'08:05'},creatine:{on:true,time:'17:00'},gym:{on:true,time:'17:15'},bed:{on:true,time:'00:30'}},
+const REM_DEF={on:true,items:{mob:{on:true,time:'08:05'},creatine:{on:true,time:'17:00'},gym:{on:true,time:'17:15'},bed:{on:true,time:'00:30'},cfaup:{on:true,time:'20:45'}},
   water:{on:true,start:'10:00',end:'00:00',every:120,onlyBehind:true},protein:{on:true,time:'21:30'},deadlines:{on:true,eve:'20:00',morn:'09:00'}};
 /* prog=true gives the 8-week programme's reminder times (own edits live at cfg.program.rem, never cfg.rem); omitted = whichever applies today */
 const remProg=()=>!!(window.PROGRAM&&PROGRAM.on(todayStr()));
@@ -609,11 +609,14 @@ function remBuild1(prog){
   const gymByDow={};DOW.forEach(k=>gymByDow[k]=PLAN[k].name);
   const dl=acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)>=0&&diff(a.d,t)<=60).map(a=>({id:a.id,d:a.d,t:a.t,c:COURSES[a.c]||''}));
   xFollowups(t,0,60).forEach(x=>dl.push({id:x.id,d:x.d,t:x.t,c:x.c}));
+  /* the Mac uploads the notes at 9:15 PM; a time after that (or after midnight, before the day ends) is too late for today's run */
+  const cfaAt=r.items.cfaup.time,cfaLate=cfaAt>'21:15'||+cfaAt.slice(0,2)<cfg.dayEnd;
   return {on:!!r.on,tz:'Asia/Kolkata',dayEnd:cfg.dayEnd,gymByDow,
     items:[{k:'mob',title:'Morning mobility',body:'2.5 to 5 minutes, right after waking.',habit:'mobility',...r.items.mob},
       {k:'creatine',title:'Creatine '+T.creatineG+' g',body:'Take it now, then tick it.',habit:'creatine',...r.items.creatine},
       {k:'gym',title:'Gym',body:'About an hour. Log your sets as you go.',habit:'gym',...r.items.gym},
-      {k:'bed',title:'Bedtime',body:'In bed by '+cfg.bed+'. Tap “In bed now” as you go.',...r.items.bed}],
+      {k:'bed',title:'Bedtime',body:'In bed by '+cfg.bed+'. Tap “In bed now” as you go.',...r.items.bed},
+      {k:'cfaup',title:'CFA notes',body:cfaLate?'Save today\u2019s notes in Obsidian. Your Mac uploads them at 9:15 PM each day, so they go up tomorrow.':'Save today\u2019s notes in Obsidian and keep your Mac open and awake. They upload at 9:15 PM.',...r.items.cfaup}],
     water:{...r.water,target:T.waterMl},protein:{...r.protein,target:T.protein,wake:cfg.wake,bed:cfg.bed},deadlines:{...r.deadlines,list:dl}};
 }
 let remLast='';
@@ -660,7 +663,7 @@ function remSheet(msg){
   sheet('<h2>Reminders</h2><p class="muted" style="font-size:13px">'+state1+'</p>'+(prog?'<p class="faint" style="font-size:12px;margin:0 0 8px">These are your programme times. Your earlier reminder times are kept.</p>':'')+(msg?'<p style="font-size:13px;color:var(--warn)">'+esc(msg)+'</p>':'')+
    '<div class="row wrap" style="margin-bottom:12px"><button class="btn pri" data-x="pushon">'+(perm==='granted'?'Refresh this device':'Turn on for this device')+'</button><button class="btn" data-x="pushtest">Send a test</button></div>'+
    '<form data-xform="rem" class="stack">'+ck('on',r.on,'Reminders on')+
-   '<div class="fgrid">'+ck('mob',r.items.mob.on,'Mobility')+tm('mobT',r.items.mob.time,'Mobility at')+ck('creatine',r.items.creatine.on,'Creatine')+tm('creatineT',r.items.creatine.time,'Creatine at')+ck('gym',r.items.gym.on,'Gym')+tm('gymT',r.items.gym.time,'Gym at')+ck('protein',r.protein.on,'Protein check')+tm('proteinT',r.protein.time,'Protein check at')+ck('bed',r.items.bed.on,'Bedtime')+tm('bedT',r.items.bed.time,'Bedtime at')+'</div>'+
+   '<div class="fgrid">'+ck('mob',r.items.mob.on,'Mobility')+tm('mobT',r.items.mob.time,'Mobility at')+ck('creatine',r.items.creatine.on,'Creatine')+tm('creatineT',r.items.creatine.time,'Creatine at')+ck('gym',r.items.gym.on,'Gym')+tm('gymT',r.items.gym.time,'Gym at')+ck('protein',r.protein.on,'Protein check')+tm('proteinT',r.protein.time,'Protein check at')+ck('bed',r.items.bed.on,'Bedtime')+tm('bedT',r.items.bed.time,'Bedtime at')+ck('cfaup',r.items.cfaup.on,'CFA notes upload')+tm('cfaupT',r.items.cfaup.time,'CFA notes at')+'</div>'+
    '<div class="fgrid">'+ck('water',r.water.on,'Water')+tm('waterS',r.water.start,'Water from')+tm('waterE',r.water.end,'Water until')+'<label class="fld"><span>Every (minutes)</span><input type="number" name="waterEv" min="30" max="360" step="15" value="'+r.water.every+'"></label>'+ck('waterB',r.water.onlyBehind,'Only when behind pace')+'</div>'+
    '<div class="fgrid">'+ck('dl',r.deadlines.on,'Deadlines, renewals and follow-ups')+tm('dlE',r.deadlines.eve,'Evening before at')+tm('dlM',r.deadlines.morn,'On the day at')+'</div>'+
    '<p class="faint" style="font-size:12px;margin:0">Habit reminders are skipped once the habit is ticked. Gym reminders skip rest days.</p>'+
@@ -951,7 +954,7 @@ document.addEventListener('submit',async ev=>{
     const on=n=>fd.get(n)==='on',tm=(n,d)=>/^\d{2}:\d{2}$/.test(v(n))?v(n):d,prog=remProg(),r=remCfg(prog);
     const ev2=clamp(+v('waterEv')||120,30,360);
     const remPatch=x=>prog?{program:{...(C().program||{}),rem:x}}:{rem:x};
-    saveCfg(remPatch({on:on('on'),items:{mob:{on:on('mob'),time:tm('mobT',r.items.mob.time)},creatine:{on:on('creatine'),time:tm('creatineT',r.items.creatine.time)},gym:{on:on('gym'),time:tm('gymT',r.items.gym.time)},bed:{on:on('bed'),time:tm('bedT',r.items.bed.time)}},
+    saveCfg(remPatch({on:on('on'),items:{mob:{on:on('mob'),time:tm('mobT',r.items.mob.time)},creatine:{on:on('creatine'),time:tm('creatineT',r.items.creatine.time)},gym:{on:on('gym'),time:tm('gymT',r.items.gym.time)},bed:{on:on('bed'),time:tm('bedT',r.items.bed.time)},cfaup:{on:on('cfaup'),time:tm('cfaupT',r.items.cfaup.time)}},
       water:{on:on('water'),start:tm('waterS',r.water.start),end:tm('waterE',r.water.end),every:ev2,onlyBehind:on('waterB')},protein:{on:on('protein'),time:tm('proteinT',r.protein.time)},deadlines:{on:on('dl'),eve:tm('dlE',r.deadlines.eve),morn:tm('dlM',r.deadlines.morn)}}));
     closeSheet();toast('Reminders saved',{noUndo:true});return}
 });
@@ -1352,6 +1355,11 @@ function wlGymTick(cx,date){
   if(!(day(date).habits||{}).gym)wlDay(cx,date,{habits:{gym:true}});
 }
 function wlHabitKeys(d){try{return habits(d).items.filter(i=>!i.type).map(i=>i.k)}catch(e){return ['mobility','creatine','gym','alcohol','clean']}}
+/* {kind:'meal', said} is a meal in his own words; said wins over any numbers sent with it */
+const wlIsSaid=it=>!!it&&it.kind==='meal'&&it.said!=null;
+const wlSaidTxt=(t,n)=>{const s=String(t||'').replace(/\s+/g,' ').trim();return 'Meal: \u2018'+(s.length>n?s.slice(0,n-1)+'\u2026':s)+'\u2019'};
+/* the meals logged from one said record: they carry from = the waiting entry's id */
+const wlMealsOf=rec=>{const id=rec&&wlIsSaid(rec.it)&&((rec.refs||[])[0]||{}).id;return id?state.entries.filter(e=>e.type==='meal'&&e.from===id):[]};
 /* validate an item and return {err} | {ask:{question,options}} | {do(cx)} */
 function wlPlan(it,src,date){
   const k=it.kind,sk=wlKey(src),id=wlId(src),cfg=C(),E=m=>({err:m}),D=fn=>({do:fn});
@@ -1359,6 +1367,16 @@ function wlPlan(it,src,date){
   const dset=(field,v,okv,msg)=>{const e=nd();if(e)return E(e);if(!okv(v))return E(msg);return D(cx=>wlDay(cx,date,{[field]:v}))};
   const dinc=(field,v,msg)=>{const e=nd();if(e)return E(e);if(!(v>=1&&v<=1440))return E(msg);return D(cx=>wlInc(cx,sk,date,{[field]:(+day(date)[field]||0)+v}))};
   if(k==='water'){const e=nd(),ml=wlNum(it.ml);if(e)return E(e);if(!(ml>=20&&ml<=6000))return E('how many ml?');return D(cx=>wlEnt(cx,id,{type:'water',ml:Math.round(ml),date}))}
+  if(wlIsSaid(it)){
+    /* his own words: no numbers here. One waiting meal; Max and the app's checks do the rest (app/ui/body.js) */
+    const e=nd(),tx=String(it.said).trim().slice(0,2500);if(e)return E(e);if(!tx)return E('what was the meal?');
+    return D(cx=>{
+      cx.refs.push({col:'entries',id});
+      /* never back after Undo or Dismiss: a deleted record still counts as present */
+      if(state.entries.some(x=>x.id===id)||LD.raw('entries',id))return;
+      state.entries.push({id,type:'mealq',text:tx,date,via:'wispr',ts:Date.now()});wSet('entries',id);
+    });
+  }
   if(k==='meal'&&it.usual!=null&&it.kcal==null){
     /* "had my usual breakfast": log that usual meal as ONE entry with its own summed numbers; never invent numbers */
     const e=nd(),q=String(it.usual).trim().toLowerCase();if(e)return E(e);
@@ -1557,7 +1575,9 @@ function wlQuestions(){
 }
 function wlSaved(){
   const reg=wlReg(),now=Date.now();
-  return Object.keys(reg).map(k=>({k,rec:reg[k]})).filter(x=>x.rec&&x.rec.it&&!x.rec.undone&&!x.rec.skipped&&!x.rec.ok&&now-(+x.rec.at||0)<3*24*36e5).sort((a,b)=>(+a.rec.at||0)-(+b.rec.at||0));
+  /* a said meal is "logged" only once its meals exist, and its three days run from then */
+  const at=rec=>Math.max(+rec.at||0,...wlMealsOf(rec).map(m=>+m.ts||0));
+  return Object.keys(reg).map(k=>({k,rec:reg[k]})).filter(x=>x.rec&&x.rec.it&&!x.rec.undone&&!x.rec.skipped&&!x.rec.ok&&(!wlIsSaid(x.rec.it)||wlMealsOf(x.rec).length)&&now-at(x.rec)<3*24*36e5).sort((a,b)=>at(a.rec)-at(b.rec));
 }
 function wlSetsText(a){
   const g=[];(a||[]).forEach(s=>{const w=wlNum(s.w),l=g[g.length-1];if(l&&l.w===w)l.r.push(s.r);else g.push({w,r:[s.r]})});
@@ -1566,6 +1586,7 @@ function wlSetsText(a){
 function wlLabel(it){
   const k=it.kind,n=v=>wlNum(v);
   if(k==='water')return 'Water '+n(it.ml)+' ml';
+  if(wlIsSaid(it))return wlSaidTxt(it.said,60);
   if(k==='meal'&&it.usual!=null&&it.kcal==null)return 'Usual: '+wlUp(it.usual);
   if(k==='meal')return wlUp(it.name)+' · '+Math.round(n(it.kcal)||0)+' kcal';
   if(k==='sets')return wlUp(it.exercise)+' '+wlSetsText(it.sets);
@@ -1611,7 +1632,8 @@ const wlDShort=d=>{try{const x=parse(d);return x.getDate()+' '+MON[x.getMonth()]
 function wisprLine(){
   const sv=wlSaved();if(!sv.length)return '';
   const t=todayStr();
-  const row=({k,rec})=>{const lb=wlLabel(rec.it)+(rec.d&&rec.d!==t?' · '+wlDShort(rec.d):'');return '<div class="li wi-li"><div class="m"><b>'+esc(lb)+'</b></div><button class="btn sm ghost" data-x="wok" data-k="'+esc(k)+'" aria-label="Keep '+esc(lb)+'">✓</button><button class="btn sm ghost" data-x="wundo" data-k="'+esc(k)+'" aria-label="Undo '+esc(lb)+'">Undo</button></div>'};
+  const row=({k,rec})=>{const ms=wlMealsOf(rec),md=ms.length?ms[0].date:rec.d;
+    const lb=(ms.length?'Meal: '+ms.map(m=>m.name).join(', ')+' · '+Math.round(sum(ms,m=>+m.kcal||0))+' kcal':wlLabel(rec.it))+(md&&md!==t?' · '+wlDShort(md):'');return '<div class="li wi-li"><div class="m"><b>'+esc(lb)+'</b></div><button class="btn sm ghost" data-x="wok" data-k="'+esc(k)+'" aria-label="Keep '+esc(lb)+'">✓</button><button class="btn sm ghost" data-x="wundo" data-k="'+esc(k)+'" aria-label="Undo '+esc(lb)+'">Undo</button></div>'};
   return '<details class="nd-wispr" id="wispr" data-det="wispr"'+(state.det.wispr?' open':'')+'><summary><span>'+sv.length+' logged from Wispr</span><b>Review</b></summary><div class="list">'+sv.slice(0,40).map(row).join('')+'</div>'+(sv.length>1?'<div class="pr-bulk"><button class="btn sm ghost" data-x="wokall">Keep all</button></div>':'')+'</details>';
 }
 /* what waits on him: money to approve, things that could not be saved, questions (one row each) */
@@ -1619,7 +1641,8 @@ function wlConfirmRows(){
   const t=todayStr(),when=q=>q.date&&q.date!==t?' · '+wlDShort(q.date):'';
   /* money first (it always needs his approval), in the order it arrived */
   const qs=wlQuestions(),mq=qs.filter(q=>q.money).concat(qs.filter(q=>!q.money));
-  return mq.map(q=>{const h=wlConfirmRow(q,when);return q.money?h.replace(/^<div class="([^"]*)"/,'<div class="$1" data-money="1"'):h});
+  const rows=mq.map(q=>{const h=wlConfirmRow(q,when);return q.money?h.replace(/^<div class="([^"]*)"/,'<div class="$1" data-money="1"'):h});
+  return rows.concat(window.mxqTodayRows?window.mxqTodayRows():[]);
 }
 function wlConfirmRow(q,when){
     if(q.bad)return '<div class="li pr-li wi-q nd-row"><div class="m"><b>Couldn’t save: ‘'+esc(wlLabel(q.it))+'’</b><span>'+esc(q.bad)+'</span></div><div class="pr-acts"><button class="btn sm pri" data-x="wedit" data-k="'+esc(q.k)+'">Edit</button><button class="btn sm ghost" data-x="wskip" data-k="'+esc(q.k)+'">Dismiss</button></div></div>';
@@ -1633,6 +1656,7 @@ window.NEEDS={cap:3,isMoney:h=>/^<div[^>]*\sdata-money="1"/.test(String(h||'')),
 /* Today's Needs you card calls NEEDS_ORDER if present */
 window.NEEDS_ORDER=R=>window.NEEDS.order(R);
 function wlUndoRec(k,rec){
+  wlMealsOf(rec).forEach(m=>delEntry(m.id));
   (rec.refs||[]).forEach(r=>{
     if(r.col==='entries'){if(state.entries.some(e=>e.id===r.id))delEntry(r.id);else wDel('entries',r.id)}
     else if(r.col==='todos')delTodo(r.id);
@@ -1661,9 +1685,10 @@ function wlUndo(keys){
   if(n)wlRegPut(patch);scheduleRender();return n;
 }
 const WL_F={thought:[['text','Thought','t']],water:[['ml','Millilitres','n']],meal:[['name','Name','t'],['kcal','kcal','n'],['p','Protein g','n'],['c','Carbs g','n'],['f','Fat g','n']],sets:[['exercise','Exercise','t']],cardio:[['min','Minutes','n']],activity:[['name','Activity','t'],['min','Minutes','n']],habit:[['key','Habit','h']],weight:[['kg','kg','n']],steps:[['n','Steps','n']],waist:[['cm','cm','n']],wake:[['time','Time, HH:MM','t']],bed:[['time','Time, HH:MM','t']],mood:[['v','1 to 5','n']],sleepQ:[['v','1 to 5','n']],study:[['min','Minutes','n'],['course','Course','k']],cfa:[['min','Minutes','n']],expense:[['amount','Amount','n'],['account','Paid from','a'],['category','Category','c'],['note','What for','t']],income:[['amount','Amount','n'],['account','Into','a'],['note','Note','t']],repay:[['person','Who paid you','t'],['amount','Amount','n'],['account','Landed in','a']],paid:[['person','Who you paid','t'],['amount','Amount','n'],['account','Paid from','a']],poker:[['buyin','Bought in','n'],['cashout','Cashed out','n'],['hours','Hours','n'],['note','Note','t']],bet:[['game','Game','t'],['stake','Stake','n'],['ret','Returned','n'],['note','Note','t']],todo:[['title','Title','t'],['due','Due','d']],deadline:[['title','Title','t'],['date','Date','d'],['course','Course','k']],note:[['text','Note','t']],contact:[['name','Name','t'],['note','Note','t']],intern:[['matter','Matter','t'],['work','What you did','t'],['firm','Firm','t']]};
+const wlFields=it=>wlIsSaid(it)?[['said','What you ate','t']]:WL_F[it.kind];
 function wlEditSheet(k,msg){
   const q=wlQuestions().find(x=>x.k===k);if(!q||!(q.bad||q.money)||q.ask)return;
-  const it=(XS.wEd&&XS.wEd[k])||q.it,cfg=C(),fl=WL_F[it.kind];if(!fl)return toast('That item cannot be edited here');
+  const it=(XS.wEd&&XS.wEd[k])||q.it,cfg=C(),fl=wlFields(it);if(!fl)return toast('That item cannot be edited here');
   const sel=(n,l,opts,cur)=>'<label class="fld"><span>'+l+'</span><select name="'+n+'">'+opts.map(([v,t])=>'<option value="'+esc(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
   const f=([n,l,ty])=>{
     const v=it[n]==null?'':it[n];
@@ -1676,12 +1701,12 @@ function wlEditSheet(k,msg){
   const hasDay=!['todo','deadline'].includes(it.kind);
   let spl='';
   if(it.kind==='expense'&&!it.paidBy){const sh=wlShares(it.split);spl='<div class="lbl">Split with others</div>'+[0,1,2].map(i=>'<div class="fgrid"><label class="fld"><span>Person '+(i+1)+'</span><input type="text" name="sp'+i+'n" value="'+esc((sh[i]||{}).person||'')+'" autocomplete="off"></label><label class="fld"><span>Owes</span><input type="number" step="any" inputmode="decimal" name="sp'+i+'a" value="'+esc((sh[i]||{}).amount||'')+'"></label></div>').join('')}
-  sheet('<h2>Edit<small>'+esc(WL_KIND[it.kind]||'Item')+'</small></h2>'+(msg||q.bad?'<p class="xnote" role="status">'+esc(msg||('Couldn’t save: '+q.bad))+'</p>':'')+'<form data-xform="wedit" class="stack"><input type="hidden" name="k" value="'+esc(k)+'">'+WL_F[it.kind].map(f).join('')+spl+(hasDay?'<label class="fld"><span>Day</span><input type="date" name="date" value="'+esc(validYmd(it.date)?it.date:(q.date||''))+'"></label>':'')+'<div class="row"><button class="btn pri" type="submit">'+(q.money?'Save and approve':'Save')+'</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
+  sheet('<h2>Edit<small>'+esc(WL_KIND[it.kind]||'Item')+'</small></h2>'+(msg||q.bad?'<p class="xnote" role="status">'+esc(msg||('Couldn’t save: '+q.bad))+'</p>':'')+'<form data-xform="wedit" class="stack"><input type="hidden" name="k" value="'+esc(k)+'">'+fl.map(f).join('')+spl+(hasDay?'<label class="fld"><span>Day</span><input type="date" name="date" value="'+esc(validYmd(it.date)?it.date:(q.date||''))+'"></label>':'')+'<div class="row"><button class="btn pri" type="submit">'+(q.money?'Save and approve':'Save')+'</button><button class="btn" type="button" data-act="sheetclose">Cancel</button></div></form>');
 }
 function wlEditSave(fd){
   const k=String(fd.get('k')),q=wlQuestions().find(x=>x.k===k);if(!q){closeSheet();return}
   const ed={...q.it};
-  (WL_F[ed.kind]||[]).forEach(([n,l,ty])=>{if(!fd.has(n))return;const v=String(fd.get(n)).trim();ed[n]=ty==='n'?(v===''?'':parseFloat(v)):v});
+  (wlFields(ed)||[]).forEach(([n,l,ty])=>{if(!fd.has(n))return;const v=String(fd.get(n)).trim();ed[n]=ty==='n'?(v===''?'':parseFloat(v)):v});
   if(ed.kind==='expense'&&fd.has('sp0n')){const sp=[0,1,2].map(i=>({person:String(fd.get('sp'+i+'n')||'').trim(),amount:parseFloat(fd.get('sp'+i+'a'))})).filter(x=>x.person||isFinite(x.amount));if(sp.length)ed.split=sp;else delete ed.split}
   if(fd.has('date')&&String(fd.get('date')))ed.date=String(fd.get('date'));
   const date=ed.kind==='deadline'||ed.kind==='todo'?q.date:wlDate(ed,{date:q.date});

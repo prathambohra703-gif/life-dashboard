@@ -30,10 +30,10 @@ async def main():
     await go(p,'train');t=await text(p)
     ok('29 Nov: Train shows the old Push day',('Push' in t) and 'Push + abs' not in t,t[:120])
     sch=await p.evaluate("remSchedule()")
-    ok('29 Nov: published schedule keeps the old times as the base',[i['time'] for i in sch['items']]==['08:05','17:00','17:15','00:30'],sch['items'])
+    ok('29 Nov: published schedule keeps the old times as the base',[i['time'] for i in sch['items']]==['08:05','17:00','17:15','00:30','20:45'],sch['items'])
     ok('published schedule has next.from == 2026-11-30',sch.get('next',{}).get('from')=='2026-11-30',sch.get('next'))
     nt={i['k']:i['time'] for i in sch['next']['items']}
-    ok('next carries the programme times (mob 06:10, gym 06:15, creatine 08:15, bed 22:15)',nt=={'mob':'06:10','creatine':'08:15','gym':'06:15','bed':'22:15'},nt)
+    ok('next carries the programme times (mob 06:10, gym 06:15, creatine 08:15, bed 22:15)',nt=={'mob':'06:10','creatine':'08:15','gym':'06:15','bed':'22:15','cfaup':'20:45'},nt)
     ok('next: water 09:00 to 22:00 only when behind, protein 17:30, targets 3000 ml and 150 g',sch['next']['water']['start']=='09:00' and sch['next']['water']['end']=='22:00' and sch['next']['water']['onlyBehind'] and sch['next']['protein']['time']=='17:30' and sch['next']['water']['target']==3000 and sch['next']['protein']['target']==150,sch['next'])
     ok('next: gymByDow is the programme table',sch['next']['gymByDow']['Thu']=='Legs + abs' and sch['next']['gymByDow']['Sun']=='Rest',sch['next']['gymByDow'])
     await p.wait_for_timeout(300)
@@ -187,5 +187,50 @@ async def main():
     await p.click('[data-act-card] [data-act=actundo]');await p.wait_for_timeout(300)
     ok('swap: Undo reverts the activity and the gym tick',await p.evaluate("()=>!state.entries.some(e=>e.type==='activity')&&!(day(todayStr()).habits||{}).gym"))
     ok('no page errors (swap)',not p.errs,p.errs);await c.close()
+    # ---- CFA notes upload reminder
+    CFA="s=>(s.items||[]).find(i=>i.k==='cfaup')||null"
+    DUE="([d,m])=>RemCore.due(remSchedule(),{ymd:d,min:m,win:2},remDay).filter(x=>/^cfaup:/.test(x.key)).map(x=>[x.key,x.title,x.body])"
+    ON='Save today\u2019s notes in Obsidian and keep your Mac open and awake. They upload at 9:15 PM.'
+    LATE='Save today\u2019s notes in Obsidian. Your Mac uploads them at 9:15 PM each day, so they go up tomorrow.'
+    OTHERS="(()=>{const s=remSchedule(),f=x=>({on:x.on,items:x.items.filter(i=>i.k!=='cfaup'),water:x.water,protein:x.protein,d:[x.deadlines.on,x.deadlines.eve,x.deadlines.morn]});return JSON.stringify([f(s),f(s.next)])})()"
+    async def publish(p):
+        await p.evaluate("remLast='';remPublish()");await p.wait_for_timeout(300)
+        return await p.evaluate("LD.get('meta','reminders').s")
+    async def reload(p):
+        await p.wait_for_timeout(800);await p.reload();await p.wait_for_function("window.LD&&LD.ready&&typeof remSheet==='function'");await p.wait_for_timeout(600)
+    async def save(p,on,tm):
+        await p.evaluate("remSheet()");await p.wait_for_timeout(200)
+        await p.evaluate("([on,t])=>{document.querySelector('input[name=cfaup]').checked=on;document.querySelector('input[name=cfaupT]').value=t;document.querySelector('form[data-xform=rem]').requestSubmit()}",[on,tm]);await p.wait_for_timeout(400)
+    for label,when,day_ in [('before the programme','2026-11-20T10:00:00+05:30','2026-11-20'),('programme','2026-12-02T10:00:00+05:30','2026-12-02')]:
+        c,p=await at(b,when)
+        sch=await publish(p)
+        a=await p.evaluate(CFA,sch);n=await p.evaluate(CFA,sch['next'])
+        ok(f'cfa {label}: published base and next carry cfaup on at 20:45',all(x and x['on'] and x['time']=='20:45' and x['title']=='CFA notes' and x['body']==ON and 'habit' not in x for x in (a,n)),(a,n))
+        d=await p.evaluate(DUE,[day_,20*60+45])
+        ok(f'cfa {label}: due at 20:45',d==[[f'cfaup:{day_}','CFA notes',ON]],d)
+        ok(f'cfa {label}: not due at 20:30, 20:44 or after the window',[await p.evaluate(DUE,[day_,m]) for m in (20*60+30,20*60+44,20*60+47,21*60+15)]==[[],[],[],[]])
+        d2=await p.evaluate(DUE,[day_,20*60+46])
+        ok(f'cfa {label}: a second tick in the window has the same key, so it is sent once',[x[0] for x in d2]==[x[0] for x in d],d2)
+        # settings saved before this item existed
+        mode="PROGRAM.on(todayStr())"
+        await p.evaluate("()=>{const old={on:true,items:{mob:{on:true,time:'07:00'},creatine:{on:false,time:'16:00'},gym:{on:true,time:'18:00'},bed:{on:true,time:'23:00'}}};saveCfg(PROGRAM.on(todayStr())?{program:{...(C().program||{}),rem:old}}:{rem:old})}");await reload(p)
+        sch=await publish(p)
+        a=await p.evaluate(CFA,sch if label!='programme' else sch['next'])
+        mob=(sch if label!='programme' else sch['next'])['items'][0]['time']
+        ok(f'cfa {label}: old saved settings without cfaup still get it, and keep their own times',a and a['on'] and a['time']=='20:45' and mob=='07:00',(a,mob))
+        before=await p.evaluate(OTHERS)
+        await save(p,False,'20:45');await reload(p);sch=await publish(p)
+        cur=sch if label!='programme' else sch['next']
+        ok(f'cfa {label}: switching it off saves, publishes and survives a reload',(await p.evaluate(CFA,cur))['on'] is False and await p.evaluate(DUE,[day_,20*60+45])==[])
+        ok(f'cfa {label}: switching it off leaves the other reminders unchanged',await p.evaluate(OTHERS)==before,(before,await p.evaluate(OTHERS)))
+        for tm,body in [('21:00',ON),('21:15',ON),('22:00',LATE),('00:30',LATE)]:
+            await save(p,True,tm);await reload(p);sch=await publish(p)
+            x=await p.evaluate(CFA,sch if label!='programme' else sch['next'])
+            ok(f'cfa {label}: moved to {tm} saves, publishes, survives a reload with the right words',x and x['on'] and x['time']==tm and x['body']==body,x)
+            ok(f'cfa {label}: moving to {tm} leaves the other reminders unchanged',await p.evaluate(OTHERS)==before)
+        await p.evaluate("remSheet()");await p.wait_for_timeout(200)
+        v=await p.evaluate("[document.querySelector('input[name=cfaup]').checked,document.querySelector('input[name=cfaupT]').value,document.documentElement.scrollWidth]")
+        ok(f'cfa {label}: sheet shows the saved choice and holds 390 wide',v==[True,'00:30',390],v)
+        ok(f'no page errors (cfa {label})',not p.errs,p.errs);await c.close()
     await close();finish()
 asyncio.run(main())
