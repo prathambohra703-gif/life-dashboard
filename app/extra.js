@@ -584,7 +584,7 @@ function setupSteps(){
 }
 
 /* ---------- reminders ---------- */
-const REM_DEF={on:true,items:{mob:{on:true,time:'08:05'},creatine:{on:true,time:'17:00'},gym:{on:true,time:'17:15'},bed:{on:true,time:'00:30'}},
+const REM_DEF={on:true,items:{mob:{on:true,time:'08:05'},creatine:{on:true,time:'17:00'},gym:{on:true,time:'17:15'},bed:{on:true,time:'00:30'},cfaup:{on:true,time:'20:45'}},
   water:{on:true,start:'10:00',end:'00:00',every:120,onlyBehind:true},protein:{on:true,time:'21:30'},deadlines:{on:true,eve:'20:00',morn:'09:00'}};
 /* prog=true gives the 8-week programme's reminder times (own edits live at cfg.program.rem, never cfg.rem); omitted = whichever applies today */
 const remProg=()=>!!(window.PROGRAM&&PROGRAM.on(todayStr()));
@@ -609,11 +609,14 @@ function remBuild1(prog){
   const gymByDow={};DOW.forEach(k=>gymByDow[k]=PLAN[k].name);
   const dl=acadList().filter(a=>a.d&&!a.done&&diff(a.d,t)>=0&&diff(a.d,t)<=60).map(a=>({id:a.id,d:a.d,t:a.t,c:COURSES[a.c]||''}));
   xFollowups(t,0,60).forEach(x=>dl.push({id:x.id,d:x.d,t:x.t,c:x.c}));
+  /* the Mac uploads the notes at 9:15 PM; a time after that (or after midnight, before the day ends) is too late for today's run */
+  const cfaAt=r.items.cfaup.time,cfaLate=cfaAt>'21:15'||+cfaAt.slice(0,2)<cfg.dayEnd;
   return {on:!!r.on,tz:'Asia/Kolkata',dayEnd:cfg.dayEnd,gymByDow,
     items:[{k:'mob',title:'Morning mobility',body:'2.5 to 5 minutes, right after waking.',habit:'mobility',...r.items.mob},
       {k:'creatine',title:'Creatine '+T.creatineG+' g',body:'Take it now, then tick it.',habit:'creatine',...r.items.creatine},
       {k:'gym',title:'Gym',body:'About an hour. Log your sets as you go.',habit:'gym',...r.items.gym},
-      {k:'bed',title:'Bedtime',body:'In bed by '+cfg.bed+'. Tap “In bed now” as you go.',...r.items.bed}],
+      {k:'bed',title:'Bedtime',body:'In bed by '+cfg.bed+'. Tap “In bed now” as you go.',...r.items.bed},
+      {k:'cfaup',title:'CFA notes',body:cfaLate?'Save today\u2019s notes in Obsidian. Your Mac uploads them at 9:15 PM each day, so they go up tomorrow.':'Save today\u2019s notes in Obsidian and keep your Mac open and awake. They upload at 9:15 PM.',...r.items.cfaup}],
     water:{...r.water,target:T.waterMl},protein:{...r.protein,target:T.protein,wake:cfg.wake,bed:cfg.bed},deadlines:{...r.deadlines,list:dl}};
 }
 let remLast='';
@@ -660,7 +663,7 @@ function remSheet(msg){
   sheet('<h2>Reminders</h2><p class="muted" style="font-size:13px">'+state1+'</p>'+(prog?'<p class="faint" style="font-size:12px;margin:0 0 8px">These are your programme times. Your earlier reminder times are kept.</p>':'')+(msg?'<p style="font-size:13px;color:var(--warn)">'+esc(msg)+'</p>':'')+
    '<div class="row wrap" style="margin-bottom:12px"><button class="btn pri" data-x="pushon">'+(perm==='granted'?'Refresh this device':'Turn on for this device')+'</button><button class="btn" data-x="pushtest">Send a test</button></div>'+
    '<form data-xform="rem" class="stack">'+ck('on',r.on,'Reminders on')+
-   '<div class="fgrid">'+ck('mob',r.items.mob.on,'Mobility')+tm('mobT',r.items.mob.time,'Mobility at')+ck('creatine',r.items.creatine.on,'Creatine')+tm('creatineT',r.items.creatine.time,'Creatine at')+ck('gym',r.items.gym.on,'Gym')+tm('gymT',r.items.gym.time,'Gym at')+ck('protein',r.protein.on,'Protein check')+tm('proteinT',r.protein.time,'Protein check at')+ck('bed',r.items.bed.on,'Bedtime')+tm('bedT',r.items.bed.time,'Bedtime at')+'</div>'+
+   '<div class="fgrid">'+ck('mob',r.items.mob.on,'Mobility')+tm('mobT',r.items.mob.time,'Mobility at')+ck('creatine',r.items.creatine.on,'Creatine')+tm('creatineT',r.items.creatine.time,'Creatine at')+ck('gym',r.items.gym.on,'Gym')+tm('gymT',r.items.gym.time,'Gym at')+ck('protein',r.protein.on,'Protein check')+tm('proteinT',r.protein.time,'Protein check at')+ck('bed',r.items.bed.on,'Bedtime')+tm('bedT',r.items.bed.time,'Bedtime at')+ck('cfaup',r.items.cfaup.on,'CFA notes upload')+tm('cfaupT',r.items.cfaup.time,'CFA notes at')+'</div>'+
    '<div class="fgrid">'+ck('water',r.water.on,'Water')+tm('waterS',r.water.start,'Water from')+tm('waterE',r.water.end,'Water until')+'<label class="fld"><span>Every (minutes)</span><input type="number" name="waterEv" min="30" max="360" step="15" value="'+r.water.every+'"></label>'+ck('waterB',r.water.onlyBehind,'Only when behind pace')+'</div>'+
    '<div class="fgrid">'+ck('dl',r.deadlines.on,'Deadlines, renewals and follow-ups')+tm('dlE',r.deadlines.eve,'Evening before at')+tm('dlM',r.deadlines.morn,'On the day at')+'</div>'+
    '<p class="faint" style="font-size:12px;margin:0">Habit reminders are skipped once the habit is ticked. Gym reminders skip rest days.</p>'+
@@ -951,7 +954,7 @@ document.addEventListener('submit',async ev=>{
     const on=n=>fd.get(n)==='on',tm=(n,d)=>/^\d{2}:\d{2}$/.test(v(n))?v(n):d,prog=remProg(),r=remCfg(prog);
     const ev2=clamp(+v('waterEv')||120,30,360);
     const remPatch=x=>prog?{program:{...(C().program||{}),rem:x}}:{rem:x};
-    saveCfg(remPatch({on:on('on'),items:{mob:{on:on('mob'),time:tm('mobT',r.items.mob.time)},creatine:{on:on('creatine'),time:tm('creatineT',r.items.creatine.time)},gym:{on:on('gym'),time:tm('gymT',r.items.gym.time)},bed:{on:on('bed'),time:tm('bedT',r.items.bed.time)}},
+    saveCfg(remPatch({on:on('on'),items:{mob:{on:on('mob'),time:tm('mobT',r.items.mob.time)},creatine:{on:on('creatine'),time:tm('creatineT',r.items.creatine.time)},gym:{on:on('gym'),time:tm('gymT',r.items.gym.time)},bed:{on:on('bed'),time:tm('bedT',r.items.bed.time)},cfaup:{on:on('cfaup'),time:tm('cfaupT',r.items.cfaup.time)}},
       water:{on:on('water'),start:tm('waterS',r.water.start),end:tm('waterE',r.water.end),every:ev2,onlyBehind:on('waterB')},protein:{on:on('protein'),time:tm('proteinT',r.protein.time)},deadlines:{on:on('dl'),eve:tm('dlE',r.deadlines.eve),morn:tm('dlM',r.deadlines.morn)}}));
     closeSheet();toast('Reminders saved',{noUndo:true});return}
 });
