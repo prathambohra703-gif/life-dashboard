@@ -357,7 +357,7 @@
 
   /* ---------- Max 2: assume nothing. Max reads and names the food; the APP checks every amount against his words,
      asks for what is missing and does the arithmetic. ---------- */
-  const mxNew=()=>({busy:false,text:'',reply:null,items:null,asks:[],note:'',saveName:'',msg:'',later:false,asked:'',fixes:[],fix:'',answers:{},draft:{},missed:false,ed:{},open:{},removed:{},saveOpen:false,nph:0,qid:null});
+  const mxNew=()=>({busy:false,text:'',reply:null,items:null,asks:[],note:'',saveName:'',msg:'',later:false,asked:'',fixes:[],fix:'',answers:{},draft:{},missed:false,ed:{},open:{},removed:{},saveOpen:false,nph:0,qid:null,wq:false});
   state.mx=state.mx||mxNew();
   const mxNum=v=>{const x=typeof v==='number'?v:parseFloat(v);return isFinite(x)?x:NaN};
   const mxR=(v,k)=>Math.round(v*k)/k;
@@ -724,7 +724,9 @@
     const ph=state.photos.files.slice();
     if(!String(text).trim()&&!ph.length){e.msg='Tell Max what you ate first.';render();return}
     if(!state.sampleFn){e.msg='Sign in to cloud sync (Settings) to use Max.';render();return}
-    Object.assign(e,mxNew(),{busy:true,text,asked:text,nph:ph.length});render();
+    /* asking again about the very same words keeps the link to the Wispr meal he is answering */
+    const link=e.wq&&String(text).trim()===String(e.asked).trim()?{qid:e.qid,wq:true}:null;
+    Object.assign(e,mxNew(),{busy:true,text,asked:text,nph:ph.length},link);render();
     try{
       const r=await mxCall(maxPrompt2(text,null,ph.length),ph.length?{images:ph}:{});
       const c=mxClean(r);
@@ -940,32 +942,78 @@
   const mxqTried={};                /* ids already auto-estimated this session */
   const mxqList=()=>state.entries.filter(e=>e.type==='mealq'&&e.text).sort((a,b)=>(a.ts||0)-(b.ts||0));
   function mxqPrompt(q){const sd=state.date;state.date=q.date||sd;try{return maxPrompt2(q.text,null,0)}finally{state.date=sd}}
+  /* ---- meals from Wispr (via:'wispr'): read from any tab, logged by themselves only when nothing is open ---- */
+  let mxqHold=0;                    /* Max down: leave every Wispr meal waiting until then */
+  const MXQ_WAIT=10*60*1000;
+  /* meal n of a waiting entry has the same id on every device. A deleted one stays deleted unless he taps Log himself. */
+  function mxqPut(from,n,doc,tapped){
+    const id=wlId(from+'|m'+n);
+    if(state.entries.some(x=>x.id===id)||(!tapped&&LD.raw('entries',id)))return null;
+    state.entries.push({id,...doc,from,ts:Date.now()});wSet('entries',id);return id;
+  }
+  const mxqRepeat=(q,items)=>{const had={};entriesOn(q.date,'meal').forEach(m=>{if(m.from!==q.id)had[String(m.name||'').trim().toLowerCase()]=1});return items.some(i=>had[String(i.name).trim().toLowerCase()])};
+  const mxqDone=(i)=>!i.bad&&i.kcal!==''&&i.kcal>=0&&i.kcal<=3000&&(i.kind==='usual'||i.g>0);
+  function mxqLogSelf(q,c){
+    c.items.forEach((i,n)=>mxqPut(q.id,n,{type:'meal',name:i.name,portion:i.portion.slice(0,80),kcal:Math.round(i.kcal),p:+i.p||0,c:+i.c||0,f:+i.f||0,said:q.text.slice(0,300),calc:i.calc.slice(0,160),date:q.date}));
+    delEntry(q.id);delete state.mxq[q.id];
+  }
   async function mxqEstimate(id,auto){
     const q=state.entries.find(x=>x.id===id&&x.type==='mealq');if(!q)return;
     const s=state.mxq[id]=state.mxq[id]||{};if(s.busy)return;
+    const w=q.via==='wispr',draw=()=>w&&auto?scheduleRender():render();
     if(!state.sampleFn){if(!auto){s.msg='Sign in to cloud sync (Settings) to use Max.';render()}return}
-    mxqTried[id]=1;s.busy=true;s.msg='';s.items=null;s.ask=null;render();
+    mxqTried[id]=1;s.busy=true;s.msg='';s.items=null;s.ask=null;s.none=false;s.repeat=false;s.retry=0;draw();
     try{
       const r=mxClean(await mxCall(mxqPrompt(q),{})),c=mxPlan(r,q.text,C().mxSizes||{},false);
-      if(!c.items.length)s.msg=c.note||'Max did not find any food in that.';
+      const now=state.entries.find(x=>x.id===id&&x.type==='mealq');
+      if(w&&!now){s.busy=false;delete mxqTried[id];draw();return}   /* dismissed or logged meanwhile */
+      if(!c.items.length){s.msg=c.note||'Max did not find any food in that.';s.none=true}
+      else if(w){
+        const open=c.asks.length||!c.items.every(mxqDone);s.repeat=!open&&mxqRepeat(now,c.items);
+        if(open||s.repeat||now.held)s.ask=r;
+        else{s.busy=false;mxqLogSelf(now,c);scheduleRender();return}
+      }
       else if(c.asks.length||c.items.some(i=>i.bad))s.ask=r;
       else{s.items=c.items;s.note=c.note}
-    }catch(err){s.msg=auto&&mxDown(err)?'':mxErr(err)}
-    s.busy=false;render();
+    }catch(err){
+      s.msg=auto&&(w||mxDown(err))?'':mxErr(err);
+      if(w){s.retry=Date.now()+MXQ_WAIT;if(mxDown(err)||(err&&(err.status===401||err.status===503))||/not signed in/i.test(String(err&&err.message||'')))mxqHold=s.retry}
+    }
+    s.busy=false;draw();
   }
   function mxqBack(snap){if(!state.entries.some(z=>z.id===snap.id)){state.entries.push(snap);wSet('entries',snap.id)}}
   function mxqAuto(){
     if(!state.sampleFn)return;
-    const q=mxqList().find(x=>!mxqTried[x.id]&&!(state.mxq[x.id]||{}).busy);if(!q)return;
+    const q=mxqList().find(x=>x.via!=='wispr'&&!mxqTried[x.id]&&!(state.mxq[x.id]||{}).busy);if(!q)return;
     setTimeout(()=>mxqEstimate(q.id,true),0);
   }
+  const mxqSignedIn=()=>!!(state.sampleFn&&LD.cloud()&&LD.cloud().refresh);
+  /* every few seconds, one Wispr meal at a time, once per session unless Max could not be reached */
+  function mxqTick(){
+    if(!wlReady())return;
+    const L=mxqList().filter(x=>x.via==='wispr');
+    /* already logged (by another device) but still waiting here: tidy it away */
+    const gone=L.filter(q=>state.entries.some(e=>e.type==='meal'&&e.from===q.id));
+    if(gone.length){gone.forEach(q=>{delEntry(q.id);delete state.mxq[q.id]});return}
+    if(!mxqSignedIn()||!navigator.onLine||Date.now()<mxqHold||mxqList().some(x=>(state.mxq[x.id]||{}).busy))return;
+    const q=L.find(x=>{const r=(state.mxq[x.id]||{}).retry;return r?Date.now()>=r:!mxqTried[x.id]});
+    if(q)mxqEstimate(q.id,true);
+  }
+  setInterval(()=>{try{mxqTick()}catch(e){console.error(e)}},3000);
+  addEventListener('online',()=>{mxqHold=0;Object.values(state.mxq).forEach(s=>{if(s.retry)s.retry=1})});
+  /* Today: one row for each Wispr meal still waiting, among the other Wispr rows */
+  window.mxqTodayRows=()=>mxqList().filter(q=>q.via==='wispr').map(q=>{
+    const s=state.mxq[q.id]||{},t=todayStr(),asks=mxqSignedIn()&&s.ask;
+    const what=asks?(s.repeat?'Looks already logged':'Max has a question'):mxqSignedIn()&&s.none?'Max found no food in it':'Waiting for Max';
+    return '<div class="li pr-li wi-q nd-row" data-mxqt="'+esc(q.id)+'"><div class="m"><b>'+esc(wlSaidTxt(q.text,120))+'</b><span>'+what+(q.date&&q.date!==t?' · '+wlDShort(q.date):'')+'</span></div><div class="pr-acts">'+(asks?'<button class="btn sm pri" data-act="mxqans" data-id="'+esc(q.id)+'">Answer</button>':'')+'<button class="btn sm ghost" data-act="mxqdel" data-id="'+esc(q.id)+'">Dismiss</button></div></div>';
+  });
   function mxqHtml(d){
     const L=mxqList().filter(q=>q.date===d);if(!L.length)return '';
     return '<div class="list" data-mxq>'+L.map(q=>{
       const s=state.mxq[q.id]||{};let o='<div class="li" data-mxqrow="'+esc(q.id)+'"><div class="m"><b>Waiting for Max</b><span style="white-space:normal">'+esc(q.text)+'</span></div>'+
         (s.items||s.ask?'':'<button class="btn sm" data-act="mxqnow" data-id="'+esc(q.id)+'"'+(s.busy?' disabled':'')+'>'+(s.busy?'Estimating…':'Estimate now')+'</button>')+'<button class="x" data-act="mxqdel" data-id="'+esc(q.id)+'" aria-label="Delete this waiting meal">×</button></div>';
       if(s.msg)o+='<p role="status" style="color:var(--warn);font-size:13px;margin:0 0 8px">'+esc(s.msg)+'</p>';
-      if(s.ask)o+='<div class="pend" data-mxqask="'+esc(q.id)+'"><p class="mxt"><b>Max has a question</b></p><div class="row wrap"><button class="btn pri" data-act="mxqans" data-id="'+esc(q.id)+'">Answer</button></div></div>';
+      if(s.ask)o+='<div class="pend" data-mxqask="'+esc(q.id)+'"><p class="mxt"><b>'+(s.repeat?'Looks already logged':'Max has a question')+'</b></p><div class="row wrap"><button class="btn pri" data-act="mxqans" data-id="'+esc(q.id)+'">Answer</button></div></div>';
       if(s.items)o+='<div class="pend" data-mxqest="'+esc(q.id)+'"><div class="row sp wrap"><span class="lbl">Max says</span><span class="mono" style="font-size:13px">'+mxTotTxt(mxTot(s.items))+'</span></div><p class="muted" style="font-size:13px;margin:4px 0 8px">'+s.items.map(i=>esc(i.name)+(i.portion?' ('+esc(i.portion)+')':'')).join(' · ')+(s.note?'. '+esc(s.note):'')+'</p><div class="row wrap"><button class="btn pri" data-act="mxqlog" data-id="'+esc(q.id)+'">Log this</button><button class="btn ghost" data-act="mxqskip" data-id="'+esc(q.id)+'">Not now</button></div></div>';
       return o;
     }).join('')+'</div>';
@@ -1076,16 +1124,19 @@
     if(miss){e.msg='Fill in kcal (0 to 3000) for '+miss.name+', or remove it.';render();return}
     const save=!!(ev.submitter&&ev.submitter.dataset.save),d=state.date,ids=[],said=mxWords(e);
     const items=rows.map(i=>({name:i.name,portion:i.portion.slice(0,80),kcal:Math.round(i.kcal),p:+i.p||0,c:+i.c||0,f:+i.f||0,calc:i.calc.slice(0,160)}));
-    items.forEach(i=>ids.push(addEntry({type:'meal',...i,said,date:d})));
+    const q=e.qid&&state.entries.find(x=>x.id===e.qid&&x.type==='mealq'),snap=q&&{...q},kept=q&&state.mxq[q.id];
+    if(e.wq&&!q){clearPhotos();state.mx=mxNew();toast('That meal is already logged or removed.',{noUndo:true});render();return}
+    items.forEach((i,n)=>{const doc={type:'meal',...i,said,date:d},id=e.wq?mxqPut(q.id,n,doc,true):addEntry(doc);if(id)ids.push(id)});
     let tid=null;
     if(save){
       const nm=String((f.elements.sname||{}).value||e.saveName||'').trim()||items[0].name;tid=uid();
       saveCfg({mealTpl:[...(C().mealTpl||[]),{id:tid,name:nm,items:items.map(({calc,...x})=>x)}]});
     }
-    const q=e.qid&&state.entries.find(x=>x.id===e.qid&&x.type==='mealq'),snap=q&&{...q};
     if(snap){delEntry(snap.id);delete state.mxq[snap.id]}
     clearPhotos();state.mx=mxNew();
-    toast((save?'Logged and saved as usual':(items.length===1?'Meal logged':items.length+' items logged')),{undo:()=>{ids.forEach(id=>delEntry(id));if(tid)saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==tid)});if(snap)mxqBack(snap);render()}});
+    toast((save?'Logged and saved as usual':(items.length===1?'Meal logged':items.length+' items logged')),{undo:()=>{ids.forEach(id=>delEntry(id));if(tid)saveCfg({mealTpl:(C().mealTpl||[]).filter(z=>z.id!==tid)});if(snap){
+      /* a Wispr meal he took back is his to log again: it never logs itself after this */
+      if(snap.via==='wispr'){mxqBack({...snap,held:true});if(kept)state.mxq[snap.id]=kept}else mxqBack(snap)}render()}});
     render();
   },true);
   document.addEventListener('click',ev=>{
@@ -1149,12 +1200,14 @@
     if(a==='mxqans'){
       const w=state.mxq[id];if(!w||!w.ask)return;
       clearPhotos();state.date=q.date||state.date;
-      state.mx=Object.assign(mxNew(),{text:q.text,asked:q.text,reply:w.ask,qid:id});mxRe(state.mx);render();
+      state.mx=Object.assign(mxNew(),{text:q.text,asked:q.text,reply:w.ask,qid:id,wq:q.via==='wispr'});mxRe(state.mx);
+      if(q.via==='wispr'){state.view='fuel';state.bodyView='fuel'}
+      render();
       const c=document.querySelector('[data-max]');if(c)c.scrollIntoView({block:'start'});return;
     }
     if(a==='mxqdel'){
-      const snap={...q};delEntry(id);delete state.mxq[id];
-      toast('Removed',{undo:()=>{mxqBack(snap);render()}});render();return;
+      const snap={...q},kept=q.via==='wispr'&&state.mxq[id];delEntry(id);delete state.mxq[id];
+      toast('Removed',{undo:()=>{mxqBack(snap);if(kept)state.mxq[id]=kept;render()}});render();return;
     }
     if(a==='mxqskip'){delete state.mxq[id];render();return}
     if(a==='mxqlog'){
