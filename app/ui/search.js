@@ -140,7 +140,7 @@
     p('Fuel','food meals calories protein eat nutrition',{view:'fuel'});
     p('Usual meals','fuel one tap saved meals',{view:'fuel',scroll:'[data-usual]'});
     p('Money','spend spending balance',{view:'money',mm:'spend'});
-    [['spend','Overview',''],['list','Spending','expenses transactions'],['people','People','owed owe splits friends'],['poker','Poker','gambling games cards bets tables'],['manage','Manage','accounts categories limit']].forEach(function(x){p('Money › '+x[1],'money '+x[2],{view:'money',mm:x[0]})});
+    [['spend','Overview',''],['list','Spending','expenses transactions'],['people','People','owed owe splits friends'],['poker','Poker','gambling games cards bets tables'],['trading','Trading','practice pretend paper strategies equity etf'],['manage','Manage','accounts categories limit']].forEach(function(x){p('Money › '+x[1],'money '+x[2],{view:'money',mm:x[0]})});
     p('Study','exams courses revision',{view:'study'});
     [['plan','Plan'],['exams','Exams'],['cfa','CFA'],['tasks','Tasks'],['revise','Revise'],['notes','Notes']].forEach(function(x){p('Study › '+x[1],'study',{view:'study',sv:x[0]})});
     p('Career','firms internships',{view:'life'});

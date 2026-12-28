@@ -23,6 +23,11 @@ http.createServer((req,res)=>{
       if(u.pathname==='/__dump'){const r=await pg.query('select col,id,flat,ft,seq from records order by seq');return send(res,200,r.rows)}
       if(u.pathname==='/__max'){if('off' in body)maxOff=!!body.off;if('busy' in body)maxBusy=!!body.busy;if('replies' in body){maxReplies=body.replies||[];maxCalls=0}return send(res,200,{off:maxOff,last:maxLast,calls:maxCalls})}
       if(down){res.destroy();return}
+      /* what the "remind" function's put action does: the same collection check, then the real service_put SQL */
+      if(u.pathname==='/__put'){
+        if(!['meta','proposals','notes'].includes(body.col))return send(res,400,{error:'only meta, proposals and notes can be written this way'});
+        await pg.query('select service_put($1,$2,$3,$4::jsonb)',[body.email,body.col,body.id,JSON.stringify(body.data)]);return send(res,200,{ok:true});
+      }
       /* stand-in for the "max" edge function (Gemini): canned replies, same request and reply shape */
       if(u.pathname==='/functions/v1/max'){
         const tok=(req.headers.authorization||'').replace('Bearer ','');if(!tok.startsWith('tok:'))return send(res,401,{error:'Not signed in'});

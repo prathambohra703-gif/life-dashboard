@@ -1,10 +1,10 @@
-/* ---------- Money section: hero, sub-nav (Overview, Spending, People, Gambling, Manage) ----------
+/* ---------- Money section: hero, sub-nav (Overview, Spending, People, Gambling, Trading, Manage) ----------
    Composes the existing card builders (vSpendRaw, vPoker, lifeNw, lifeRenew, safeSpend, owedList, staleFriends,
    forecastLine, pokerStats, bankrollSvg ...). No balance, split, settle-up, recurring or poker maths is redone here. */
 (function(){
   if(typeof vMoney!=='function'||typeof vPoker!=='function'||typeof vSpendRaw!=='function'||typeof secHero!=='function'||typeof subNav!=='function')return;
   const OLD_POKER=vPoker,OLD_SPEND=vSpendRaw;
-  const TABS=[['spend','Overview'],['list','Spending'],['people','People'],['poker','Gambling'],['manage','Manage']];
+  const TABS=[['spend','Overview'],['list','Spending'],['people','People'],['poker','Gambling'],['trading','Trading'],['manage','Manage']];
   const KEYS=TABS.map(t=>t[0]);
   const PAGE=40;
 
@@ -587,8 +587,18 @@
     return OLD_EOS(e,fd);
   };
 
+  /* Trading has its own hero and body (ui/trading.js): pretend money never sits under safe to spend */
+  function trading(){
+    const v=typeof window.tradingView==='function'?window.tradingView():{hero:'',body:'<p class="muted">The trading summary could not be shown.</p>'};
+    /* the sixth pill can start off screen on a phone */
+    setTimeout(function(){const n=document.querySelector('#app .subnav'),b=n&&n.querySelector('[data-v="trading"][aria-selected="true"]');if(b)n.scrollLeft=Math.max(0,b.offsetLeft-n.offsetLeft-(n.clientWidth-b.offsetWidth)/2)},0);
+    return v.hero+navHtml('trading')+v.body;
+  }
+
   function build(){
-    const cfg=C(),ms=monthSpend(todayStr().slice(0,7)),cur=mmNow();
+    const cur=mmNow();
+    if(cur==='trading')return trading();
+    const cfg=C(),ms=monthSpend(todayStr().slice(0,7));
     let body;
     if(cur==='poker')body=gambling();
     else if(cur==='list')body=grid([spending(cfg)]);
