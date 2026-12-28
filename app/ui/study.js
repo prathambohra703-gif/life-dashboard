@@ -47,7 +47,7 @@
     '.nt-cfa .nt-more-l.nt-more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}'+
     '.nt-rd{margin:var(--s3) 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.nt-rd+h2{margin-top:0}.nt-cfa-page{padding-bottom:96px}'+
     '.dbt-row{display:flex;flex-wrap:wrap;gap:var(--s2)}.dbt-row .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}'+
-    '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}.nt-cfa-page .dbt{margin:var(--s3) 0}.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}'+
+    '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}.nt-cfa-page .dbt{margin:var(--s3) 0}.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}#layer form[data-form=cfadoubt] input{min-height:44px;box-sizing:border-box;width:100%;min-width:0;padding:8px 12px;background:rgba(241,236,226,.05);border:1px solid var(--edge,var(--line));border-radius:12px;color:var(--fg)}'+
     '.st-pad{margin-top:var(--s4)}@media(min-width:860px){.st-pad{margin-top:var(--s5)}}'+
     '.st-pad>.card{margin-top:0}.st-stack>.card{margin:0}';
   css.textContent+=
