@@ -177,6 +177,15 @@ body.nowall .sec-hero{background:linear-gradient(155deg,#1b211d,#101312 60%,#0b0
 .bn-clear,.bn-close,.bn-weekc,.bn-coming,.bn-sleep{grid-column:1/-1}
 .bn-card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r2);padding:var(--s4);box-shadow:var(--shadow-1);display:flex;flex-direction:column;gap:var(--s3)}
 .bn-card.bn-head{background:var(--surface)}
+.bn-wake{display:grid}
+/* solid like its neighbours: beats the see-through body[data-view] .card.hero rule in index.html */
+body[data-view] .bn-wake>.card.hero,body .bn-wake>.card.hero{background:var(--elev-1);border:1px solid var(--edge-soft);border-radius:var(--r-card);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);padding:var(--s3) 14px;margin:0}
+/* same side padding as the cards around it */
+@media (min-width:600px){body .bn-wake>.card.hero,body[data-view] .bn-wake>.card.hero{padding:var(--s3) 20px}}
+@media (min-width:1024px){body .bn-wake>.card.hero,body[data-view] .bn-wake>.card.hero{padding:var(--s3) var(--s5)}}
+body .bn-wake .card .row{flex-wrap:nowrap;gap:var(--s3);margin:0;width:100%;max-width:none}
+.bn-wake h2{margin:2px 0 0!important}
+.bn-wake .btn{flex:none;min-height:44px;min-width:96px}
 .bn-ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 .bn-eyebrow{display:flex;align-items:center;gap:var(--s2);color:var(--mute);font:600 12px/1.2 var(--font-body);letter-spacing:.08em;text-transform:uppercase}
 .bn-eyebrow .bn-ico{color:var(--accent)}
