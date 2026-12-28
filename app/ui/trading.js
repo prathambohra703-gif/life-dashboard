@@ -91,7 +91,11 @@
       '#app .tr-wrap .stat-t .lbl{white-space:normal;line-height:1.3}'+
       '#app .tr-wrap .stat-t__v{overflow-wrap:normal;white-space:nowrap}'+
       '@media(max-width:520px){#app .tr-wrap .statrow.n3 .stat-t__v{font-size:19px}}'+
-      '.tr-up{margin:var(--s4) 0 0;text-align:center;font-size:12px;color:var(--faint)}';
+      '.tr-empty{margin-top:var(--s3)}'+
+      '@media(max-width:520px){.tr-empty{margin-bottom:76px}}'+
+      '@media(max-width:520px){#app .tr-wrap .statrow.n3 .lbl{min-height:2.6em}}'+
+      /* left, so the floating buttons at the bottom right never cover it */
+      '.tr-up{margin:var(--s4) 0 0;text-align:left;font-size:12px;color:var(--faint)}';
     document.head.appendChild(st);
   }
 
@@ -212,11 +216,11 @@
 
   function make(now){
     const r=record(),warn='<p class="tr-warn">'+WARNING+'</p>';
-    if(!r)return {hero:hero({},null),body:warn+emptyState(EMPTY)};
+    if(!r)return {hero:hero({},null),body:warn+'<div class="tr-empty">'+emptyState(EMPTY)+'</div>'};
     const pr=isObj(r.practice)?r.practice:{},sp=span(pr,now),at=validAt(r.at);
     const cards=[calendar(r,pr,sp,now),strategies(pr),costs(pr),equity(r,now),paper(r)].join('');
     return {hero:hero(pr,sp),
-      body:warn+notices(r,now)+(cards?'<div class="tr-wrap">'+cards+'</div>':emptyState(EMPTY))+
+      body:warn+notices(r,now)+(cards?'<div class="tr-wrap">'+cards+'</div>':'<div class="tr-empty">'+emptyState(EMPTY)+'</div>')+
         (at!==null?'<p class="tr-up">Updated '+esc(when(at,now))+'</p>':'')};
   }
 
