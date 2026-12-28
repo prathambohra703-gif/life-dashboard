@@ -16,7 +16,7 @@ def reply(*items,note=''):
 RICE=lambda n=150,q='150 g',unit='g':item('Rice',n,unit,q,'Rice cooked')
 CURD=lambda:item('Curd',200,'g','200 g','Curd')
 DAL=lambda:item('Dal',1,'piece','dal','Dal cooked','cooked')
-CLEAN=reply(RICE(),CURD());ASK=reply(RICE(1,'rice','piece'),DAL())
+CLEAN=reply(RICE(),CURD());ASK=reply(RICE(None,'','katori'),item('Dal',None,'katori','','Dal cooked','cooked'))
 def max_(**kw): return mock('/__max',kw)
 calls=lambda:mock('/__max',{})['calls']
 
@@ -150,6 +150,13 @@ async def main():
     ok('Answer shows the card with "Already logged on this day"','Already logged on this day' in await ev("()=>document.querySelector('[data-max]').innerText"))
     await p.click('[data-form=mxlog] button[type=submit]:not([data-save])');await p.wait_for_timeout(500)
     ok('and he can still log it',sorted(x['kcal'] for x in await ev(MEALS))==[195,200] and await ev(WAIT)==[])
+    # taken back with the toast, and the earlier rice deleted: it is clean now, but it was his to take back
+    await p.click('#toast [data-act=toastundo]');await p.wait_for_timeout(400)
+    await ev("()=>{state.entries.filter(e=>e.type==='meal').map(e=>e.id).forEach(delEntry);render()}")
+    await reload(p);await tick(p)
+    ok('after Undo and a reload it does not log itself; it waits as "Ready to log"',await ev(MEALS)==[] and 'Ready to log' in await ev(NEEDS),await ev(NEEDS))
+    await answer();await p.click('[data-form=mxlog] button[type=submit]:not([data-save])');await p.wait_for_timeout(500)
+    ok('Review then Log records it',[x['kcal'] for x in await ev(MEALS)]==[195] and await ev(WAIT)==[],await ev(MEALS))
 
     # ---------- Dismiss
     await clear(p);max_(replies=[ASK])

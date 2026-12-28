@@ -962,7 +962,7 @@
     const s=state.mxq[id]=state.mxq[id]||{};if(s.busy)return;
     const w=q.via==='wispr',draw=()=>w&&auto?scheduleRender():render();
     if(!state.sampleFn){if(!auto){s.msg='Sign in to cloud sync (Settings) to use Max.';render()}return}
-    mxqTried[id]=1;s.busy=true;s.msg='';s.items=null;s.ask=null;s.none=false;s.repeat=false;s.retry=0;draw();
+    mxqTried[id]=1;s.busy=true;s.msg='';s.items=null;s.ask=null;s.none=false;s.repeat=false;s.ready=false;s.retry=0;draw();
     try{
       const r=mxClean(await mxCall(mxqPrompt(q),{})),c=mxPlan(r,q.text,C().mxSizes||{},false);
       const now=state.entries.find(x=>x.id===id&&x.type==='mealq');
@@ -970,7 +970,7 @@
       if(!c.items.length){s.msg=c.note||'Max did not find any food in that.';s.none=true}
       else if(w){
         const open=c.asks.length||!c.items.every(mxqDone);s.repeat=!open&&mxqRepeat(now,c.items);
-        if(open||s.repeat||now.held)s.ask=r;
+        if(open||s.repeat||now.held){s.ask=r;s.ready=!open&&!s.repeat}
         else{s.busy=false;mxqLogSelf(now,c);scheduleRender();return}
       }
       else if(c.asks.length||c.items.some(i=>i.bad))s.ask=r;
@@ -1004,16 +1004,17 @@
   /* Today: one row for each Wispr meal still waiting, among the other Wispr rows */
   window.mxqTodayRows=()=>mxqList().filter(q=>q.via==='wispr').map(q=>{
     const s=state.mxq[q.id]||{},t=todayStr(),asks=mxqSignedIn()&&s.ask;
-    const what=asks?(s.repeat?'Looks already logged':'Max has a question'):mxqSignedIn()&&s.none?'Max found no food in it':'Waiting for Max';
-    return '<div class="li pr-li wi-q nd-row" data-mxqt="'+esc(q.id)+'"><div class="m"><b>'+esc(wlSaidTxt(q.text,120))+'</b><span>'+what+(q.date&&q.date!==t?' · '+wlDShort(q.date):'')+'</span></div><div class="pr-acts">'+(asks?'<button class="btn sm pri" data-act="mxqans" data-id="'+esc(q.id)+'">Answer</button>':'')+'<button class="btn sm ghost" data-act="mxqdel" data-id="'+esc(q.id)+'">Dismiss</button></div></div>';
+    const what=asks?mxqWhy(s):mxqSignedIn()&&s.none?'Max found no food in it':'Waiting for Max';
+    return '<div class="li pr-li wi-q nd-row" data-mxqt="'+esc(q.id)+'"><div class="m"><b>'+esc(wlSaidTxt(q.text,120))+'</b><span>'+what+(q.date&&q.date!==t?' · '+wlDShort(q.date):'')+'</span></div><div class="pr-acts">'+(asks?'<button class="btn sm pri" data-act="mxqans" data-id="'+esc(q.id)+'">'+(s.ready?'Review':'Answer')+'</button>':'')+'<button class="btn sm ghost" data-act="mxqdel" data-id="'+esc(q.id)+'">Dismiss</button></div></div>';
   });
+  const mxqWhy=s=>s.repeat?'Looks already logged':s.ready?'Ready to log':'Max has a question';
   function mxqHtml(d){
     const L=mxqList().filter(q=>q.date===d);if(!L.length)return '';
     return '<div class="list" data-mxq>'+L.map(q=>{
       const s=state.mxq[q.id]||{};let o='<div class="li" data-mxqrow="'+esc(q.id)+'"><div class="m"><b>Waiting for Max</b><span style="white-space:normal">'+esc(q.text)+'</span></div>'+
         (s.items||s.ask?'':'<button class="btn sm" data-act="mxqnow" data-id="'+esc(q.id)+'"'+(s.busy?' disabled':'')+'>'+(s.busy?'Estimating…':'Estimate now')+'</button>')+'<button class="x" data-act="mxqdel" data-id="'+esc(q.id)+'" aria-label="Delete this waiting meal">×</button></div>';
       if(s.msg)o+='<p role="status" style="color:var(--warn);font-size:13px;margin:0 0 8px">'+esc(s.msg)+'</p>';
-      if(s.ask)o+='<div class="pend" data-mxqask="'+esc(q.id)+'"><p class="mxt"><b>'+(s.repeat?'Looks already logged':'Max has a question')+'</b></p><div class="row wrap"><button class="btn pri" data-act="mxqans" data-id="'+esc(q.id)+'">Answer</button></div></div>';
+      if(s.ask)o+='<div class="pend" data-mxqask="'+esc(q.id)+'"><p class="mxt"><b>'+mxqWhy(s)+'</b></p><div class="row wrap"><button class="btn pri" data-act="mxqans" data-id="'+esc(q.id)+'">'+(s.ready?'Review':'Answer')+'</button></div></div>';
       if(s.items)o+='<div class="pend" data-mxqest="'+esc(q.id)+'"><div class="row sp wrap"><span class="lbl">Max says</span><span class="mono" style="font-size:13px">'+mxTotTxt(mxTot(s.items))+'</span></div><p class="muted" style="font-size:13px;margin:4px 0 8px">'+s.items.map(i=>esc(i.name)+(i.portion?' ('+esc(i.portion)+')':'')).join(' · ')+(s.note?'. '+esc(s.note):'')+'</p><div class="row wrap"><button class="btn pri" data-act="mxqlog" data-id="'+esc(q.id)+'">Log this</button><button class="btn ghost" data-act="mxqskip" data-id="'+esc(q.id)+'">Not now</button></div></div>';
       return o;
     }).join('')+'</div>';
