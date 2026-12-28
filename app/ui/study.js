@@ -49,6 +49,9 @@
     '.dbt-row{display:flex;flex-wrap:wrap;gap:var(--s2)}.dbt-row .btn,.dbt-study .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}'+
     '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}#nt-reader .dbt{margin:var(--s3) 0}'+
     '.dbt-study{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s3)}.dbt-study .dbt-note{margin:0;text-shadow:0 1px 8px rgba(0,0,0,.85)}'+
+    '.dbt-web{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}'+
+    '.dbt-foot{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--s3);min-width:0}#nt-reader .dbt-foot .dbt-web{margin:-4px 0 -12px}.dbt-study .dbt-foot{flex-direction:column;align-items:flex-start}.dbt-study .dbt-foot .dbt-web{margin:-8px 0 -10px}'+
+    '.dbt-opt{display:flex;flex-direction:column;align-items:stretch}.dbt-opt .dbt-web{align-self:flex-start;padding:0 14px;margin-bottom:-8px}'+
     '.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}body:has(#layer [data-dbt-list]) #toast{z-index:80;width:max-content;max-width:calc(100vw - 32px)}'+
     '#layer a.dbt-pick{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;text-align:left;text-decoration:none;overflow-wrap:anywhere}#layer a.dbt-pick b{font-size:15px}#layer a.dbt-pick span{font-size:12px;font-weight:400;color:var(--mute)}'+
     '.dbt-item{display:flex;flex-direction:column;gap:2px;padding:var(--s3) 0;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}.dbt-item>span{font-size:13px;color:var(--mute)}.dbt-item>.dbt-err{color:var(--bad)}.dbt-item .dbt-row{margin-top:var(--s2)}.dbt-item .btn{min-width:84px}'+
@@ -356,7 +359,20 @@
   function dbtCovers(chat,full,raw){
     return chat.courses.some(function(c){var n=nz(c);return !!n&&(n===nz(full)||n===nz(raw))});
   }
-  function dbtLink(url,cls,inner){return '<a class="'+cls+'" data-doubt-ask target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+inner+'</a>'}
+  /* Phones and tablets open an existing Code session in the Claude app with claude://code/{id}.
+     The desktop app has no such link, so laptops keep https. url is already validated; stored data stays https. */
+  function dbtHref(url){
+    var ua=navigator.userAgent||'';
+    if(!(/iPhone|iPod|iPad|Android/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)))return url;
+    var m=/^\/code\/(session_[A-Za-z0-9]+)\/?$/.exec(new URL(url).pathname);
+    return m?'claude://code/'+m[1]:url;
+  }
+  var DBT_TAB=' target="_blank" rel="noopener noreferrer"';
+  /* no new tab for an app link: it can leave a blank page behind in the home-screen app */
+  function dbtLink(url,cls,inner){var h=dbtHref(url);return '<a class="'+cls+'" data-doubt-ask'+(h===url?DBT_TAB:'')+' href="'+esc(h)+'">'+inner+'</a>'}
+  /* the way out if the app does not open */
+  function dbtWeb(url){return dbtHref(url)===url?'':'<a class="dbt-web"'+DBT_TAB+' href="'+esc(url)+'">Open in browser</a>'}
+  function dbtFoot(list){var w=list.length===1?dbtWeb(list[0].url):'';return w?'<div class="dbt-foot">'+DBT_NOTE+w+'</div>':DBT_NOTE}
   function dbtButton(attrs){return '<button type="button" class="btn pri" data-doubt-ask '+attrs+'>Ask a doubt</button>'}
   var DBT_NOTE='<p class="dbt-note">Needs my Mac on with Claude open.</p>';
   /* under a note's title: the chat that covers its course */
@@ -365,18 +381,18 @@
     return '<div class="dbt" data-doubt><div class="dbt-row">'+
       (hit.length===1?dbtLink(hit[0].url,'btn pri','Ask a doubt'):dbtButton('data-act="dbtnote" data-c="'+esc(full)+'" data-raw="'+esc(g.course)+'"'))+
       '<button type="button" class="btn" data-act="dbtcopy" data-name="'+esc((g.course?g.course+': ':'')+g.base)+'">Copy note name</button>'+
-      '</div>'+DBT_NOTE+'</div>';
+      '</div>'+dbtFoot(hit)+'</div>';
   }
   /* one slim row on every Study tab */
   function doubtRow(){
     var ok=dbtList().filter(function(x){return x.url});
-    return '<div class="dbt dbt-study" data-doubt>'+(ok.length===1?dbtLink(ok[0].url,'btn pri','Ask a doubt'):dbtButton('data-act="dbtstudy"'))+DBT_NOTE+'</div>';
+    return '<div class="dbt dbt-study" data-doubt>'+(ok.length===1?dbtLink(ok[0].url,'btn pri','Ask a doubt'):dbtButton('data-act="dbtstudy"'))+dbtFoot(ok)+'</div>';
   }
   function dbtCoursesText(x){return x.courses.length?x.courses.join(', '):'No courses yet'}
   var DBT_CLOSE='<button type="button" class="btn" data-act="sheetclose">Close</button>';
   function dbtPicker(list){
     sheet('<h2>Which doubts chat?</h2><div class="stack" data-dbt-pick>'+list.map(function(x){
-      return dbtLink(x.url,'btn dbt-pick','<b>'+esc(x.name)+'</b><span>'+esc(dbtCoursesText(x))+'</span>');
+      return '<div class="dbt-opt">'+dbtLink(x.url,'btn dbt-pick','<b>'+esc(x.name)+'</b><span>'+esc(dbtCoursesText(x))+'</span>')+dbtWeb(x.url)+'</div>';
     }).join('')+DBT_CLOSE+'</div>');
   }
   function dbtNone(full,raw){
