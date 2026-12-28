@@ -46,8 +46,16 @@
     '.nt-cfa .nt-more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent)}'+
     '.nt-cfa .nt-more-l.nt-more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}'+
     '.nt-rd{margin:var(--s3) 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.nt-rd+h2{margin-top:0}.nt-cfa-page{padding-bottom:96px}'+
-    '.dbt-row{display:flex;flex-wrap:wrap;gap:var(--s2)}.dbt-row .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}'+
-    '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}.nt-cfa-page .dbt{margin:var(--s3) 0}.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}#layer form[data-form=cfadoubt] input{min-height:44px;box-sizing:border-box;width:100%;min-width:0;padding:8px 12px;background:rgba(241,236,226,.05);border:1px solid var(--edge,var(--line));border-radius:12px;color:var(--fg)}'+
+    '.dbt-row{display:flex;flex-wrap:wrap;gap:var(--s2)}.dbt-row .btn,.dbt-study .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}'+
+    '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}#nt-reader .dbt{margin:var(--s3) 0}'+
+    '.dbt-study{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s3)}.dbt-study .dbt-note{margin:0;text-shadow:0 1px 8px rgba(0,0,0,.85)}'+
+    '.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}body:has(#layer [data-dbt-list]) #toast{z-index:80}'+
+    '#layer a.dbt-pick{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:10px 14px;text-align:left;text-decoration:none;overflow-wrap:anywhere}#layer a.dbt-pick b{font-size:15px}#layer a.dbt-pick span{font-size:12px;font-weight:400;color:var(--mute)}'+
+    '.dbt-item{display:flex;flex-direction:column;gap:2px;padding:var(--s3) 0;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}.dbt-item>span{font-size:13px;color:var(--mute)}.dbt-item>.dbt-err{color:var(--bad)}.dbt-item .dbt-row{margin-top:var(--s2)}.dbt-item .btn{min-width:84px}'+
+    '#layer .stack[data-dbt-none] .btn,#layer .stack[data-dbt-list]>.btn,#layer form[data-form=dbtchat] .btn{min-height:44px}'+
+    '#layer form[data-form=dbtchat] input[type=text],#layer form[data-form=dbtchat] input[type=url]{min-height:44px;box-sizing:border-box;width:100%;min-width:0;padding:8px 12px;background:rgba(241,236,226,.05);border:1px solid var(--edge,var(--line));border-radius:12px;color:var(--fg)}'+
+    '.dbt-set{border:0;margin:0;padding:0;min-width:0}.dbt-set legend{padding:0;margin-bottom:4px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}'+
+    '.dbt-ck{display:flex;align-items:center;gap:var(--s3);min-height:44px;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}.dbt-ck input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}.dbt-ck span{min-width:0}'+
     '.st-pad{margin-top:var(--s4)}@media(min-width:860px){.st-pad{margin-top:var(--s5)}}'+
     '.st-pad>.card{margin-top:0}.st-stack>.card{margin:0}';
   css.textContent+=
@@ -310,7 +318,8 @@
     return courseChips()+'<div class="st-stack st-pad">'+ex+deadlines()+cc+markers()+mk+'</div>';
   }
 
-  /* "Ask a doubt": only a link to his own Claude chat, saved in his private config (never in this code) */
+  /* "Ask a doubt": only links to his own Claude chats, saved in his private config (never in this code).
+     cfg.doubtChats = {id:{name,url,courses:[full course names],n}}. Keyed, so sync merges chat by chat. */
   function doubtUrl(v){
     var s=String(v||'').trim();if(!s)return '';
     if(!/^[a-z][a-z0-9+.-]*:/i.test(s))s='https://'+s;
@@ -319,46 +328,137 @@
       return u.href;
     }catch(e){return ''}
   }
-  /* g is a CFA note (adds "Copy note name"), or nothing on Study > CFA */
-  function doubtBar(g){
-    var url=doubtUrl(C().cfaDoubtUrl);
-    return '<div class="dbt" data-doubt><div class="dbt-row">'+
-      (url?'<a class="btn pri" data-doubt-ask target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ask a doubt</a>':
-        '<button type="button" class="btn pri" data-doubt-ask data-act="dbtedit">Ask a doubt</button>')+
-      (g?'<button type="button" class="btn" data-act="dbtcopy" data-name="'+esc(g.base)+'">Copy note name</button>':'')+
-      '</div><p class="dbt-note">Needs my Mac on with Claude open.</p></div>';
+  /* always a fresh copy. Before the first save, the old single CFA link stands in for one chat. */
+  function dbtChats(){
+    var c=C().doubtChats;
+    if(c===undefined){var u=doubtUrl(C().cfaDoubtUrl);return u?{cfa:{name:'CFA doubts',url:u,courses:['CFA'],n:1}}:{}}
+    return JSON.parse(JSON.stringify(c||{}));
   }
-  window.cfaDoubtSheet=function(){
-    var cur=String(C().cfaDoubtUrl||'');
-    sheet('<h2>CFA doubts link</h2><form class="stack" data-form="cfadoubt" novalidate>'+
-      '<label class="fld"><span>Link to your Claude chat</span><input type="url" name="url" value="'+esc(cur)+'" placeholder="https://claude.ai/code/..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="dbt-err"></label>'+
-      '<p class="muted" style="font-size:13px;margin:0">Paste the link of your Claude chat. It is saved in your private data, and you can change it any time.</p>'+
+  function dbtList(){
+    var c=dbtChats();
+    return Object.keys(c).filter(function(id){return c[id]&&typeof c[id]==='object'}).map(function(id){
+      var x=c[id];return {id:id,name:String(x.name||'Doubts chat'),raw:String(x.url||''),url:doubtUrl(x.url),courses:Array.isArray(x.courses)?x.courses.map(String):[],n:+x.n||0};
+    }).sort(function(a,b){return a.n-b.n||a.name.localeCompare(b.name)});
+  }
+  /* the old single link is cleared once it has moved, so it can never come back after he removes the chat */
+  function dbtStore(all){
+    var p={doubtChats:all};if(C().cfaDoubtUrl)p.cfaDoubtUrl='';
+    saveCfg(p);render();
+  }
+  function dbtPut(id,chat){var all=dbtChats();if(chat)all[id]=chat;else delete all[id];dbtStore(all)}
+  /* a note's full course name, by exact match only: "Labour Law I" must never become "Labour Law II" */
+  function dbtCourse(g){
+    if(g.cid==='_cfa')return 'CFA';
+    var n=nz(g.course),ids=Object.keys(COURSES),i,k;
+    if(n)for(i=0;i<ids.length;i++){k=ids[i];if(nz(k)===n||nz(COURSES[k])===n||nz(cshort(k))===n)return COURSES[k]}
+    return g.course;
+  }
+  function dbtCovers(chat,full,raw){
+    return chat.courses.some(function(c){var n=nz(c);return !!n&&(n===nz(full)||n===nz(raw))});
+  }
+  function dbtLink(url,cls,inner){return '<a class="'+cls+'" data-doubt-ask target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+inner+'</a>'}
+  function dbtButton(attrs){return '<button type="button" class="btn pri" data-doubt-ask '+attrs+'>Ask a doubt</button>'}
+  var DBT_NOTE='<p class="dbt-note">Needs my Mac on with Claude open.</p>';
+  /* under a note's title: the chat that covers its course */
+  function doubtBar(g){
+    var full=dbtCourse(g),hit=dbtList().filter(function(x){return x.url&&dbtCovers(x,full,g.course)});
+    return '<div class="dbt" data-doubt><div class="dbt-row">'+
+      (hit.length===1?dbtLink(hit[0].url,'btn pri','Ask a doubt'):dbtButton('data-act="dbtnote" data-c="'+esc(full)+'" data-raw="'+esc(g.course)+'"'))+
+      '<button type="button" class="btn" data-act="dbtcopy" data-name="'+esc((g.course?g.course+': ':'')+g.base)+'">Copy note name</button>'+
+      '</div>'+DBT_NOTE+'</div>';
+  }
+  /* one slim row on every Study tab */
+  function doubtRow(){
+    var ok=dbtList().filter(function(x){return x.url});
+    return '<div class="dbt dbt-study" data-doubt>'+(ok.length===1?dbtLink(ok[0].url,'btn pri','Ask a doubt'):dbtButton('data-act="dbtstudy"'))+DBT_NOTE+'</div>';
+  }
+  function dbtCoursesText(x){return x.courses.length?x.courses.join(', '):'No courses yet'}
+  var DBT_CLOSE='<button type="button" class="btn" data-act="sheetclose">Close</button>';
+  function dbtPicker(list){
+    sheet('<h2>Which doubts chat?</h2><div class="stack" data-dbt-pick>'+list.map(function(x){
+      return dbtLink(x.url,'btn dbt-pick','<b>'+esc(x.name)+'</b><span>'+esc(dbtCoursesText(x))+'</span>');
+    }).join('')+DBT_CLOSE+'</div>');
+  }
+  function dbtNone(full,raw){
+    var others=full?dbtList().filter(function(x){return x.url&&!dbtCovers(x,full,raw)}):[];
+    sheet('<h2>Ask a doubt'+(full?'<small>'+esc(full)+'</small>':'')+'</h2><div class="stack" data-dbt-none><p style="margin:0">No doubts chat for this course yet</p>'+
+      '<button type="button" class="btn pri" data-act="dbtnew" data-c="'+esc(full)+'">Add a link</button>'+
+      others.map(function(x){return '<button type="button" class="btn" data-act="dbtuse" data-id="'+esc(x.id)+'" data-c="'+esc(full)+'">Use '+esc(x.name)+' for this course</button>'}).join('')+
+      DBT_CLOSE+'</div>');
+  }
+  window.doubtChatsSheet=function(){
+    var list=dbtList();
+    sheet('<h2>Doubts chats</h2><div class="stack" data-dbt-list>'+(list.length?'<div class="list">'+list.map(function(x){
+      return '<div class="dbt-item" data-id="'+esc(x.id)+'"><b>'+esc(x.name)+'</b><span>'+esc(dbtCoursesText(x))+'</span>'+(x.url?'':'<span class="dbt-err">The link needs fixing. Tap Edit.</span>')+
+        '<div class="dbt-row"><button type="button" class="btn sm" data-act="dbtedit" data-id="'+esc(x.id)+'" aria-label="Edit '+esc(x.name)+'">Edit</button><button type="button" class="btn sm ghost" data-act="dbtremove" data-id="'+esc(x.id)+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div></div>';
+    }).join('')+'</div>':emptyState('No doubts chats yet.'))+
+      '<button type="button" class="btn pri" data-act="dbtnew" data-from="list">Add a chat</button>'+DBT_CLOSE+'</div>');
+  };
+  /* CFA, every current course, courses only unsorted notes have, then anything this chat already holds */
+  function dbtChoices(extra){
+    var seen={},out=[];
+    ['CFA'].concat(Object.keys(COURSES).map(function(k){return COURSES[k]}),nAll().filter(function(g){return !g.cid}).map(function(g){return g.course}),extra).forEach(function(c){
+      var n=nz(c);if(n&&!seen[n]){seen[n]=1;out.push(c)}
+    });
+    return out;
+  }
+  function dbtEditor(id,from,pre){
+    var x=id?dbtList().filter(function(y){return y.id===id})[0]:null;
+    var have=x?x.courses:pre?[pre]:[],on={};have.forEach(function(c){on[nz(c)]=1});
+    sheet('<h2>'+(x?'Edit chat':'Add a chat')+'</h2><form class="stack" data-form="dbtchat" data-id="'+esc(x?x.id:'')+'" data-from="'+esc(from||'')+'" novalidate>'+
+      '<label class="fld"><span>Name</span><input type="text" name="name" maxlength="60" value="'+esc(x?x.name:'')+'" placeholder="For example, CFA doubts" autocomplete="off" aria-describedby="dbt-err"></label>'+
+      '<label class="fld"><span>Link to your Claude chat</span><input type="url" name="url" value="'+esc(x?x.raw:'')+'" placeholder="https://claude.ai/code/..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="dbt-err"></label>'+
+      '<fieldset class="dbt-set"><legend>Courses</legend>'+dbtChoices(have).map(function(c){
+        return '<label class="dbt-ck"><input type="checkbox" name="course" value="'+esc(c)+'"'+(on[nz(c)]?' checked':'')+'><span>'+esc(c)+'</span></label>';
+      }).join('')+'</fieldset>'+
+      '<p class="muted" style="font-size:13px;margin:0">You can add courses later.</p>'+
       '<p class="dbt-err" id="dbt-err" role="alert"></p>'+
       '<button type="submit" class="btn pri">Save</button>'+
-      (cur?'<button type="button" class="btn" data-act="dbtremove">Remove</button>':'')+
-      '<button type="button" class="btn" data-act="sheetclose">Close</button></form>');
-  };
+      (from==='list'?'<button type="button" class="btn" data-act="dbtlist">Back</button>':DBT_CLOSE)+'</form>');
+  }
   function doubtCopy(name){
     var ok=function(){toast('Copied: '+name,{noUndo:true})},fail=function(){toast('Copy was blocked by the browser',{noUndo:true})};
     function legacy(){try{var ta=document.createElement('textarea');ta.value=name;document.body.appendChild(ta);ta.select();var done=document.execCommand('copy');ta.remove();done?ok():fail()}catch(e){fail()}}
     try{navigator.clipboard.writeText(name).then(ok,legacy)}catch(e){legacy()}
   }
   document.addEventListener('click',function(e){
+    /* a pick in the chooser: let the link open first, then close the sheet */
+    if(e.target.closest&&e.target.closest('[data-dbt-pick] a'))return void setTimeout(closeSheet,0);
     var b=e.target.closest&&e.target.closest('[data-act^="dbt"]');if(!b)return;
-    var a=b.dataset.act;
-    if(a==='dbtedit')window.cfaDoubtSheet();
+    var a=b.dataset.act,id=b.dataset.id,c=b.dataset.c,list;
+    if(a==='dbtlist')window.doubtChatsSheet();
     else if(a==='dbtcopy')doubtCopy(b.dataset.name);
-    else if(a==='dbtremove'){
-      var old=C().cfaDoubtUrl;saveCfg({cfaDoubtUrl:''});closeSheet();render();
-      toast('Link removed',{undo:function(){saveCfg({cfaDoubtUrl:old});render()}});
+    else if(a==='dbtnew')dbtEditor('',b.dataset.from,c);
+    else if(a==='dbtedit')dbtEditor(id,'list');
+    else if(a==='dbtstudy'){
+      list=dbtList();var ok=list.filter(function(x){return x.url});
+      if(ok.length>1)dbtPicker(ok);else dbtEditor(list.length?list[0].id:'');
+    }else if(a==='dbtnote'){
+      list=dbtList().filter(function(x){return x.url&&dbtCovers(x,c,b.dataset.raw)});
+      if(list.length)dbtPicker(list);else dbtNone(c,b.dataset.raw);
+    }else if(a==='dbtuse'){
+      var one=dbtChats()[id];if(!one)return;
+      var before=(one.courses||[]).slice();one.courses=before.concat([c]);closeSheet();dbtPut(id,one);
+      toast(one.name+' now covers '+c,{undo:function(){var cur=dbtChats()[id];if(!cur)return;cur.courses=before;dbtPut(id,cur)}});
+    }else if(a==='dbtremove'){
+      var old=dbtChats()[id];if(!old)return;
+      dbtPut(id,null);window.doubtChatsSheet();
+      toast('Removed '+old.name,{undo:function(){dbtPut(id,old);if(document.querySelector('#layer [data-dbt-list]'))window.doubtChatsSheet()}});
     }
   });
   document.addEventListener('submit',function(e){
-    var f=e.target.closest&&e.target.closest('form[data-form="cfadoubt"]');if(!f)return;
+    var f=e.target.closest&&e.target.closest('form[data-form="dbtchat"]');if(!f)return;
     e.preventDefault();
-    var url=doubtUrl(f.elements.url.value);
-    if(!url){f.querySelector('#dbt-err').textContent='That is not a claude.ai link. Copy the link of your chat (it starts with https://claude.ai/) and paste it here.';f.elements.url.focus();return}
-    saveCfg({cfaDoubtUrl:url});closeSheet();render();toast('Link saved',{noUndo:true});
+    var say=function(msg,el){f.querySelector('#dbt-err').textContent=msg;el.focus()};
+    var name=f.elements.name.value.trim(),url=doubtUrl(f.elements.url.value);
+    if(!name)return say('Give this chat a name.',f.elements.name);
+    if(!url)return say('That is not a claude.ai link. Copy the link of your chat (it starts with https://claude.ai/) and paste it here.',f.elements.url);
+    var all=dbtChats(),id=f.dataset.id||'c'+uid(),from=f.dataset.from;
+    var n=all[id]?all[id].n:Object.keys(all).reduce(function(m,k){return Math.max(m,+(all[k]||{}).n||0)},0)+1;
+    var courses=[].map.call(f.querySelectorAll('input[name=course]:checked'),function(i){return i.value});
+    closeSheet();dbtPut(id,{name:name,url:url,courses:courses,n:n});
+    if(from==='list')window.doubtChatsSheet();
+    toast('Chat saved',{noUndo:true});
   });
 
   function viewCfa(){
@@ -369,7 +469,7 @@
       {label:'Days left',value:String(Math.max(0,cd))},
       {label:'Daily target',value:(tg||60)+' min',sub:'last 7 days: '+wk+' min'}
     ]);
-    return row+'<section class="card st-pad">'+doubtBar()+'</section>'+cfaSetCard()+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
+    return row+cfaSetCard()+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
   }
   /* the CFA coach's weekly practice set: newest Drive link in its cfa-* suggestions (only drive.google.com file links) */
   function cfaSetLink(){
@@ -790,7 +890,7 @@
     var body=mdRender(md,{links:links,cfa:cfa,self:g.key,co:state.nCo.open});
     if(cfa)setTimeout(nFit,0);
     return '<div class="st-stack st-pad'+(cfa?' nt-cfa-page':'')+'"><section class="card" id="nt-reader" data-k="'+esc(k)+'"><button type="button" class="btn ghost sm" data-act="ntback" id="nt-back">‹ Back to notes</button>'+
-      (rd?'<p class="nt-rd">'+rd+'</p><h2>':'<h2 style="margin-top:var(--s3)">')+esc(g.title)+'</h2>'+(cfa?doubtBar(g):'')+where+
+      (rd?'<p class="nt-rd">'+rd+'</p><h2>':'<h2 style="margin-top:var(--s3)">')+esc(g.title)+'</h2>'+doubtBar(g)+where+
       '<div class="nt-md'+(cfa?' nt-cfa':'')+'">'+body+'</div></section></div>';
   }
   function viewNotes(){
@@ -823,7 +923,8 @@
   vStudy=function(){
     var v=state.studyView;if(!VIEWS.some(function(x){return x[0]===v}))v='plan';
     var body={plan:viewPlan,exams:viewExams,cfa:viewCfa,tasks:viewTasks,revise:viewRevise,notes:viewNotes}[v]();
-    return hero()+subNav(VIEWS,v,'studyview')+body;
+    /* an open note has its own bar */
+    return hero()+subNav(VIEWS,v,'studyview')+(v==='notes'&&state.nOpen?'':doubtRow())+body;
   };
 
   try{var sv=localStorage.getItem('ld_studyview');if(sv&&VIEWS.some(function(x){return x[0]===sv}))state.studyView=sv}catch(e){}
