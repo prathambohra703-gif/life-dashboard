@@ -30,7 +30,7 @@ async def main():
     ok('hero: ring fill = 1 - spent/limit',ring and abs(ring['fill']-exp)<0.01,(ring,exp))
     sub=await p.inner_text('.sec-hero__sub')
     ok('hero sub: spent of limit, days left, pace',re.search(r'of ₹20,000 spent · \d+ days? left',sub) is not None,sub)
-    ok('sub-nav has 5 tabs incl. Gambling',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Gambling|Manage')
+    ok('sub-nav has 6 tabs incl. Gambling and Trading',await p.evaluate("[...document.querySelectorAll('.subnav button')].map(b=>b.textContent).join('|')")=='Overview|Spending|People|Gambling|Trading|Manage')
     ok('overview: no stat tiles repeating the hero (Spent, Left, Per day); add-expense card present',await p.evaluate("![...document.querySelectorAll('.statrow .stat-t .lbl')].some(l=>/^(Spent|Left|Over|Per day)$/.test(l.textContent))") and 'My share' in await p.inner_text('.sec-hero__sub') and await p.evaluate("!!document.querySelector('[data-act=expnew]')"))
     # ---- add current-month data: expenses on three days
     await p.evaluate("""()=>{const t=todayStr(),y=t.slice(0,7);
