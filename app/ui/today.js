@@ -684,13 +684,17 @@
       :per==='night'?['close']:['plan','gym','creatine'];
     if(rateOk)top.push('rate');
     if(sun)top.unshift('week');
+    /* not logged waking yet (today, not at night): one slim strip under the header, and nowhere else on the page */
+    const wake=d===t&&per!=='night'&&!dd.wake&&!LOOK.hidden.includes('wake');
+    if(wake)top=top.filter(k=>k!=='wake');
+    const strip=wake?'<div class="bn-wake bn-span" data-bn="wake">'+wakeCard(d)+'</div>':'';
     const ALL=['trackers','rate','body','mob','plan','life','note','week','wake','weigh','gym','creatine','close'];
-    const rest=ALL.filter(k=>!top.includes(k)&&!(per==='night'&&k==='plan'));
+    const rest=ALL.filter(k=>!top.includes(k)&&!(wake&&k==='wake')&&!(per==='night'&&k==='plan'));
     const html=a=>lookSort(a).map(k=>reg[k]()).filter(Boolean).join('');
 
     const more=moreRow(d,t,si,run).replace('@@REST@@','<details class="td-sub" data-det="alltoday"'+(state.det.alltoday?' open':'')+'><summary>All of today</summary><div class="grid w2" style="margin-top:0">'+html(rest)+'</div></details>');
     const nd=needsCard(d,t),H1=!LOOK.hidden.includes('habits');
-    const bento='<i class="td-hero" hidden aria-hidden="true"></i><div class="bn-grid" data-bn="grid">'+hero+bnWeek(d)+bnComing(d)+bnWater(d,tot,T)+bnProtein(d,tot,T,cfg)+bnClear(d,per,cfg)+(H1?bnClose(d,t,H):'')+bnSleep(d)+'<!--td:paper-->'+(nd?'<div class="bn-needs bn-span">'+nd+'</div>':'')+'</div>';
+    const bento='<i class="td-hero" hidden aria-hidden="true"></i><div class="bn-grid" data-bn="grid">'+hero+strip+bnWeek(d)+bnComing(d)+bnWater(d,tot,T)+bnProtein(d,tot,T,cfg)+bnClear(d,per,cfg)+(H1?bnClose(d,t,H):'')+bnSleep(d)+'<!--td:paper-->'+(nd?'<div class="bn-needs bn-span">'+nd+'</div>':'')+'</div>';
     return bento+(window.NIGHT&&NIGHT.card?NIGHT.card(per,d):'')+
       (window.PROGRAM&&PROGRAM.photoDue(d)?'<div class="grid">'+PROGRAM.photoCard(d)+'</div>':'')+
       '<div class="grid w2">'+html(top)+'</div>'+

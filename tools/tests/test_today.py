@@ -4,6 +4,9 @@ import asyncio
 from _h import *
 
 WED='2026-12-02'   # a Wednesday outside the exam window, gym day (Zone 2)
+STRIP="(()=>{const k=document.querySelectorAll('.bn-grid > *');return k[0].dataset.bn==='head'&&k[1].dataset.bn==='wake'&&k[1].textContent.includes('Start the day')&&!!k[1].querySelector('[data-act=stamp][data-key=wake]')})()"
+# the habit rows' own tick (.bn-tickb) is a separate control, not a second wake card
+ONEWAKE="document.querySelectorAll('[data-bn=wake]').length===1&&document.querySelectorAll('#app [data-act=stamp][data-key=wake]:not(.bn-tickb)').length===1&&document.querySelectorAll('#app [data-bn=wake] [data-act=stamp][data-key=wake]').length===1&&document.querySelector('#app').textContent.split('Start the day').length===2"
 TOPFIRST="(()=>{const g=document.querySelector('#app > div.grid.w2');const c=g&&g.firstElementChild;return c?c.textContent:''})()"
 
 async def at(b,when,exam='off',w=390):
@@ -22,7 +25,8 @@ async def main():
     # ---- morning
     c,p=await at(b,WED+'T08:30:00+05:30')
     first=await p.evaluate(TOPFIRST)
-    ok('morning 08:30: wake card ("Start the day") is the first card',"Start the day" in first and await p.evaluate("!!document.querySelector('#app > div.grid.w2 > :first-child [data-act=stamp][data-key=wake]')"),first[:80])
+    ok('morning 08:30: wake card ("Start the day") is the first card, the strip directly after the header',await p.evaluate(STRIP),await p.evaluate("[...document.querySelectorAll('.bn-grid > *')].slice(0,3).map(e=>e.dataset.bn)"))
+    ok('morning 08:30: exactly one wake strip/card with the stamp button, none in the body grid or More',await p.evaluate(ONEWAKE))
     hl=await p.evaluate("[...document.querySelectorAll('[data-td=heroline]')].map(x=>x.textContent)")
     ok('morning: ONE hero line, today\'s session and time (no big number, no second line)',len(hl)==1 and __import__('re').search(r' · \d+:\d\d (AM|PM)',hl[0]) and await p.evaluate("!document.querySelector('.sec-hero__num,.sec-hero__sub')"),hl)
     ok('hero: date shown once on Today (header card; top-bar date and title hidden)',await p.evaluate("getComputedStyle(document.querySelector('.top .eyebrow')).display")=='none' and 'Wed 2 Dec' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')") and await p.evaluate("document.querySelector('.bn-date').textContent.trim()")=='Dec 2')
@@ -43,7 +47,7 @@ async def main():
     order=await p.evaluate("(()=>{const k=[...document.querySelector('#app').children].map(e=>e.classList.contains('bn-grid')?'bento':e.matches('div.grid.w2')?'body':e.dataset&&e.dataset.det==='more'?'more':'');return k.filter(Boolean).join('>')})()")
     ok('order: bento, body, More',order=='bento>body>more',order)
     bn=await p.evaluate("[...document.querySelectorAll('.bn-grid > *')].map(e=>e.dataset.bn||(e.classList.contains('bn-needs')?'needs':e.classList.contains('bn-paper')?'paper':'?')).join('>')")
-    ok('390 phone order in the bento: head, week, coming, water, protein, clear, close, sleep, paper, (needs)',bn in ('head>week>coming>water>protein>clear>close>sleep>paper','head>week>coming>water>protein>clear>close>sleep>paper>needs'),bn)
+    ok('390 phone order in the bento: head, wake, week, coming, water, protein, clear, close, sleep, paper, (needs)',bn in ('head>wake>week>coming>water>protein>clear>close>sleep>paper','head>wake>week>coming>water>protein>clear>close>sleep>paper>needs'),bn)
     ok('390: no horizontal overflow',await p.evaluate("document.documentElement.scrollWidth")==390)
     rows=await p.evaluate("(()=>{const r=document.querySelector('[data-bn=week] .bn-pills');const ys=new Set([...r.children].map(x=>Math.round(x.getBoundingClientRect().top)));return ys.size})()")
     ok('390: week pills use at most 3 lines',rows<=3,rows)
@@ -83,8 +87,27 @@ async def main():
     ok('day 17:10: creatine card shows in the mode cards',await p.evaluate("document.querySelector('#app > div.grid.w2').textContent.includes('g is due')"))
     errs+=p.errs;await c.close()
 
+    # ---- the wake strip: phone, tablet and laptop, morning and afternoon
+    for when,w in ((WED+'T08:30:00+05:30',1366),(WED+'T14:00:00+05:30',390),(WED+'T14:00:00+05:30',800),(WED+'T14:00:00+05:30',1366)):
+        c,p=await at(b,when,w=w)
+        tag='wake strip %s %d: '%(when[11:16],w)
+        ok(tag+'directly after the header, before This week',await p.evaluate(STRIP))
+        ok(tag+'exactly one strip/card on the page',await p.evaluate(ONEWAKE))
+        ok(tag+'spans the grid, slim, solid like its neighbours, 44 px button on the right, no sideways scroll',await p.evaluate("""(()=>{const g=document.querySelector('.bn-grid').getBoundingClientRect(),el=document.querySelector('[data-bn=wake] .card'),r=el.getBoundingClientRect(),n=getComputedStyle(document.querySelector('[data-bn=week]')),s=getComputedStyle(el),b=el.querySelector('.btn').getBoundingClientRect();
+          return Math.abs(r.width-g.width)<1&&r.height<=90&&s.backgroundColor===n.backgroundColor&&s.backgroundImage==='none'&&s.borderTopColor===n.borderTopColor&&b.height>=43.5&&r.right-b.right<=28&&b.left>r.left+r.width/2&&document.documentElement.scrollWidth===innerWidth})()"""))
+        if when[11:13]=='14':
+            y=await p.evaluate("(async()=>{state.date=addDays(todayStr(),-1);render();await new Promise(r=>setTimeout(r,200));const n=document.querySelectorAll('[data-bn=wake]').length;state.date=todayStr();render();return n})()")
+            ok(tag+'absent when looking at another date',y==0,y)
+            await p.evaluate("lookSave({hidden:['wake']})");await p.wait_for_timeout(200)
+            ok(tag+'hidden through Appearance',await p.evaluate("!document.querySelector('[data-bn=wake]')&&!document.querySelector('#app').textContent.includes('Start the day')"))
+            await p.evaluate("lookSave({hidden:[]})");await p.wait_for_timeout(200)
+            await p.click('[data-bn=wake] [data-act=stamp]');await p.wait_for_timeout(400)
+            ok(tag+'gone after tapping "I\u2019m up", time saved, "Woke 14:00" card shown once',await p.evaluate("!document.querySelector('[data-bn=wake]')&&/^14:0\\d$/.test(day(todayStr()).wake)&&[...document.querySelectorAll('#app .card')].filter(x=>{const l=x.querySelector('.lbl');return l&&l.textContent==='Woke'}).length===1"),await p.evaluate("day(todayStr()).wake"))
+        errs+=p.errs;await c.close()
+
     # ---- night
     c,p=await at(b,WED+'T23:00:00+05:30')
+    ok('night 23:00: no wake strip under the header',await p.evaluate("!document.querySelector('[data-bn=wake]')"))
     ok('night 23:00: "Review the day" is first (habits and nudges live in the bento Close the day)',"Review the day" in await p.evaluate(TOPFIRST)
        and not await p.evaluate("!!document.querySelector('#app > div.grid.w2 .hgrid, #app > div.grid.w2 [data-act=nudge]')"))
     ok('night: eyebrow says Night','Night' in await p.evaluate("document.querySelector('[data-td=date]').getAttribute('aria-label')"))
