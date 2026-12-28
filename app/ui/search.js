@@ -155,6 +155,7 @@
     p('Hide money amounts','privacy mask',null,'settingsSheet');
     p('Hide private habit names','privacy mask',null,'settingsSheet');
     p('Exam mode','settings',null,'settingsSheet');
+    p('CFA doubts link','cfa doubt ask claude chat settings',null,'cfaDoubtSheet');
     return P.filter(function(x){return x.go||typeof window[x.call]==='function'});
   }
 

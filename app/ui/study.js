@@ -46,6 +46,8 @@
     '.nt-cfa .nt-more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 32px),transparent)}'+
     '.nt-cfa .nt-more-l.nt-more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 32px),transparent)}'+
     '.nt-rd{margin:var(--s3) 0 2px;font-size:13px;font-weight:600;color:var(--mute)}.nt-rd+h2{margin-top:0}.nt-cfa-page{padding-bottom:96px}'+
+    '.dbt-row{display:flex;flex-wrap:wrap;gap:var(--s2)}.dbt-row .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}'+
+    '.dbt-note{margin:var(--s2) 0 0;font-size:12px;color:var(--mute)}.nt-cfa-page .dbt{margin:var(--s3) 0}.dbt-err{color:var(--bad);font-size:13px;margin:0}.dbt-err:empty{display:none}#layer form[data-form=cfadoubt] input{min-height:44px;box-sizing:border-box;width:100%;min-width:0;padding:8px 12px;background:rgba(241,236,226,.05);border:1px solid var(--edge,var(--line));border-radius:12px;color:var(--fg)}'+
     '.st-pad{margin-top:var(--s4)}@media(min-width:860px){.st-pad{margin-top:var(--s5)}}'+
     '.st-pad>.card{margin-top:0}.st-stack>.card{margin:0}';
   css.textContent+=
@@ -308,6 +310,57 @@
     return courseChips()+'<div class="st-stack st-pad">'+ex+deadlines()+cc+markers()+mk+'</div>';
   }
 
+  /* "Ask a doubt": only a link to his own Claude chat, saved in his private config (never in this code) */
+  function doubtUrl(v){
+    var s=String(v||'').trim();if(!s)return '';
+    if(!/^[a-z][a-z0-9+.-]*:/i.test(s))s='https://'+s;
+    try{var u=new URL(s);
+      if(u.protocol!=='https:'||(u.hostname!=='claude.ai'&&u.hostname!=='www.claude.ai')||u.username||u.password)return '';
+      return u.href;
+    }catch(e){return ''}
+  }
+  /* g is a CFA note (adds "Copy note name"), or nothing on Study > CFA */
+  function doubtBar(g){
+    var url=doubtUrl(C().cfaDoubtUrl);
+    return '<div class="dbt" data-doubt><div class="dbt-row">'+
+      (url?'<a class="btn pri" data-doubt-ask target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">Ask a doubt</a>':
+        '<button type="button" class="btn pri" data-doubt-ask data-act="dbtedit">Ask a doubt</button>')+
+      (g?'<button type="button" class="btn" data-act="dbtcopy" data-name="'+esc(g.base)+'">Copy note name</button>':'')+
+      '</div><p class="dbt-note">Needs my Mac on with Claude open.</p></div>';
+  }
+  window.cfaDoubtSheet=function(){
+    var cur=String(C().cfaDoubtUrl||'');
+    sheet('<h2>CFA doubts link</h2><form class="stack" data-form="cfadoubt" novalidate>'+
+      '<label class="fld"><span>Link to your Claude chat</span><input type="url" name="url" value="'+esc(cur)+'" placeholder="https://claude.ai/code/..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="dbt-err"></label>'+
+      '<p class="muted" style="font-size:13px;margin:0">Paste the link of your Claude chat. It is saved in your private data, and you can change it any time.</p>'+
+      '<p class="dbt-err" id="dbt-err" role="alert"></p>'+
+      '<button type="submit" class="btn pri">Save</button>'+
+      (cur?'<button type="button" class="btn" data-act="dbtremove">Remove</button>':'')+
+      '<button type="button" class="btn" data-act="sheetclose">Close</button></form>');
+  };
+  function doubtCopy(name){
+    var ok=function(){toast('Copied: '+name,{noUndo:true})},fail=function(){toast('Copy was blocked by the browser',{noUndo:true})};
+    function legacy(){try{var ta=document.createElement('textarea');ta.value=name;document.body.appendChild(ta);ta.select();var done=document.execCommand('copy');ta.remove();done?ok():fail()}catch(e){fail()}}
+    try{navigator.clipboard.writeText(name).then(ok,legacy)}catch(e){legacy()}
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-act^="dbt"]');if(!b)return;
+    var a=b.dataset.act;
+    if(a==='dbtedit')window.cfaDoubtSheet();
+    else if(a==='dbtcopy')doubtCopy(b.dataset.name);
+    else if(a==='dbtremove'){
+      var old=C().cfaDoubtUrl;saveCfg({cfaDoubtUrl:''});closeSheet();render();
+      toast('Link removed',{undo:function(){saveCfg({cfaDoubtUrl:old});render()}});
+    }
+  });
+  document.addEventListener('submit',function(e){
+    var f=e.target.closest&&e.target.closest('form[data-form="cfadoubt"]');if(!f)return;
+    e.preventDefault();
+    var url=doubtUrl(f.elements.url.value);
+    if(!url){f.querySelector('#dbt-err').textContent='That is not a claude.ai link. Copy the link of your chat (it starts with https://claude.ai/) and paste it here.';f.elements.url.focus();return}
+    saveCfg({cfaDoubtUrl:url});closeSheet();render();toast('Link saved',{noUndo:true});
+  });
+
   function viewCfa(){
     var t=t0(),cd=diff(cfaDate(),t),tg=(C().targets||{}).cfaMin;
     var wk=0,i;for(i=0;i<7;i++)wk+=+(day(addDays(t,-i)).cfaMin)||0;
@@ -316,7 +369,7 @@
       {label:'Days left',value:String(Math.max(0,cd))},
       {label:'Daily target',value:(tg||60)+' min',sub:'last 7 days: '+wk+' min'}
     ]);
-    return row+cfaSetCard()+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
+    return row+'<section class="card st-pad">'+doubtBar()+'</section>'+cfaSetCard()+'<div class="st-stack st-pad">'+cfaSystem()+'</div>';
   }
   /* the CFA coach's weekly practice set: newest Drive link in its cfa-* suggestions (only drive.google.com file links) */
   function cfaSetLink(){
@@ -737,7 +790,7 @@
     var body=mdRender(md,{links:links,cfa:cfa,self:g.key,co:state.nCo.open});
     if(cfa)setTimeout(nFit,0);
     return '<div class="st-stack st-pad'+(cfa?' nt-cfa-page':'')+'"><section class="card" id="nt-reader" data-k="'+esc(k)+'"><button type="button" class="btn ghost sm" data-act="ntback" id="nt-back">‹ Back to notes</button>'+
-      (rd?'<p class="nt-rd">'+rd+'</p><h2>':'<h2 style="margin-top:var(--s3)">')+esc(g.title)+'</h2>'+where+
+      (rd?'<p class="nt-rd">'+rd+'</p><h2>':'<h2 style="margin-top:var(--s3)">')+esc(g.title)+'</h2>'+(cfa?doubtBar(g):'')+where+
       '<div class="nt-md'+(cfa?' nt-cfa':'')+'">'+body+'</div></section></div>';
   }
   function viewNotes(){
